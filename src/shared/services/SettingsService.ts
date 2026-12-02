@@ -1,0 +1,54 @@
+import { z } from 'zod';
+import { StorageKeys, StorageService } from '../storage/StorageService';
+import { DEFAULT_SETTINGS, type PpscSettings } from '../types/settings';
+
+const SettingsSchema = z
+  .object({
+    theme: z.enum(['dark', 'light', 'system']),
+    readOnlyMode: z.boolean(),
+    defaultApiVersion: z.string().regex(/^v\d+\.\d+$/),
+    requestTimeoutMs: z.number().int().min(5_000).max(600_000),
+    maxRetries: z.number().int().min(0).max(8),
+    pageSize: z.number().int().min(10).max(5000),
+    showLogicalNamesByDefault: z.boolean(),
+    confirmWritesInProduction: z.boolean(),
+    impersonation: z.object({
+      headerMode: z.enum(['CallerObjectId', 'MSCRMCallerID']),
+      allowLegacyHeader: z.boolean(),
+      restoreLastTarget: z.boolean(),
+      sessionOnly: z.boolean(),
+    }),
+    operationLogLimit: z.number().int().min(0).max(10_000),
+    shortcuts: z.array(z.object({ id: z.string(), label: z.string(), keys: z.string() })),
+    popupFavorites: z.array(z.string()).max(50),
+    popup: z.object({ mode: z.enum(['auto', 'custom', 'window']), width: z.number().int().min(320).max(800), height: z.number().int().min(300).max(600) }),
+  })
+  .partial();
+
+export function mergeSettings(raw: unknown): PpscSettings {
+  const parsed = SettingsSchema.safeParse(raw ?? {});
+  const value = parsed.success ? parsed.data : {};
+  const shortcuts = DEFAULT_SETTINGS.shortcuts.map((d) => value.shortcuts?.find((s) => s.id === d.id) ?? d);
+  return {
+    ...DEFAULT_SETTINGS,
+    ...value,
+    impersonation: { ...DEFAULT_SETTINGS.impersonation, ...(value.impersonation ?? {}) },
+    popup: { ...DEFAULT_SETTINGS.popup, ...(value.popup ?? {}) },
+    shortcuts,
+  };
+}
+
+export const SettingsService = {
+  async get(): Promise<PpscSettings> {
+    return mergeSettings(await StorageService.get(StorageKeys.settings, {}));
+  },
+  async update(patch: Partial<PpscSettings>): Promise<PpscSettings> {
+    const current = await SettingsService.get();
+    const next = mergeSettings({ ...current, ...patch, impersonation: { ...current.impersonation, ...(patch.impersonation ?? {}) }, popup: { ...current.popup, ...(patch.popup ?? {}) } });
+    await StorageService.set(StorageKeys.settings, next);
+    return next;
+  },
+  validate(raw: unknown) {
+    return SettingsSchema.safeParse(raw);
+  },
+};

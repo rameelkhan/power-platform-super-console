@@ -1,0 +1,104 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* PPSC theme tokens (HSL). Dark is the default; .light switches. */
+:root,
+.dark {
+  --background: 225 39% 7%;
+  --foreground: 220 25% 92%;
+  --panel: 226 36% 10%;
+  --sidebar: 228 40% 6%;
+  --border: 226 25% 18%;
+  --input: 226 25% 20%;
+  --ring: 252 90% 68%;
+  --primary: 252 87% 67%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 226 30% 15%;
+  --secondary-foreground: 220 25% 92%;
+  --muted: 226 28% 14%;
+  --muted-foreground: 222 15% 62%;
+  --accent: 217 91% 60%;
+  --accent-foreground: 0 0% 100%;
+  --destructive: 0 78% 60%;
+  --destructive-foreground: 0 0% 100%;
+  --success: 152 65% 45%;
+  --warning: 32 95% 55%;
+  --cyan: 187 85% 53%;
+  --violet: 270 90% 70%;
+  color-scheme: dark;
+}
+
+.light {
+  --background: 220 30% 97%;
+  --foreground: 226 40% 12%;
+  --panel: 0 0% 100%;
+  --sidebar: 225 30% 94%;
+  --border: 222 20% 86%;
+  --input: 222 20% 82%;
+  --ring: 252 80% 58%;
+  --primary: 252 75% 56%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 222 25% 92%;
+  --secondary-foreground: 226 40% 12%;
+  --muted: 222 25% 94%;
+  --muted-foreground: 222 12% 42%;
+  --accent: 217 85% 50%;
+  --accent-foreground: 0 0% 100%;
+  --destructive: 0 72% 50%;
+  --destructive-foreground: 0 0% 100%;
+  --success: 152 60% 36%;
+  --warning: 30 90% 45%;
+  --cyan: 190 80% 38%;
+  --violet: 270 70% 55%;
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-background text-foreground font-sans antialiased;
+  font-size: 13px;
+}
+
+* {
+  @apply border-border;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+  border-radius: 6px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+
+.mono {
+  @apply font-mono;
+}
+
+.ppsc-gradient-text {
+  background: linear-gradient(90deg, hsl(var(--violet)), hsl(var(--accent)), hsl(var(--cyan)));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.ppsc-stripes {
+  background-image: repeating-linear-gradient(-45deg, rgba(217, 70, 239, 0.18) 0 10px, transparent 10px 20px);
+}

@@ -1,0 +1,75 @@
+{
+  "manifest_version": 3,
+  "name": "Power Platform Super Console (PPSC)",
+  "short_name": "PPSC",
+  "description": "Developer & admin toolkit for Dataverse / Dynamics 365: impersonation, record inspector, Web API playground and more.",
+  "version": "1.0.0",
+  "minimum_chrome_version": "116",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Power Platform Super Console",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.dynamics.com/*",
+        "https://*.dynamics.cn/*",
+        "https://*.microsoftdynamics.us/*",
+        "https://*.appsplatform.us/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "permissions": ["storage", "scripting", "activeTab", "tabs", "contextMenus", "clipboardWrite", "identity", "browsingData"],
+  "host_permissions": [
+    "https://*.dynamics.com/*",
+    "https://*.dynamics.cn/*",
+    "https://*.microsoftdynamics.us/*",
+    "https://*.appsplatform.us/*",
+    "https://login.microsoftonline.com/*"
+  ],
+  "sandbox": {
+    "pages": ["sandbox.html"]
+  },
+  "commands": {
+    "open-console": {
+      "suggested_key": { "default": "Ctrl+Shift+P", "mac": "Command+Shift+P" },
+      "description": "Open the PPSC full console"
+    },
+    "copy-record-id": {
+      "suggested_key": { "default": "Alt+Shift+C" },
+      "description": "Copy current record ID"
+    },
+    "toggle-logical-names": {
+      "suggested_key": { "default": "Alt+Shift+L" },
+      "description": "Toggle logical name display mode"
+    },
+    "open-all-attributes": {
+      "suggested_key": { "default": "Alt+Shift+A" },
+      "description": "Open All Attributes"
+    },
+    "open-god-mode": {
+      "description": "Toggle GOD Mode on the current form (assign a key in chrome://extensions/shortcuts)"
+    },
+    "open-form-inspector": {
+      "description": "Open Form Inspector (assign a key in chrome://extensions/shortcuts)"
+    }
+  }
+}

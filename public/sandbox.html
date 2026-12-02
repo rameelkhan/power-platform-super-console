@@ -1,0 +1,111 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>PPSC JavaScript Preview Sandbox</title>
+  </head>
+  <body>
+    <!--
+      PPSC preview sandbox (manifest "sandbox" page).
+      Runs in a unique opaque origin with NO access to chrome.* APIs, extension
+      storage, cookies or any CRM page. Code only runs when the user explicitly
+      clicks "Run preview"; Xrm is a local mock that records calls.
+    -->
+    <script>
+      (function () {
+        var parentOrigin = null;
+        function send(msg) { parent.postMessage(Object.assign({ source: 'ppsc-sandbox' }, msg), '*'); }
+        function fmt(a) { try { return typeof a === 'string' ? a : JSON.stringify(a); } catch (e) { return String(a); } }
+
+        function makeXrm(fields, log) {
+          var values = {};
+          (fields || []).forEach(function (f) { values[f.name] = f.value === undefined ? null : f.value; });
+          function attr(name) {
+            return {
+              getName: function () { return name; },
+              getValue: function () { log('Xrm', 'getAttribute("' + name + '").getValue() → ' + fmt(values[name])); return values[name]; },
+              setValue: function (v) { values[name] = v; log('Xrm', 'getAttribute("' + name + '").setValue(' + fmt(v) + ')'); },
+              setRequiredLevel: function (l) { log('Xrm', name + '.setRequiredLevel(' + fmt(l) + ')'); },
+              getRequiredLevel: function () { return 'none'; },
+              addOnChange: function () { log('Xrm', name + '.addOnChange(fn)'); },
+              fireOnChange: function () { log('Xrm', name + '.fireOnChange()'); },
+              getAttributeType: function () { return typeof values[name] === 'number' ? 'decimal' : 'string'; },
+              controls: { forEach: function () {} },
+            };
+          }
+          function control(name) {
+            return {
+              getName: function () { return name; },
+              setVisible: function (v) { log('Xrm', 'getControl("' + name + '").setVisible(' + v + ')'); },
+              setDisabled: function (v) { log('Xrm', 'getControl("' + name + '").setDisabled(' + v + ')'); },
+              setLabel: function (v) { log('Xrm', 'getControl("' + name + '").setLabel(' + fmt(v) + ')'); },
+              setNotification: function (m) { log('Xrm', name + '.setNotification(' + fmt(m) + ')'); },
+              clearNotification: function () { log('Xrm', name + '.clearNotification()'); },
+              getAttribute: function () { return attr(name); },
+            };
+          }
+          var formContext = {
+            getAttribute: function (n) { return attr(n); },
+            getControl: function (n) { return control(n); },
+            data: { entity: { getId: function () { return '{00000000-0000-0000-0000-000000000001}'; }, getEntityName: function () { return 'preview'; }, attributes: { forEach: function () {} }, save: function () { log('Xrm', 'data.entity.save() [mock — nothing saved]'); } }, save: function () { log('Xrm', 'data.save() [mock]'); return Promise.resolve(); }, refresh: function () { return Promise.resolve(); } },
+            ui: {
+              setFormNotification: function (m, l, id) { log('Xrm', 'ui.setFormNotification(' + fmt(m) + ', ' + fmt(l) + ', ' + fmt(id) + ')'); },
+              clearFormNotification: function (id) { log('Xrm', 'ui.clearFormNotification(' + fmt(id) + ')'); },
+              tabs: { get: function (n) { return { setVisible: function (v) { log('Xrm', 'tab ' + n + '.setVisible(' + v + ')'); }, sections: { get: function (s) { return { setVisible: function (v) { log('Xrm', 'section ' + s + '.setVisible(' + v + ')'); } }; } } }; } },
+              getFormType: function () { return 2; },
+            },
+          };
+          var mockWebApi = function (op) { return function () { log('Xrm', 'WebApi.' + op + '(' + Array.prototype.map.call(arguments, fmt).join(', ') + ') [mock — no request sent]'); return Promise.resolve({ entities: [], id: '00000000-0000-0000-0000-000000000000' }); }; };
+          return {
+            Xrm: {
+              Page: formContext,
+              WebApi: { retrieveRecord: mockWebApi('retrieveRecord'), retrieveMultipleRecords: mockWebApi('retrieveMultipleRecords'), createRecord: mockWebApi('createRecord'), updateRecord: mockWebApi('updateRecord'), deleteRecord: mockWebApi('deleteRecord') },
+              Navigation: { openAlertDialog: function (o) { log('Xrm', 'Navigation.openAlertDialog(' + fmt(o) + ')'); return Promise.resolve(); }, openConfirmDialog: function (o) { log('Xrm', 'Navigation.openConfirmDialog(' + fmt(o) + ')'); return Promise.resolve({ confirmed: true }); }, openForm: function (o) { log('Xrm', 'Navigation.openForm(' + fmt(o) + ')'); return Promise.resolve(); } },
+              Utility: { getGlobalContext: function () { return { userSettings: { userId: '{00000000-0000-0000-0000-000000000002}', userName: 'Preview User', languageId: 1033, roles: { forEach: function () {} } }, organizationSettings: { uniqueName: 'preview' }, getClientUrl: function () { return 'https://preview.invalid'; } }; }, showProgressIndicator: function () {}, closeProgressIndicator: function () {} },
+            },
+            executionContext: { getFormContext: function () { return formContext; }, getEventSource: function () { return attr('source'); }, getEventArgs: function () { return { preventDefault: function () { log('Xrm', 'eventArgs.preventDefault()'); } }; } },
+            values: values,
+          };
+        }
+
+        window.addEventListener('message', function (ev) {
+          var d = ev.data || {};
+          if (d.type !== 'ppsc-run') return;
+          var logs = [];
+          function log(level, text) { logs.push({ level: level, text: text, at: Date.now() }); }
+          var fakeConsole = {
+            log: function () { log('log', Array.prototype.map.call(arguments, fmt).join(' ')); },
+            info: function () { log('info', Array.prototype.map.call(arguments, fmt).join(' ')); },
+            warn: function () { log('warn', Array.prototype.map.call(arguments, fmt).join(' ')); },
+            error: function () { log('error', Array.prototype.map.call(arguments, fmt).join(' ')); },
+          };
+          var mock = makeXrm(d.fields, log);
+          var start = performance.now();
+          try {
+            var scope = {};
+            var fn = new Function('Xrm', 'console', 'window', 'self', 'globalThis', 'fetch', 'XMLHttpRequest', '"use strict";\n' + d.code + '\n;return { __get: function (n) { try { return eval(n); } catch (e) { return undefined; } } };');
+            var api = fn(mock.Xrm, fakeConsole, scope, scope, scope, undefined, undefined);
+            log('info', 'Script evaluated in ' + (performance.now() - start).toFixed(1) + ' ms');
+            if (d.entry) {
+              var target = d.entry.split('.').reduce(function (o, k) { return o == null ? undefined : o[k]; }, Object.assign({}, scope, { __root: true })) ;
+              if (typeof target !== 'function') target = api.__get(d.entry);
+              if (typeof target !== 'function') log('error', 'Entry function "' + d.entry + '" was not found.');
+              else {
+                log('info', 'Calling ' + d.entry + '(executionContext)');
+                var r = target(mock.executionContext);
+                if (r && typeof r.then === 'function') {
+                  r.then(function () { log('info', d.entry + ' resolved'); send({ type: 'ppsc-result', logs: logs, values: mock.values }); }, function (e) { log('error', 'Rejected: ' + (e && e.message ? e.message : e)); send({ type: 'ppsc-result', logs: logs, values: mock.values }); });
+                  return;
+                }
+              }
+            }
+          } catch (e) {
+            log('error', (e && e.name ? e.name + ': ' : '') + (e && e.message ? e.message : String(e)));
+          }
+          send({ type: 'ppsc-result', logs: logs, values: mock.values });
+        });
+        send({ type: 'ppsc-ready' });
+      })();
+    </script>
+  </body>
+</html>

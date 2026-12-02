@@ -1,0 +1,29 @@
+# Troubleshooting
+
+| Symptom | Cause / fix |
+|---|---|
+| Requests slow / WhoAmI never returns | Open **Connection Diagnostics** (stethoscope icon in the popup, or System → Connection Diagnostics). It tests the content-script, injected and direct paths separately with timings. Typical fixes: reload the CRM tab once after installing/updating PPSC; click a frozen background tab (or exclude `*.dynamics.com` from Chrome Memory Saver); sign in again on a 401. Timeouts are no longer retried, and each attempt has its own time limit. |
+| Popup too small / want to resize | Popup size follows your screen resolution (Chrome caps popups at 800×600). Use the **Pop out** button for a freely resizable window (size and position remembered), or Settings → Popup size → *Custom* / *Resizable window*. |
+| "No environment selected" | Open a Dynamics 365 / model-driven app tab (it is detected automatically), or add the org in **Environments**. |
+| HTTP 401 / "session expired" | Refresh the CRM tab and sign in again. For Entra environments, sign in again in Environments. |
+| Network error with no tab open | The direct fallback was blocked by cookie policy. Open a signed-in tab of the environment. |
+| HTTP 403 on normal operations | Your security role lacks the privilege; PPSC never bypasses security. Check roles and field security profiles. |
+| Impersonation 403 "prvActOnBehalfOfAnotherUser" | Assign the **Delegate** role (or the privilege) to the *authenticated* user. |
+| "has no Microsoft Entra object ID" | Choose another user or enable the legacy MSCRMCallerID header in Settings → Impersonation. |
+| Impersonation "verify mismatch" | Dataverse ran WhoAmI as someone else (the header was ignored or blocked). PPSC did not activate impersonation. Check tenant policies and the user's licence and roles. |
+| Record Inspector 403 with suppression | The calling identity (the impersonated user, if active) lacks **prvBypassCustomBusinessLogic**. Use "Review again with suppression disabled" or ask an admin. |
+| 412 Precondition Failed | Optimistic concurrency was on and the record changed. Refresh, re-apply your changes, submit again. |
+| 429 Too Many Requests | Service protection limits. PPSC retries using Retry-After; reduce volume or wait. |
+| Form tools say the page "did not finish within N s" | The page answered but the form was still initialising. Wait until the form has finished loading and retry. Page scripts run immediately (they no longer wait for the page to be idle), read-only form operations retry once, and form operations may take up to 25 s. |
+| Form tools say the CRM tab "did not respond" | The tab is frozen (Chrome Memory/Energy Saver) or blocked. Click the tab once and retry, or exclude `*.dynamics.com` in chrome://settings/performance. |
+| Form tools say "No model-driven form is open" | Open a record form (not a list or dashboard) in the active tab, then refresh the context (↻). |
+| Logical names stay after closing PPSC | Toggle again (Alt+Shift+L) or reload the page. Labels are never saved. |
+| Keyboard shortcut does nothing | Check for conflicts at `chrome://extensions/shortcuts`. |
+| Translation save failed for some rows | See the per-row result. Managed or non-customisable components cannot be changed; the base-language label cannot be empty. |
+| Web resource preview shows "Entry function not found" | Use the fully qualified name (e.g. `Contoso.Account.onLoad`) defined by the script. |
+| Extension errors after an update | Reload PPSC in `chrome://extensions` and refresh CRM tabs (content scripts are re-injected on reload). |
+
+## Diagnostics
+- Service worker console: `chrome://extensions` → PPSC → *Inspect views: service worker*.
+- **Operation Log** shows every PPSC request with status and identity.
+- The Playground response bar shows the transport (`tab-proxy`, `direct`, `entra-token`) and whether impersonation was applied.

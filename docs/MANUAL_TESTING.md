@@ -1,0 +1,57 @@
+# Manual testing guide (development Dataverse environment)
+
+Use a **non-production** environment. Record results in the "Real-env" column of FEATURE_MATRIX.md.
+
+## 0. Preparation
+- User A (you): System Customizer or System Administrator, **plus the Delegate role** (prvActOnBehalfOfAnotherUser).
+- User B: enabled, licensed, with an Entra object ID and a *restricted* role (e.g. Salesperson) so the difference is visible.
+- Optional user C without Delegate, to test failures.
+- Turn on plug-in trace logging (All) and auditing for Account.
+- Create an Account with a primary contact, a choice, a currency value, an image and (optionally) a custom file column.
+- Load `dist/` unpacked; keep the service-worker console open.
+
+## 1. Detection & popup
+1. Open the Account record → click PPSC. Expect: environment auto-added, type badge, authenticated user = User A, context `account · <id>`.
+2. Copy Record ID / Copy Logical Name → paste somewhere and compare.
+3. Toggle Logical Names → field labels show ⟨logicalname⟩; toggle again → restored; reload the page → restored.
+4. Open Record by ID with a bad GUID → validation error; with a non-existent GUID → "No account record…" message.
+
+## 2. Impersonation acceptance scenario (spec §D)
+1. Popup → Impersonation Manager → search User B → inspect roles → **Activate**.
+   Expect: success toast stating that WhoAmI returned User B; banner "IMPERSONATION ACTIVE / Authenticated as A / Acting on behalf of B".
+2. Popup → Web API Quick Request `WhoAmI` → `UserId` = User B; the response bar shows "as User B (CallerObjectId)".
+3. Open Full Console → the banner is still shown. Playground `accounts?$top=5`: results limited to what User B can read.
+4. Record Inspector: update a field → Operation Log shows identity "as User B"; Audit History of the record shows *changed by B (via A)* where calling user is audited.
+5. Playground: tick "Send as authenticated user" → WhoAmI = User A.
+6. Native CRM UI: edit a field and save → the audit shows User A (the browser session is **not** impersonated).
+7. Stop Impersonation in the console → popup banner disappears immediately; WhoAmI = User A.
+8. Switch environment → no impersonation applied there (environment isolation).
+9. Sign in as user C (without Delegate) → activation fails with 403 and the failure panel (target, authenticated user, status, message, troubleshooting).
+10. Close and reopen the browser → impersonation is not active (session-only); the last target is pre-selected but not active.
+
+## 3. Record Inspector & suppression
+1. All Attributes on the account → the count is larger than the form fields ("On form" badges).
+2. Inline-edit text, number, currency, choice, multi-select, boolean, date, lookup (search, page, select), Customer (switch account/contact), Owner (team) → Review & submit → the preview lists original/proposed values and "Normal execution".
+3. Execute → HTTP 204 result; values reloaded from the server.
+4. Register a custom sync plug-in on Account Update (or use an existing one) → edit → enable **CustomSync** → acknowledge → execute.
+   - As a user **with** prvBypassCustomBusinessLogic: no plug-in trace for that update.
+   - As a user **without** it: 403 with the privilege hint; no automatic retry; "Review again with suppression disabled" opens a fresh preview with all options OFF.
+5. **CustomAsync** → async plug-in/workflow not queued. **Power Automate suppression** → a Dataverse-triggered flow on Account modify does not run.
+6. Check with DevTools (service worker → Network is not visible for tab-proxied requests; use the CRM tab's DevTools Network panel) that the PATCH carries exactly the selected headers, and that the next requests carry none.
+7. Concurrency: enable If-Match, change the record in another tab, submit → 412 with guidance.
+8. Production environment (or mark the DEV env as PROD temporarily): the preview requires typing the environment name.
+
+## 4. Other modules
+- **GOD Mode**: on a form with hidden fields/tabs, required fields and locked fields, enable it. Everything should be visible, optional and editable, except columns blocked by field-level security, which are listed. Save a change: Dataverse should still enforce server-side rules. Click Restore form: the original layout comes back. Reload the page: the original layout comes back.
+- **Form Inspector**: same checks as the former GOD Mode inspection tabs.
+- **All Attributes values**: `createdby` shows a GUID and `createdbyname` shows the user name; `industrycode` shows the number and `industrycodename` shows the label.
+- **Playground**: a request with a very long `$select`/`$expand` keeps the layout inside the window (the URL preview truncates; hover for the full URL).
+- **Env Vars**: edit a current value, create one where missing, delete one, edit a JSON default with invalid JSON (blocked); check related solutions.
+- **Translations** (provision a second language): load Account with the main form, edit a column label and a tab label for language 2, preview, save & publish, then switch the user language and verify. Export CSV, edit, import, check validation messages.
+- **Audit History / Admin**: record history matches the CRM audit view; analysis counts; DeleteRecordChangeHistory on a test record (typed confirmation).
+- **Plugin traces**: filter by correlation ID from a failing trace; expand the stack; export.
+- **JavaScript Manager**: open a form library, edit, check that the draft persists after reopening, diff, run a preview with the entry function, save (snapshot created), publish, and confirm the form uses the new version.
+- **Cloner**: clone the account with an overridden name and a child relationship; open the new record.
+- **Form Filler**: generate, fill, verify the form is dirty and not saved; generate a PDF, select two or more file columns, upload in bulk (check the per-column results and the file names), open the files. Open Form Data Filler from the popup: it should stay in the popup.
+- **Playground**: import a Postman collection containing scripts/auth → warnings shown and nothing executed; export and re-import; paging with `Prefer: odata.maxpagesize=2` and Next page; `$metadata` explorer.
+- **Read-only mode**: enable it → every write is blocked before sending (no network request visible).
