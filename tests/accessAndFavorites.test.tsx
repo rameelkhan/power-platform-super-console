@@ -109,8 +109,11 @@ describe('Popup favourites', () => {
     await act(async () => { await useAppStore.getState().init('popup'); });
     render(<PopupApp />);
     const all = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label')).filter(Boolean);
-    expect(all.indexOf('Web API Quick Request')).toBeLessThan(all.indexOf('Copy Record ID'));
-    expect(all.indexOf('Copy Record ID')).toBeLessThan(all.indexOf('GOD Mode'));
+    // not customised yet → favourites are alphabetical, then "All tools" (also alphabetical)
+    expect(all.indexOf('Copy Record ID')).toBeLessThan(all.indexOf('Web API Quick Request'));
+    expect(all.indexOf('Web API Quick Request')).toBeLessThan(all.indexOf('GOD Mode'));
+    const others = all.slice(all.indexOf('Web API Quick Request') + 1).filter((l) => !/^(Add|Remove|Move) /.test(l!));
+    expect(others).toEqual([...others].sort((a, b) => a!.localeCompare(b!, undefined, { sensitivity: 'base' })));
     // record tools are clickable even without a CRM tab and explain what is missing
     const copyBtn = screen.getByRole('button', { name: 'Copy Record ID' });
     expect(copyBtn).toBeEnabled();
@@ -119,8 +122,13 @@ describe('Popup favourites', () => {
     // customize: add GOD Mode to favourites
     fireEvent.click(screen.getByRole('button', { name: /Customize/ }));
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Add GOD Mode to favourites' })); });
-    await waitFor(async () => expect((await SettingsService.get()).popupFavorites).toEqual(['playground', 'copy-id', 'god-mode']));
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Move Copy Record ID left' })); });
+    // the first change saves the order the user was looking at (alphabetical) and marks it customised
     await waitFor(async () => expect((await SettingsService.get()).popupFavorites).toEqual(['copy-id', 'playground', 'god-mode']));
+    expect((await SettingsService.get()).popupFavoritesCustomized).toBe(true);
+    // from now on the user's own order is kept
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Move Web API Quick Request left' })); });
+    await waitFor(async () => expect((await SettingsService.get()).popupFavorites).toEqual(['playground', 'copy-id', 'god-mode']));
+    const after = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label')).filter(Boolean);
+    expect(after.indexOf('Web API Quick Request')).toBeLessThan(after.indexOf('Copy Record ID'));
   });
 });

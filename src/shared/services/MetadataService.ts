@@ -11,12 +11,13 @@ import type {
 const ENTITY_SELECT = [
   'MetadataId', 'LogicalName', 'SchemaName', 'EntitySetName', 'LogicalCollectionName', 'PrimaryIdAttribute', 'PrimaryNameAttribute',
   'ObjectTypeCode', 'IsCustomEntity', 'IsActivity', 'DisplayName', 'DisplayCollectionName', 'IsAuditEnabled', 'OwnershipType',
+  'IsManaged', 'IsCustomizable',
 ].join(',');
 
 const ATTRIBUTE_SELECT = [
   'MetadataId', 'LogicalName', 'SchemaName', 'AttributeType', 'AttributeTypeName', 'DisplayName', 'Description', 'IsPrimaryId',
   'IsPrimaryName', 'IsValidForCreate', 'IsValidForUpdate', 'IsValidForRead', 'IsCustomAttribute', 'IsAuditEnabled', 'IsSecured',
-  'AttributeOf', 'IsLogical', 'RequiredLevel',
+  'AttributeOf', 'IsLogical', 'RequiredLevel', 'SourceType', 'IsManaged', 'IsCustomizable',
 ].join(',');
 
 interface CacheEntry<T> { at: number; value: Promise<T> }

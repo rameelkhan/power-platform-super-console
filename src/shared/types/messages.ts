@@ -17,6 +17,9 @@ export type PageOperation =
 export type BackgroundMessage =
   | { type: 'dv.fetch'; envUrl: string; request: TransportRequest; preferTabId?: number; authStrategy?: 'browser-session' | 'entra-pkce'; envId?: string }
   | { type: 'dv.abort'; requestId: string }
+  | { type: 'imp.rule.set'; envUrl: string; header: 'CallerObjectId' | 'MSCRMCallerID'; value: string }
+  | { type: 'imp.rule.clear'; envUrl?: string }
+  | { type: 'imp.tabs.reload'; envUrl: string }
   | { type: 'dv.diagnose'; envUrl: string; apiVersion: string; preferTabId?: number }
   | { type: 'window.openDetached'; tabId?: number }
   | { type: 'browsing.clear'; origins: string[]; types: ('cookies' | 'cacheStorage' | 'serviceWorkers' | 'indexedDB' | 'localStorage' | 'httpCache')[]; reloadTabs: boolean }

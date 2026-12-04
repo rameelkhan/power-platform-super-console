@@ -18,23 +18,28 @@ Status legend
 | 2 | Translation Manager | Tested (mocked) | metadataServices.test (form XML, CSV import validation, apply per API, publish) | Pending |
 | 3 | Audit History Renderer | Tested (mocked) | metadataServices.test (diff, changedata, RetrieveRecordChangeHistory) | Pending |
 | 4 | Audit Administration (supported ops only) | Tested (mocked) | metadataServices.test (DeleteRecordChangeHistory) | Pending |
+| 4a | **Auditing Manager** (table & column auditing, bulk, verify, publish) | Tested (mocked) | auditingManager.test (11), newToolsUi.test | Pending |
+| 4c | **Polymorphic Lookup Manager** (create multi-table lookup, add/remove/edit tables, delete column) | Tested (mocked) | polymorphicLookups.test (10) | Pending |
+| 4b | **Data Migrator** (direct / JSON export / JSON import, lookup engine, GUID strategies, sequencing, relink pass, reports) | Tested (mocked) | dataMigrator.test (26), newToolsUi.test | Pending |
 | 5 | JavaScript Manager (+ sandboxed preview) | Tested (mocked) for the service; preview Implemented | metadataServices.test (content, snapshot, drafts) | Pending |
 | 6 | Plugin Trace Log Viewer | Tested (mocked) | metadataServices.test (filters, paging) | Pending |
 | 7 | Form Inspector (inspection only; formerly GOD Mode) | Tested (mocked) | pageFunctions.test (snapshot) | Pending |
 | 7b | GOD Mode (show all / optional / enable all, restorable, FLS-aware) | Tested (mocked) | godModeAndValues.test | Pending |
 | 8 | Logical Name Explorer + context menu | Implemented | pageFunctions.test (form structure) | Pending |
+| 9a | Create / Update Record | Tested (mocked) | createRecordAndOrdering.test (create editability, payload, POST) | Pending |
 | 9 | Record Cloner | Tested (mocked) | metadataServices.test (classification, payload, nav binding) | Pending |
 | 10 | Web API Playground + collections + Postman | Tested (mocked) | utils.test (URL/vars/query/send), postman.test (8) | Pending |
 | 11 | Copy ID | Implemented | shells.test (popup) | Pending |
 | 12 | Open List | Implemented | URL builder tests | Pending |
 | 13 | Open Record by ID | Implemented | URL builder + GUID tests | Pending |
 | 14 | **All Attributes → Record Inspector & Editor** | Tested (mocked) | recordEditor.test (41), executionOptions.test (18), components.test | Pending |
-| 15 | Option Set Explorer | Tested (mocked) | metadataServices.test (choice mapping) | Pending |
+| 15 | Option Set Explorer (copyable choice tables) | Tested (mocked) | metadataServices.test (choice mapping), createRecordAndOrdering.test (HTML/TSV copy) | Pending |
 | 16 | Form Data Filler + PDF/TXT | Tested (mocked) | generators.test, pageFunctions.test (set/clear, FLS) | Pending |
 | 17 | Logical Name Display Mode | Tested (mocked) | pageFunctions.test (toggle + restore) | Pending |
 | AC | Access Checker (record privileges, access origin, app access) | Tested (mocked) | accessAndFavorites.test | Pending |
 | CC | Clear Cookies & Cache | Implemented (origin validation tested) | accessAndFavorites.test | Pending |
-| PF | Popup favourites (star, drag & drop order, never-disabled tiles) | Tested (mocked) | accessAndFavorites.test | Pending |
+| PF | Popup favourites (star, drag & drop order, never-disabled tiles; alphabetical until customised; All tools always alphabetical) | Tested (mocked) | accessAndFavorites.test | Pending |
+| OR | Alphabetical tool order in console sidebar, home page and Ctrl+K | Tested (mocked) | createRecordAndOrdering.test | Pending |
 | 5. | Global search (Ctrl+K) | Implemented | shortcut matcher test | Pending |
 | 6. | Keyboard shortcuts (chrome.commands + in-app) | Tested (mocked) for the matcher | components.test | Pending |
 | 7. | Permissions & safety (read-only, confirmations, PROD banners, log) | Tested (mocked) | dataverseClient, components (PROD/suppression confirmation) | Pending |

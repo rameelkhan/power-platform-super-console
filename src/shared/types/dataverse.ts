@@ -69,6 +69,8 @@ export interface TransportRequest {
   bodyBase64?: string;
   timeoutMs: number;
   binaryResponse?: boolean;
+  /** Send from the service worker, never through a CRM tab (impersonation 'extension-worker'). */
+  forceDirect?: boolean;
 }
 
 export interface TransportResponse {
@@ -139,10 +141,19 @@ export interface EntityMetadataSummary {
   ObjectTypeCode: number;
   IsCustomEntity?: boolean;
   IsActivity?: boolean;
-  IsAuditEnabled?: { Value: boolean };
+  IsAuditEnabled?: ManagedBoolean;
   DisplayName?: Label;
   DisplayCollectionName?: Label;
   OwnershipType?: string;
+  IsManaged?: boolean;
+  IsCustomizable?: ManagedBoolean;
+}
+
+/** BooleanManagedProperty as returned by metadata queries. */
+export interface ManagedBoolean {
+  Value: boolean;
+  CanBeChanged?: boolean;
+  ManagedPropertyLogicalName?: string;
 }
 
 export interface AttributeMetadata {
@@ -159,8 +170,12 @@ export interface AttributeMetadata {
   IsValidForUpdate?: boolean;
   IsValidForRead?: boolean;
   IsCustomAttribute?: boolean;
-  IsAuditEnabled?: { Value: boolean };
+  IsAuditEnabled?: ManagedBoolean;
   IsSecured?: boolean;
+  /** 0 = simple, 1 = calculated, 2 = rollup (null for system columns). */
+  SourceType?: number | null;
+  IsManaged?: boolean;
+  IsCustomizable?: ManagedBoolean;
   AttributeOf?: string | null;
   IsLogical?: boolean;
   RequiredLevel?: { Value: string };

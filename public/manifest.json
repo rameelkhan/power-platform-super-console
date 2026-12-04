@@ -37,7 +37,7 @@
       "all_frames": false
     }
   ],
-  "permissions": ["storage", "scripting", "activeTab", "tabs", "contextMenus", "clipboardWrite", "identity", "browsingData"],
+  "permissions": ["storage", "scripting", "activeTab", "tabs", "contextMenus", "clipboardWrite", "identity", "browsingData", "declarativeNetRequestWithHostAccess"],
   "host_permissions": [
     "https://*.dynamics.com/*",
     "https://*.dynamics.cn/*",

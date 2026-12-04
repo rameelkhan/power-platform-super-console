@@ -8,7 +8,7 @@ export interface FeatureProps {
   openTool?: (id: string, params?: Record<string, string>) => void;
 }
 
-export type FeatureCategory = 'Environment & Identity' | 'Record & Form' | 'Metadata' | 'Administration' | 'Development' | 'API' | 'System';
+export type FeatureCategory = 'Environment & Identity' | 'Record & Form' | 'Metadata' | 'Administration' | 'Data' | 'Development' | 'API' | 'System';
 
 export interface FeatureDefinition {
   id: string;

@@ -136,10 +136,14 @@ export default function ImpersonationManager({ compact }: FeatureProps) {
         target: selected,
         header,
         allowLegacyHeader: settings.impersonation.allowLegacyHeader,
+        allowNetworkRule: settings.impersonation.allowNetworkRule !== false,
         authenticated: authId,
         sessionOnly: settings.impersonation.sessionOnly,
       });
-      notify({ tone: 'success', title: 'Impersonation verified by Dataverse', message: `WhoAmI returned ${ctx.target.fullname} (${ctx.verifiedUserId}). Eligible PPSC requests now run on their behalf.` });
+      const how = ctx.delivery === 'network-rule'
+        ? ' The CRM page also runs as this user; open CRM tabs were reloaded. Stop impersonation to return to your own identity.'
+        : ctx.delivery === 'extension-worker' ? ' Requests are sent from the PPSC service worker.' : '';
+      notify({ tone: 'success', title: 'Impersonation verified by Dataverse', message: `WhoAmI returned ${ctx.target.fullname} (${ctx.verifiedUserId}). Eligible PPSC requests now run on their behalf.${how}` });
     } catch (e) {
       if (e instanceof ImpersonationActivationError) setFailure(e.failure);
       else setFailure({ targetName: selected.fullname, targetId: selected.systemuserid, authenticatedUserName: auth?.fullName ?? 'unknown', status: 0, message: (e as Error).message, troubleshooting: ['Refresh the CRM tab of this environment and try again.'] });
@@ -315,6 +319,10 @@ export default function ImpersonationManager({ compact }: FeatureProps) {
               <Switch checked={settings.impersonation.allowLegacyHeader} onCheckedChange={(v) => void updateSettings({ impersonation: { ...settings.impersonation, allowLegacyHeader: v, headerMode: v ? settings.impersonation.headerMode : 'CallerObjectId' } })} label="Legacy header" />
               Allow legacy MSCRMCallerID
             </label>
+            <label className="flex items-center gap-2" title="Sets the caller header at the network level for every /api/ request to this org (like SideKick). PPSC and the CRM page both run as the impersonated user; open CRM tabs are reloaded on start and stop. Off: only PPSC requests are impersonated.">
+              <Switch checked={settings.impersonation.allowNetworkRule !== false} onCheckedChange={(v) => void updateSettings({ impersonation: { ...settings.impersonation, allowNetworkRule: v } })} label="Also impersonate the CRM page" />
+              Also impersonate the CRM page (reloads CRM tabs)
+            </label>
           </Card>
         )}
         {!compact && (
@@ -356,7 +364,7 @@ export default function ImpersonationManager({ compact }: FeatureProps) {
         {!compact && (
           <Notice tone="info" title="What impersonation does — and does not — do">
             PPSC adds the caller header only to Dataverse Web API requests that PPSC itself sends (Playground, record operations, cloning, env vars, metadata…).
-            Your browser session, the native CRM UI, Microsoft identity endpoints and navigation are never impersonated. To test the native UI as another user, sign in with that user's own account (e.g. an InPrivate window or a separate browser profile).
+            Your browser session, the native CRM UI, Microsoft identity endpoints and navigation are not impersonated, unless “Also impersonate the CRM page” is on (then the CRM page’s Web API requests also run as the user until you stop impersonation). To test the native UI as another user, sign in with that user's own account (e.g. an InPrivate window or a separate browser profile).
           </Notice>
         )}
       </div>

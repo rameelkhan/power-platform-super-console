@@ -86,7 +86,9 @@ export function ImpersonationBanner({ compact }: { compact?: boolean }) {
         </div>
       )}
       <div className={cn('bg-black/30 text-fuchsia-100/80', compact ? 'px-3 py-0.5 text-[10px]' : 'px-4 py-0.5 text-[11px]')}>
-        Applies only to PPSC Web API requests. Your browser session and the native CRM UI still run as {ctx.authenticatedUserName}.
+        {ctx.delivery === 'network-rule'
+          ? <>Set by a tab-wide network rule: PPSC and the CRM page’s own Web API requests run as this user until you stop impersonation. You are still signed in as {ctx.authenticatedUserName}.</>
+          : <>Applies only to PPSC Web API requests. Your browser session and the native CRM UI still run as {ctx.authenticatedUserName}.</>}
       </div>
     </div>
   );

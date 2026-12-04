@@ -8,16 +8,17 @@ PPSC is a Chrome Manifest V3 extension for Microsoft Power Platform, Dataverse a
 |---|---|
 | Stack | TypeScript · React 18 · Vite 5 · Tailwind 3 · shadcn-style components (Radix) · Lucide · Zustand · Monaco · Zod · Vitest + RTL |
 | Package | `release/ppsc-1.0.0.zip` · unpacked build in `dist/` |
-| Tests | 191 automated tests (mocked Dataverse) — see [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md) |
+| Tests | 241 automated tests (mocked Dataverse) — see [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md) |
 
 ## Tools
 
 | Area | Tools |
 |---|---|
 | Environment & identity | Environments (auto-detect, colours, DEV/TEST/UAT/PROD), **Impersonation Manager** (CallerObjectId, verified via WhoAmI) |
-| Record & form | Copy ID, Open Record by ID, Open List, **All Attributes – Record Inspector & Editor** (metadata-driven editors, change set, preview, business-logic suppression), Form Inspector (read-only inspection), GOD Mode (show/unlock all fields, client-side), Logical Name Display Mode, Form Data Filler (+ PDF/TXT), Record Cloner |
-| Metadata | Logical Name Explorer, Option Set Explorer, Translation Manager |
-| Administration | Access Checker, Environment Variables, Plugin Trace Logs, Audit History, Audit Administration |
+| Record & form | Copy ID, Open Record by ID, Open List, **All Attributes – Record Inspector & Editor** (metadata-driven editors, change set, preview, business-logic suppression), Form Inspector (read-only inspection), GOD Mode (show/unlock all fields, client-side), Logical Name Display Mode, Form Data Filler (+ PDF/TXT), **Create / Update Record**, Record Cloner |
+| Metadata | Logical Name Explorer, Option Set Explorer (copyable choice tables), Translation Manager, **Polymorphic Lookup Manager** (create multi-table lookups; add/remove/edit referenced tables) |
+| Administration | Access Checker, Environment Variables, Plugin Trace Logs, Audit History, Audit Administration, **Auditing Manager** (enable/disable table & column auditing) |
+| Data | **Data Migrator** (environment-to-environment and JSON export/import, lookup mapping, GUID strategies, sequencing) |
 | Development | Clear Cookies & Cache, JavaScript Manager (Monaco, diff, drafts, snapshots, sandboxed preview, publish) |
 | API | Web API Playground (OData builder, collections, variables, Postman v2.0/v2.1 import & v2.1 export, history) |
 | System | Operation Log, Settings (theme, read-only mode, shortcuts, config export/import) |
@@ -29,7 +30,7 @@ Global search: **Ctrl/⌘+K**. Browser shortcuts: Ctrl+Shift+P (console), Alt+Sh
 ```bash
 npm install
 npm run build        # icons + typecheck + vite builds → dist/
-npm test             # 191 tests
+npm test             # 241 tests
 npm run package      # build + release/ppsc-1.0.0.zip
 ```
 
@@ -47,6 +48,7 @@ Load in Chrome: `chrome://extensions` → enable **Developer mode** → **Load u
 - [Architecture](docs/ARCHITECTURE.md) · [Features](docs/FEATURES.md) · [Feature implementation matrix](docs/FEATURE_MATRIX.md)
 - [Authentication](docs/AUTHENTICATION.md) · [Permissions & safety](docs/PERMISSIONS.md)
 - [Record Inspector impact assessment](docs/RECORD_INSPECTOR_IMPACT.md)
+- [Auditing Manager, Data Migrator & Polymorphic Lookup Manager](power-platform-super-console.md)
 - [Known limitations](docs/KNOWN_LIMITATIONS.md) · [Troubleshooting](docs/TROUBLESHOOTING.md)
 - [Store publishing (Chrome & Edge)](docs/STORE_PUBLISHING.md) · [Privacy policy](docs/PRIVACY_POLICY.md)
 - [Manual testing guide (real Dataverse dev environment)](docs/MANUAL_TESTING.md) · [Test results](docs/TEST_RESULTS.md)

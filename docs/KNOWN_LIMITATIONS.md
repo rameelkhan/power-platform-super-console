@@ -48,6 +48,9 @@
 ## Clear Cookies & Cache
 - Chrome cannot clear the HTTP cache for a single site; that option clears it for the whole browser.
 
+## Auditing Manager, Data Migrator & Polymorphic Lookup Manager
+Polymorphic lookups: only *Remove link* / *Restrict* delete behaviour is offered; other cascade settings are created as *No cascade*; labels are written in one language (others are kept through merge labels). For the other tools, see section 6 of [power-platform-super-console.md](../power-platform-super-console.md). In short: no `$batch`/ExecuteMultiple (writes are parallel single requests); no plug-in suppression on new-GUID creates (POST); status set by a separate PATCH (special close requests are not used); file/image content, activity parties and N:N associations are not migrated; users/teams are mapped, not created; the aggregate count is capped at 50,000; large exports are bounded by browser memory; temporary target connections need a signed-in tab (Entra PKCE only for saved environments).
+
 ## Other
 - Chrome toolbar popups are limited to 800×600 and cannot be drag-resized; PPSC sizes them from the screen resolution and offers a detached, freely resizable window instead.
 - The Monaco bundle is about 3.3 MB (lazy-loaded; not used by the popup).

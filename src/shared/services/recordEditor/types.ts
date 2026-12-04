@@ -44,6 +44,9 @@ export interface EditorAttribute {
   valueKind: EditorKind;
   editable: boolean;
   readOnlyReason?: string;
+  /** Whether the column can be set when creating a record (IsValidForCreate etc.). */
+  createEditable?: boolean;
+  createReadOnlyReason?: string;
   requiredLevel: RequiredLevel;
   isSecured: boolean;
   isPrimaryId: boolean;

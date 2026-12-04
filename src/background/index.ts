@@ -89,6 +89,19 @@ async function dvFetch(msg: Extract<BackgroundMessage, { type: 'dv.fetch' }>): P
 
   const trail: string[] = [];
   const started = performance.now();
+  if (req.forceDirect) {
+    // Impersonated request: send from the service worker so the Dynamics page
+    // (which can drop custom headers from in-tab fetches) is never involved.
+    inflight.set(req.requestId, 'sw');
+    try {
+      const r = await proxyFetch(req);
+      trail.push(`service worker (impersonation): ${r.status || r.networkError || (r.timedOut ? 'timeout' : 'error')}`);
+      console.info(`[PPSC] ${req.method} ${req.url.replace(/\?.*/, '')} → ${r.status || 'ERR'} via direct (impersonation)`);
+      return { ...r, via: 'direct', diagnostics: trail };
+    } finally {
+      inflight.delete(req.requestId);
+    }
+  }
   const done = (r: TransportResponse): TransportResponse => {
     const out = { ...r, diagnostics: trail };
     console.info(`[PPSC] ${req.method} ${req.url.replace(/\?.*/, '')} → ${r.status || (r.timedOut ? 'TIMEOUT' : 'ERR')} via ${r.via} in ${Math.round(performance.now() - started)} ms`, trail);
@@ -118,6 +131,53 @@ async function dvFetch(msg: Extract<BackgroundMessage, { type: 'dv.fetch' }>): P
   } finally {
     inflight.delete(req.requestId);
   }
+}
+
+// ---------------------------------------------------------------- impersonation network rule
+
+/** Session rule ids reserved for impersonation: one per org origin. */
+const IMP_RULE_BASE = 57_000_000;
+const IMP_RULE_SPAN = 100_000;
+function impRuleId(origin: string): number {
+  let h = 0;
+  for (let i = 0; i < origin.length; i++) h = (Math.imul(h, 31) + origin.charCodeAt(i)) | 0;
+  return IMP_RULE_BASE + (Math.abs(h) % IMP_RULE_SPAN);
+}
+
+/**
+ * Sets the caller header on every Web API request to one org at the network
+ * level (session rule: gone when the browser closes). Applies to the CRM page's
+ * own requests too, which is why it is an explicit opt-in.
+ */
+async function setImpersonationRule(envUrl: string, header: 'CallerObjectId' | 'MSCRMCallerID', value: string): Promise<void> {
+  if (!isDataverseUrl(envUrl)) throw new Error('Not a Dataverse URL.');
+  if (!/^[0-9a-f-]{36}$/i.test(value)) throw new Error('Impersonation header value must be a GUID.');
+  const origin = normalizeOrigin(envUrl);
+  const id = impRuleId(origin);
+  const other = header === 'CallerObjectId' ? 'MSCRMCallerID' : 'CallerObjectId';
+  await chrome.declarativeNetRequest.updateSessionRules({
+    removeRuleIds: [id],
+    addRules: [{
+      id,
+      priority: 1,
+      action: {
+        type: chrome.declarativeNetRequest.RuleActionType.MODIFY_HEADERS,
+        requestHeaders: [
+          { header, operation: chrome.declarativeNetRequest.HeaderOperation.SET, value },
+          { header: other, operation: chrome.declarativeNetRequest.HeaderOperation.REMOVE },
+        ],
+      },
+      condition: { urlFilter: `|${origin}/api/` },
+    }],
+  });
+}
+
+async function clearImpersonationRule(envUrl?: string): Promise<void> {
+  const rules = await chrome.declarativeNetRequest.getSessionRules();
+  const ids = envUrl
+    ? [impRuleId(normalizeOrigin(envUrl))]
+    : rules.map((r) => r.id).filter((id) => id >= IMP_RULE_BASE && id < IMP_RULE_BASE + IMP_RULE_SPAN);
+  if (ids.length) await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: ids });
 }
 
 /** Last working path per tab (memory only; lost on worker restart, which is fine). */
@@ -553,6 +613,15 @@ async function handle(msg: BackgroundMessage, sender: chrome.runtime.MessageSend
       return dvFetch(msg);
     case 'dv.abort':
       return dvAbort(msg.requestId);
+    case 'imp.rule.set':
+      return setImpersonationRule(msg.envUrl, msg.header, msg.value);
+    case 'imp.rule.clear':
+      return clearImpersonationRule(msg.envUrl);
+    case 'imp.tabs.reload': {
+      const tabs = await findCrmTabs(msg.envUrl);
+      await Promise.all(tabs.map((t) => chrome.tabs.reload(t.id!, { bypassCache: true }).catch(() => undefined)));
+      return tabs.length;
+    }
     case 'dv.diagnose':
       return diagnose(msg.envUrl, msg.apiVersion, msg.preferTabId);
     case 'window.openDetached':

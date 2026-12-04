@@ -14,6 +14,16 @@ export interface DataverseUser {
 
 export type ImpersonationHeaderMode = 'CallerObjectId' | 'MSCRMCallerID';
 
+/**
+ * How the caller header reaches Dataverse:
+ *  - fetch-header: added to fetches PPSC runs inside the CRM tab
+ *  - extension-worker: added to fetches sent from the PPSC service worker
+ *    (bypasses the Dynamics page, which can drop custom headers)
+ *  - network-rule: set by a declarativeNetRequest session rule on every /api/
+ *    request to the org, including the CRM page's own requests
+ */
+export type ImpersonationDelivery = 'fetch-header' | 'extension-worker' | 'network-rule';
+
 /** The authoritative, verified impersonation context for one environment. */
 export interface ImpersonationContext {
   environmentId: string;
@@ -27,6 +37,10 @@ export interface ImpersonationContext {
   verifiedUserId: string;
   verifiedAt: string;
   sessionOnly: boolean;
+  /** Verified delivery path (absent on contexts stored by older versions = fetch-header). */
+  delivery?: ImpersonationDelivery;
+  /** Environment URL, kept so a network rule can be removed on deactivation. */
+  envUrl?: string;
 }
 
 export interface ImpersonationHistoryEntry {

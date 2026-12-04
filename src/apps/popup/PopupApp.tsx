@@ -122,9 +122,13 @@ export function PopupApp({ detached = false }: { detached?: boolean }) {
     );
   }
   const byId = new Map(actions.map((a) => [a.id, a]));
-  const favorites = settings.popupFavorites.filter((id) => byId.has(id));
-  const others = actions.filter((a) => !favorites.includes(a.id));
-  const saveFavorites = (list: string[]) => void updateSettings({ popupFavorites: list });
+  const byLabel = (x: string, y: string) => byId.get(x)!.label.localeCompare(byId.get(y)!.label, undefined, { sensitivity: 'base' });
+  // Alphabetical until the user customises them; afterwards their own order is kept.
+  const storedFavorites = settings.popupFavorites.filter((id) => byId.has(id));
+  const favorites = settings.popupFavoritesCustomized ? storedFavorites : [...storedFavorites].sort(byLabel);
+  // "All tools" is always alphabetical.
+  const others = actions.filter((a) => !favorites.includes(a.id)).sort((x, y) => byLabel(x.id, y.id));
+  const saveFavorites = (list: string[]) => void updateSettings({ popupFavorites: list, popupFavoritesCustomized: true });
 
   const met = (need: Need | undefined, c = ctx) => {
     const okCrm = !!(c?.isCrmPage && env && c.origin === env.id);

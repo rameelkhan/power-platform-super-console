@@ -127,6 +127,7 @@ export class DataverseClient {
         bodyBase64: req.bodyBase64,
         timeoutMs,
         binaryResponse: req.binaryResponse,
+        forceDirect: impersonation.applied && ctx?.delivery === 'extension-worker' ? true : undefined,
       };
       res = await this.sendWithAbort(tr, req.signal);
       if (res.aborted) throw new RequestAbortedError();

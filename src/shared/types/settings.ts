@@ -25,11 +25,15 @@ export interface PpscSettings {
     restoreLastTarget: boolean;
     /** true = active impersonation lives in chrome.storage.session only. */
     sessionOnly: boolean;
+    /** Allow the tab-wide declarativeNetRequest fallback (also changes the CRM page identity). */
+    allowNetworkRule?: boolean;
   };
   operationLogLimit: number;
   shortcuts: ShortcutBinding[];
   /** Popup favourite tools, in display order (ids of popup actions). */
   popupFavorites: string[];
+  /** Set once the user adds, removes or reorders favourites; until then they are shown alphabetically. */
+  popupFavoritesCustomized?: boolean;
   popup: {
     /** auto = sized from screen resolution; custom = fixed size; window = always open as resizable window. */
     mode: 'auto' | 'custom' | 'window';
@@ -62,6 +66,7 @@ export const DEFAULT_SETTINGS: PpscSettings = {
     allowLegacyHeader: false,
     restoreLastTarget: true,
     sessionOnly: true,
+    allowNetworkRule: true,
   },
   operationLogLimit: 500,
   shortcuts: DEFAULT_SHORTCUTS,

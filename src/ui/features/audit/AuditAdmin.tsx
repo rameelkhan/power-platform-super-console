@@ -161,7 +161,7 @@ export default function AuditAdmin(_: FeatureProps) {
                 <DataTable dense rows={config.data.attributes} rowKey={(a) => a.logicalName} columns={[{ key: 'logicalName', header: 'Column', render: (a) => <code className="font-mono text-xs text-violet">{a.logicalName}</code> }, { key: 'displayName', header: 'Display name' }, { key: 'auditEnabled', header: 'Auditing', render: (a) => (a.auditEnabled ? <Badge variant="success">On</Badge> : <Badge variant="secondary">Off</Badge>) }]} />
               </Card>
             )}
-            <Notice tone="info">Audit settings are changed in the Power Platform admin center / table and column properties. PPSC inspects them read-only.</Notice>
+            <Notice tone="info">This view is read-only. To enable or disable auditing for tables and columns use the <b>Auditing Manager</b> tool; organization-wide settings live in the Power Platform admin center.</Notice>
           </div>
         ))}
 

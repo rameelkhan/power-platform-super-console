@@ -1,6 +1,6 @@
 # Test results
 
-Run: `npm test` (Vitest 2.1.9, jsdom). Date: 2026-12-01. Node 24.19.
+Run: `npm test` (Vitest 2.1.9, jsdom). Date: 2026-12-03. Node 24.19.
 
 **All tests use mocked Dataverse responses and a mocked `chrome.*` API (`tests/setup.ts`, `tests/helpers.ts → MockTransport`). They do not prove behaviour against a real environment.** Real-environment validation: see MANUAL_TESTING.md (pending).
 
@@ -21,9 +21,13 @@ Run: `npm test` (Vitest 2.1.9, jsdom). Date: 2026-12-01. Node 24.19.
  ✓ tests/accessAndFavorites.test.tsx (8 tests)
  ✓ tests/godModeAndValues.test.tsx  (7 tests)
  ✓ tests/formFillerBulk.test.tsx    (4 tests)
+ ✓ tests/auditingManager.test.ts    (11 tests)
+ ✓ tests/dataMigrator.test.ts       (26 tests)
+ ✓ tests/newToolsUi.test.tsx        (3 tests)
+ ✓ tests/polymorphicLookups.test.tsx (10 tests)
 
- Test Files  16 passed (16)
-      Tests  191 passed (191)
+ Test Files  20 passed (20)
+      Tests  241 passed (241)
 ```
 
 Static checks: `npm run typecheck` (strict tsc) passes; `npm run lint` passes with 0 problems. `npm run build` and `npm run package` succeed (`release/ppsc-1.0.0.zip`, 152 files, zip integrity verified).

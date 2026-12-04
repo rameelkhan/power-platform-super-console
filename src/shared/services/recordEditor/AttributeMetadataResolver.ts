@@ -54,15 +54,16 @@ export function editorKindFor(a: Pick<AttributeMetadata, 'AttributeType' | 'Attr
 }
 
 /** Decide editability with a human-readable reason. Server remains authoritative. */
-export function editability(a: AttributeMetadata, kind: EditorKind, extra?: CastExtra): { editable: boolean; reason?: string } {
+export function editability(a: AttributeMetadata, kind: EditorKind, extra?: CastExtra, op: 'update' | 'create' = 'update'): { editable: boolean; reason?: string } {
   if (a.IsPrimaryId) return { editable: false, reason: 'Primary key' };
   if (READONLY_SYSTEM_COLUMNS.has(a.LogicalName)) return { editable: false, reason: 'System-managed column' };
   if (a.AttributeOf) return { editable: false, reason: `Derived from ${a.AttributeOf}` };
   if (extra?.SourceType === 1) return { editable: false, reason: 'Calculated column' };
   if (extra?.SourceType === 2) return { editable: false, reason: 'Rollup column' };
-  if (a.IsValidForUpdate === false) return { editable: false, reason: 'Not valid for update' };
+  if (op === 'update' && a.IsValidForUpdate === false) return { editable: false, reason: 'Not valid for update' };
+  if (op === 'create' && a.IsValidForCreate === false) return { editable: false, reason: 'Not valid for create' };
   if (NON_EDITABLE_TYPES.has(a.AttributeType) && kind !== 'image' && kind !== 'file' && kind !== 'multichoice') {
-    return { editable: false, reason: `${a.AttributeType} columns cannot be updated` };
+    return { editable: false, reason: `${a.AttributeType} columns cannot be ${op === 'create' ? 'set' : 'updated'}` };
   }
   if (kind === 'readonly') return { editable: false, reason: `Unsupported type ${a.AttributeTypeName?.Value ?? a.AttributeType}` };
   return { editable: true };
@@ -94,6 +95,7 @@ function navMap(attr: string, rels: RelationshipMetadata[]): Record<string, stri
 export function buildEditorAttribute(a: AttributeMetadata, extra: CastExtra | undefined, choice: ChoiceSet | undefined, rels: RelationshipMetadata[]): EditorAttribute {
   const valueKind = editorKindFor(a, extra);
   const ed = editability(a, valueKind, extra);
+  const edCreate = editability(a, valueKind, extra, 'create');
   const attr: EditorAttribute = {
     logicalName: a.LogicalName,
     schemaName: a.SchemaName,
@@ -104,6 +106,8 @@ export function buildEditorAttribute(a: AttributeMetadata, extra: CastExtra | un
     kind: ed.editable ? valueKind : 'readonly',
     editable: ed.editable,
     readOnlyReason: ed.reason,
+    createEditable: edCreate.editable,
+    createReadOnlyReason: edCreate.reason,
     requiredLevel: (a.RequiredLevel?.Value as RequiredLevel) ?? 'None',
     isSecured: !!a.IsSecured,
     isPrimaryId: !!a.IsPrimaryId,
@@ -139,10 +143,17 @@ export function buildEditorAttribute(a: AttributeMetadata, extra: CastExtra | un
     // Targets come from metadata; relationship metadata is the source of truth for bindable targets.
     const fromRels = Object.keys(attr.navigationProperties);
     attr.targets = (a.Targets?.length ? a.Targets : fromRels).filter((t) => fromRels.length === 0 || fromRels.includes(t));
-    if (attr.editable && !fromRels.length) {
-      attr.editable = false;
-      attr.kind = 'readonly';
-      attr.readOnlyReason = 'No single-valued navigation property found in relationship metadata';
+    if (!fromRels.length) {
+      const why = 'No single-valued navigation property found in relationship metadata';
+      if (attr.editable) {
+        attr.editable = false;
+        attr.kind = 'readonly';
+        attr.readOnlyReason = why;
+      }
+      if (attr.createEditable) {
+        attr.createEditable = false;
+        attr.createReadOnlyReason = why;
+      }
     }
   }
   return attr;

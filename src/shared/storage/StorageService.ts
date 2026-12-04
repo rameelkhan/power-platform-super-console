@@ -35,6 +35,8 @@ export const StorageKeys = {
   updateHistory: 'ppsc.updateHistory',
   /** Last size/position of the detached (resizable) popup window. */
   popupWindowBounds: 'ppsc.popupWindowBounds',
+  /** Data Migrator draft plan (configuration only — never records or tokens). */
+  migrationDraft: 'ppsc.migration.draft',
 } as const;
 
 type Listener = (changes: Record<string, { oldValue?: unknown; newValue?: unknown }>, area: StorageArea) => void;

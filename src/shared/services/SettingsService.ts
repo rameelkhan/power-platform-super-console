@@ -17,10 +17,12 @@ const SettingsSchema = z
       allowLegacyHeader: z.boolean(),
       restoreLastTarget: z.boolean(),
       sessionOnly: z.boolean(),
+      allowNetworkRule: z.boolean().optional(),
     }),
     operationLogLimit: z.number().int().min(0).max(10_000),
     shortcuts: z.array(z.object({ id: z.string(), label: z.string(), keys: z.string() })),
     popupFavorites: z.array(z.string()).max(50),
+    popupFavoritesCustomized: z.boolean().optional(),
     popup: z.object({ mode: z.enum(['auto', 'custom', 'window']), width: z.number().int().min(320).max(800), height: z.number().int().min(300).max(600) }),
   })
   .partial();

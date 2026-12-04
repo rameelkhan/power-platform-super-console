@@ -5,10 +5,13 @@ import type {
   DataverseUser,
   ImpersonationContext,
   ImpersonationFailure,
+  ImpersonationDelivery,
   ImpersonationHeaderMode,
   ImpersonationHistoryEntry,
 } from '../types/impersonation';
+import { sendBackground } from '../dataverse/transport';
 import type { AuthenticatedIdentity } from '../types/environment';
+import type { WhoAmIResponse } from '../types/dataverse';
 import { isGuid, sameGuid } from '../utils/guid';
 
 type ContextMap = Record<string, ImpersonationContext>;
@@ -39,9 +42,57 @@ export function troubleshootingFor(status: number, header: ImpersonationHeaderMo
   } else {
     steps.push('MSCRMCallerID is a legacy header. Prefer CallerObjectId where the target has an Entra object ID.');
   }
-  steps.push('Impersonation only affects PPSC Web API requests. It never changes your browser session or the native CRM UI identity.');
+  steps.push('Impersonation only affects Web API requests. It never changes who you are signed in as.');
   return steps;
 }
+
+export const DELIVERY_LABEL: Record<ImpersonationDelivery, string> = {
+  'fetch-header': 'header on requests sent from the CRM tab',
+  'extension-worker': 'header on requests sent from the PPSC service worker',
+  'network-rule': 'network rule for the whole CRM tab',
+};
+
+/** Returns the user a query executes as (honours impersonation for data access). */
+const EQ_USERID_FETCH = '<fetch top="1"><entity name="systemuser"><attribute name="systemuserid"/><filter><condition attribute="systemuserid" operator="eq-userid"/></filter></entity></fetch>';
+
+function describeAttempt(a: { delivery: ImpersonationDelivery; userId?: string; queryUserId?: string; error?: unknown }): string {
+  const what = a.error
+    ? `failed: ${(a.error as Error).message ?? String(a.error)}`
+    : `WhoAmI ran as ${a.userId}${a.queryUserId !== undefined ? `, queries ran as ${a.queryUserId || '(no result)'}` : ''}`;
+  return `Tried ${DELIVERY_LABEL[a.delivery]}: ${what}.`;
+}
+
+/** Guidance when Dataverse answered but ran the request as someone other than the target. */
+export function mismatchTroubleshooting(header: ImpersonationHeaderMode, allowNetworkRule: boolean, attempts: string[] = []): string[] {
+  const steps = [...attempts];
+  if (!allowNetworkRule) {
+    steps.push('Turn on "Also impersonate the CRM page" in Impersonation Manager and activate again. PPSC then sets the header at the network level for the whole tab, like other Dynamics extensions do.');
+  } else {
+    steps.push('Even the network-level header was ignored. Check that your user has the Delegate role (prvActOnBehalfOfAnotherUser) and that the target user is enabled, licensed and has a security role.');
+  }
+  if (header === 'CallerObjectId') steps.push('CallerObjectId uses the target’s Microsoft Entra object ID (azureactivedirectoryobjectid).');
+  return steps;
+}
+
+/** Installs / removes the per-org header rule (implemented in the service worker). */
+export interface NetworkRuleController {
+  set(envUrl: string, header: ImpersonationHeaderMode, value: string): Promise<void>;
+  clear(envUrl?: string): Promise<void>;
+  /** Reload this org's CRM tabs so the page picks up (or drops) the impersonated identity. */
+  reloadTabs(envUrl: string): Promise<void>;
+}
+
+export const ImpersonationNetworkRule: NetworkRuleController = {
+  async set(envUrl, header, value) {
+    await sendBackground({ type: 'imp.rule.set', envUrl, header, value });
+  },
+  async clear(envUrl) {
+    await sendBackground({ type: 'imp.rule.clear', envUrl });
+  },
+  async reloadTabs(envUrl) {
+    await sendBackground({ type: 'imp.tabs.reload', envUrl });
+  },
+};
 
 async function readMaps(): Promise<{ session: ContextMap; persisted: ContextMap }> {
   const [session, persisted] = await Promise.all([
@@ -95,13 +146,17 @@ export const ImpersonationService = {
     target: DataverseUser;
     header: ImpersonationHeaderMode;
     allowLegacyHeader: boolean;
+    /** Allow the tab-wide declarativeNetRequest fallback (also changes the CRM page identity). */
+    allowNetworkRule?: boolean;
+    /** Injected for tests; defaults to the service-worker backed rule manager. */
+    networkRule?: NetworkRuleController;
     authenticated: AuthenticatedIdentity & { fullName?: string };
     sessionOnly: boolean;
   }): Promise<ImpersonationContext> {
     const { client, target, header, authenticated } = opts;
     const envId = client.env.id;
     const authName = authenticated.fullName ?? authenticated.userId;
-    const fail = async (status: number, message: string, code?: string): Promise<never> => {
+    const fail = async (status: number, message: string, code?: string, troubleshooting?: string[]): Promise<never> => {
       const failure: ImpersonationFailure = {
         targetName: target?.fullname ?? 'unknown',
         targetId: target?.systemuserid ?? '',
@@ -109,7 +164,7 @@ export const ImpersonationService = {
         status,
         message,
         code,
-        troubleshooting: troubleshootingFor(status, header),
+        troubleshooting: troubleshooting ?? troubleshootingFor(status, header),
       };
       await addHistory({ environmentId: envId, targetId: failure.targetId, targetName: failure.targetName, action: 'failed', at: new Date().toISOString(), detail: `${status} ${message}` });
       throw new ImpersonationActivationError(failure);
@@ -132,28 +187,94 @@ export const ImpersonationService = {
       sessionOnly: opts.sessionOnly,
     };
 
-    let who;
-    try {
-      who = await client.whoAmI({ impersonationOverride: candidate });
-    } catch (e) {
+    // A rule left by a previous network-rule context would leak into verification.
+    const before = await ImpersonationService.getActive(envId);
+    if (before?.delivery === 'network-rule') await (opts.networkRule ?? ImpersonationNetworkRule).clear(client.env.url).catch(() => undefined);
+
+    type Attempt = { delivery: ImpersonationDelivery; userId?: string; queryUserId?: string; via?: string; check?: string; error?: unknown };
+    const attempts: Attempt[] = [];
+    /** WhoAmI with the candidate's caller header over one delivery path. */
+    const verify = async (delivery: ImpersonationDelivery): Promise<Attempt> => {
+      const c: ImpersonationContext = { ...candidate, delivery };
+      let a: Attempt;
+      try {
+        const r = await client.request<WhoAmIResponse>({ method: 'GET', path: 'WhoAmI', operation: 'WhoAmI' }, { impersonationOverride: c });
+        a = { delivery, userId: r.data?.UserId ?? '', via: r.via, check: 'WhoAmI' };
+        if (!sameGuid(a.userId ?? '', target.systemuserid)) {
+          // WhoAmI can report the signed-in user even when data operations run
+          // as the impersonated user. eq-userid resolves to the user the query
+          // actually executes as, which is what impersonation is for.
+          const q = await client.request<{ value?: { systemuserid?: string }[] }>(
+            { method: 'GET', path: `systemusers?fetchXml=${encodeURIComponent(EQ_USERID_FETCH)}`, operation: 'Verify impersonation (eq-userid)' },
+            { impersonationOverride: c },
+          );
+          const qid = q.data?.value?.[0]?.systemuserid ?? '';
+          if (sameGuid(qid, target.systemuserid)) a = { delivery, userId: qid, via: q.via, check: 'eq-userid' };
+          else a.queryUserId = qid;
+        }
+      } catch (e) {
+        a = { delivery, error: e };
+      }
+      attempts.push(a);
+      return a;
+    };
+    const ok = (a: Attempt) => !a.error && sameGuid(a.userId ?? '', target.systemuserid);
+
+    const report = (e: unknown): Promise<never> => {
       if (e instanceof DataverseError) return fail(e.status, e.message, e.code);
       if (e instanceof ImpersonationUnsupportedError) return fail(400, e.message, 'PPSC_UNSUPPORTED');
       return fail(0, (e as Error).message);
-    }
-    if (!sameGuid(who.UserId, target.systemuserid)) {
-      return fail(
-        409,
-        `Dataverse executed the verification request as ${who.UserId}, not as ${target.fullname} (${target.systemuserid}). Impersonation was NOT activated.`,
-        'PPSC_VERIFY_MISMATCH',
-      );
+    };
+    const rules = opts.networkRule ?? ImpersonationNetworkRule;
+    let who: Attempt;
+
+    if (opts.allowNetworkRule) {
+      // Whole-tab mode (like other Dynamics extensions): a declarativeNetRequest
+      // rule sets the header on every /api/ request to this org, so PPSC AND the
+      // CRM page's own requests run as the target.
+      const value = header === 'MSCRMCallerID' ? target.systemuserid : target.azureactivedirectoryobjectid ?? '';
+      try {
+        await rules.set(client.env.url, header, value);
+      } catch (e) {
+        return fail(0, `Could not install the impersonation network rule: ${(e as Error).message}`, 'PPSC_RULE');
+      }
+      who = await verify('network-rule');
+      if (!ok(who)) await rules.clear(client.env.url).catch(() => undefined);
+      if (who.error) return report(who.error);
+    } else {
+      // PPSC-only mode: the CRM page keeps running as the signed-in user.
+      // 1) Header on the request PPSC sends from the CRM tab. A real error
+      //    (403 missing privilege, 401, 404 …) is final and reported as is.
+      who = await verify('fetch-header');
+      if (who.error) return report(who.error);
+      // 2) The Dynamics page can drop custom headers from in-tab fetches;
+      //    requests from the PPSC service worker do not pass through the page.
+      if (!ok(who) && who.via !== 'entra-token') {
+        const viaWorker = await verify('extension-worker');
+        if (ok(viaWorker)) who = viaWorker;
+      }
     }
 
+    if (!ok(who)) {
+      const first = attempts[0];
+      const ignoredAsSelf = sameGuid(first.userId ?? '', authenticated.userId);
+      return fail(
+        409,
+        `Dataverse executed the verification request as ${ignoredAsSelf ? `yourself (${authName}, ${first.userId})` : first.userId}, not as ${target.fullname} (${target.systemuserid}). The ${header} header did not take effect, so impersonation was NOT activated.`,
+        'PPSC_VERIFY_MISMATCH',
+        mismatchTroubleshooting(header, opts.allowNetworkRule ?? false, attempts.map(describeAttempt)),
+      );
+    }
+    const verified: ImpersonationContext = { ...candidate, delivery: who.delivery, envUrl: client.env.url, sessionOnly: who.delivery === 'network-rule' ? true : candidate.sessionOnly };
+
     const previous = await ImpersonationService.getActive(envId);
-    const ctx: ImpersonationContext = { ...candidate, verifiedUserId: who.UserId.toLowerCase(), verifiedAt: new Date().toISOString() };
+    // The rule only reaches the CRM page's requests after it reloads.
+    if (verified.delivery === 'network-rule') await rules.reloadTabs(client.env.url).catch(() => undefined);
+    const ctx: ImpersonationContext = { ...verified, verifiedUserId: (who.userId ?? "").toLowerCase(), verifiedAt: new Date().toISOString() };
     const { session, persisted } = await readMaps();
     delete session[envId];
     delete persisted[envId];
-    if (opts.sessionOnly) session[envId] = ctx;
+    if (ctx.sessionOnly) session[envId] = ctx;
     else persisted[envId] = ctx;
     await Promise.all([
       StorageService.set(StorageKeys.impersonationActive, session, 'session'),
@@ -166,19 +287,24 @@ export const ImpersonationService = {
       targetName: target.fullname,
       action: previous ? 'switched' : 'activated',
       at: ctx.verifiedAt,
-      detail: previous ? `from ${previous.target.fullname}` : `via ${header}`,
+      detail: `${previous ? `from ${previous.target.fullname}, ` : ''}via ${ctx.header} (${DELIVERY_LABEL[ctx.delivery ?? 'fetch-header']})`,
     });
     return ctx;
   },
 
   /** Clear the context for one environment (or all). Subsequent requests use the authenticated identity. */
-  async deactivate(environmentId?: string): Promise<void> {
+  async deactivate(environmentId?: string, networkRule?: NetworkRuleController): Promise<void> {
     const { session, persisted } = await readMaps();
     const ids = environmentId ? [environmentId] : Array.from(new Set([...Object.keys(session), ...Object.keys(persisted)]));
     for (const id of ids) {
       const ctx = session[id] ?? persisted[id];
       delete session[id];
       delete persisted[id];
+      if (ctx?.delivery === 'network-rule') {
+        const r = networkRule ?? ImpersonationNetworkRule;
+        await r.clear(ctx.envUrl).catch(() => undefined);
+        if (ctx.envUrl) await r.reloadTabs(ctx.envUrl).catch(() => undefined);
+      }
       if (ctx) await addHistory({ environmentId: id, targetId: ctx.target.systemuserid, targetName: ctx.target.fullname, action: 'deactivated', at: new Date().toISOString() });
     }
     await Promise.all([

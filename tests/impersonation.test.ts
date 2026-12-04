@@ -111,7 +111,59 @@ describe('ImpersonationService (mocked Dataverse)', () => {
     const err = await ImpersonationService.activate({ client: makeClient(env, t), target: makeUser(), header: 'CallerObjectId', allowLegacyHeader: false, authenticated, sessionOnly: true }).catch((e) => e);
     expect(err).toBeInstanceOf(ImpersonationActivationError);
     expect(err.failure.code).toBe('PPSC_VERIFY_MISMATCH');
+    expect(err.failure.troubleshooting.join(' ')).toMatch(/Also impersonate the CRM page/);
+    // in-tab path then service-worker path, each WhoAmI + eq-userid query
+    expect(t.calls).toHaveLength(4);
+    expect(t.calls[1].url).toContain('eq-userid');
+    expect(t.calls[2].forceDirect).toBe(true);
     expect(await ImpersonationService.getActive(env.id)).toBeNull();
+  });
+
+  it('accepts impersonation when WhoAmI reports the caller but queries run as the target (eq-userid)', async () => {
+    const t = new MockTransport((r) => r.url.includes('WhoAmI')
+      ? json({ UserId: ADMIN.userId, BusinessUnitId: 'b', OrganizationId: 'o' })
+      : json({ value: [{ systemuserid: header(r, 'CallerObjectId') ? makeUser().systemuserid : ADMIN.userId }] }));
+    const client = makeClient(env, t, { impersonation: (id) => ImpersonationService.getActive(id) });
+    const ctx = await ImpersonationService.activate({ client, target: makeUser(), header: 'CallerObjectId', allowLegacyHeader: false, authenticated, sessionOnly: true });
+    expect(ctx.delivery).toBe('fetch-header');
+    expect(ctx.verifiedUserId).toBe(makeUser().systemuserid);
+    expect(t.calls).toHaveLength(2);
+    await ImpersonationService.deactivate(env.id);
+  });
+
+  it('falls back to the service worker when the CRM tab drops the header', async () => {
+    // Simulates the Dynamics page stripping custom headers from in-tab fetches.
+    const t = new MockTransport((r) => json({ UserId: r.forceDirect ? makeUser().systemuserid : ADMIN.userId, BusinessUnitId: 'b', OrganizationId: 'o' }));
+    const client = makeClient(env, t, { impersonation: (id) => ImpersonationService.getActive(id) });
+    const ctx = await ImpersonationService.activate({ client, target: makeUser(), header: 'CallerObjectId', allowLegacyHeader: false, authenticated, sessionOnly: true });
+    expect(ctx.delivery).toBe('extension-worker');
+    // later impersonated requests take the same path; authenticated ones do not
+    await client.get('accounts');
+    expect(t.last.forceDirect).toBe(true);
+    await client.get('accounts', { identity: 'authenticated' });
+    expect(t.last.forceDirect).toBeUndefined();
+    await ImpersonationService.deactivate(env.id);
+  });
+
+  it('whole-tab mode installs the network rule, reloads CRM tabs, and removes it on deactivate', async () => {
+    const rules = { set: [] as string[], cleared: 0, reloads: 0 };
+    const networkRule = {
+      async set(_u: string, h: string, v: string) { rules.set.push(`${h}=${v}`); },
+      async clear() { rules.cleared++; },
+      async reloadTabs() { rules.reloads++; },
+    };
+    const ruleOn = () => rules.set.length > rules.cleared;
+    const t = new MockTransport(() => json({ UserId: ruleOn() ? makeUser().systemuserid : ADMIN.userId, BusinessUnitId: 'b', OrganizationId: 'o' }));
+    const client = makeClient(env, t, { impersonation: (id) => ImpersonationService.getActive(id) });
+    const ctx = await ImpersonationService.activate({ client, target: makeUser(), header: 'CallerObjectId', allowLegacyHeader: false, allowNetworkRule: true, networkRule, authenticated, sessionOnly: false });
+    expect(ctx.delivery).toBe('network-rule');
+    expect(ctx.sessionOnly).toBe(true); // session rules vanish with the browser, so the context must too
+    expect(rules.set).toEqual(['CallerObjectId=cccccccc-0000-0000-0000-000000000003']);
+    expect(t.calls[0].forceDirect).toBeUndefined(); // whole-tab mode goes straight to the rule
+    expect(rules.reloads).toBe(1); // CRM tabs reloaded so the page picks up the identity
+    await ImpersonationService.deactivate(env.id, networkRule);
+    expect(rules.cleared).toBe(1);
+    expect(rules.reloads).toBe(2);
   });
 
   it('reports permission failures with target, authenticated user, status, message and troubleshooting', async () => {

@@ -1,7 +1,7 @@
 import type { DataverseClient } from '../../dataverse/DataverseClient';
 import { normalizeGuid } from '../../utils/guid';
 import { MetadataService } from '../MetadataService';
-import { FORMATTED, LOOKUP_LOGICAL } from '../RecordService';
+import { FORMATTED, LOOKUP_LOGICAL, RecordService } from '../RecordService';
 import { AttributeMetadataResolver } from './AttributeMetadataResolver';
 import { AttributeValidationService } from './AttributeValidationService';
 import type { ChangeEntry, ChangeSet, EditorAttribute, EditorValue, FileValue, LookupValue } from './types';
@@ -221,6 +221,24 @@ export function buildUpdatePayload(cs: ChangeSet, attrs: EditorAttribute[], enti
   return { payload, fileUploads, fileDeletes };
 }
 
+/** Attributes as they apply to a CREATE request (IsValidForCreate instead of IsValidForUpdate). */
+export function forCreate(attrs: EditorAttribute[]): EditorAttribute[] {
+  return attrs.map((a) => {
+    const editable = !!a.createEditable;
+    return { ...a, editable, kind: editable ? a.valueKind : 'readonly', readOnlyReason: editable ? undefined : a.createReadOnlyReason ?? a.readOnlyReason };
+  });
+}
+
+/** Required columns (business required) that can be set on create but have no value in the change set. */
+export function missingRequired(cs: ChangeSet, attrs: EditorAttribute[]): EditorAttribute[] {
+  return attrs.filter((a) => a.editable && (a.requiredLevel === 'ApplicationRequired' || a.requiredLevel === 'SystemRequired') && !a.isPrimaryId && a.logicalName !== 'ownerid' && (cs[a.logicalName]?.proposed ?? null) === null);
+}
+
+export interface CreateOutcome {
+  id: string;
+  files: { column: string; ok: boolean; error?: string }[];
+}
+
 export const RecordEditorService = {
   /** Retrieve ALL readable columns (not just form-loaded) plus editor metadata. */
   async load(client: DataverseClient, entity: string, id: string): Promise<InspectedRecord> {
@@ -240,6 +258,36 @@ export const RecordEditorService = {
       attributes,
       entitySets: Object.fromEntries(entities.map((e) => [e.LogicalName, e.EntitySetName])),
     };
+  },
+
+  /** Table schema for creating a record: create-time editability, no record data. */
+  async loadForCreate(client: DataverseClient, entity: string): Promise<InspectedRecord> {
+    const meta = await MetadataService.getEntity(client, entity);
+    const [attributes, entities] = await Promise.all([AttributeMetadataResolver.resolve(client, entity), MetadataService.listEntities(client)]);
+    return {
+      entity,
+      entitySet: meta.EntitySetName,
+      id: '',
+      primaryName: '',
+      record: {},
+      attributes: forCreate(attributes),
+      entitySets: Object.fromEntries(entities.map((e) => [e.LogicalName, e.EntitySetName])),
+    };
+  },
+
+  /** POST the new record, then upload file columns (they have their own endpoint). */
+  async create(client: DataverseClient, schema: InspectedRecord, built: BuiltUpdate): Promise<CreateOutcome> {
+    const id = await client.create(schema.entitySet, built.payload, { operation: `Create ${schema.entity}` });
+    const files: CreateOutcome['files'] = [];
+    for (const f of built.fileUploads) {
+      try {
+        await RecordService.uploadFile(client, schema.entity, id, f.column, f.file.fileName, f.file.base64);
+        files.push({ column: f.column, ok: true });
+      } catch (e) {
+        files.push({ column: f.column, ok: false, error: (e as Error).message });
+      }
+    }
+    return { id, files };
   },
 
   /** Load image bytes for preview (data URL) — read only. */
