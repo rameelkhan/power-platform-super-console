@@ -13,6 +13,8 @@ import { EntityPicker } from '../../components/EnvironmentWidgets';
 import { Dialog } from '../../components/Dialog';
 import { cn } from '../../lib/cn';
 import { timestampForFile } from '../../../shared/utils/browser';
+import type { RunResult } from '../../../shared/services/AutoTranslateService';
+import { AutoTranslateDialog } from './AutoTranslateDialog';
 
 type Pending = Record<string, Record<number, string>>; // itemId -> lang -> new label
 
@@ -36,9 +38,15 @@ export default function TranslationManager(_: FeatureProps) {
   const [applying, setApplying] = React.useState(false);
   const [progress, setProgress] = React.useState('');
   const [result, setResult] = React.useState<{ ok: string[]; failed: { context: string; error: string }[] } | null>(null);
+  const [selected, setSelected] = React.useState<Set<string>>(new Set());
+  const [autoOpen, setAutoOpen] = React.useState(false);
+  /** `${itemId}|${lcid}` of cells filled by machine translation and not edited since. */
+  const [autoCells, setAutoCells] = React.useState<Set<string>>(new Set());
 
   const langs = useAsync(client ? () => MetadataService.languages(client) : null, [client]);
   const forms = useAsync(client && entity ? () => MetadataService.getForms(client, entity) : null, [client, entity]);
+
+  const valueOf = React.useCallback((it: TranslationItem, l: number) => pending[it.id]?.[l] ?? it.labels[l] ?? '', [pending]);
 
   if (!client) return <EmptyState title="No environment selected" />;
   const base = langs.data?.base ?? 1033;
@@ -49,6 +57,8 @@ export default function TranslationManager(_: FeatureProps) {
     setLoading(true);
     setError(null);
     setPending({});
+    setAutoCells(new Set());
+    setSelected(new Set());
     setResult(null);
     try {
       setItems(await TranslationService.loadEntity(client, entity, { includeChoices, formIds: Array.from(formIds) }));
@@ -59,8 +69,13 @@ export default function TranslationManager(_: FeatureProps) {
     }
   };
 
-  const valueOf = (it: TranslationItem, l: number) => pending[it.id]?.[l] ?? it.labels[l] ?? '';
-  const edit = (it: TranslationItem, l: number, v: string) =>
+  const edit = (it: TranslationItem, l: number, v: string) => {
+    setAutoCells((s) => {
+      if (!s.has(`${it.id}|${l}`)) return s;
+      const n = new Set(s);
+      n.delete(`${it.id}|${l}`);
+      return n;
+    });
     setPending((p) => {
       const next = { ...p, [it.id]: { ...(p[it.id] ?? {}) } };
       if (v === (it.labels[l] ?? '')) delete next[it.id][l];
@@ -68,6 +83,28 @@ export default function TranslationManager(_: FeatureProps) {
       if (!Object.keys(next[it.id]).length) delete next[it.id];
       return next;
     });
+  };
+
+  const applyAuto = (r: RunResult) => {
+    const next = { ...pending };
+    const cells = new Set(autoCells);
+    for (const [id, byLang] of Object.entries(r.translations)) {
+      const it = items?.find((x) => x.id === id);
+      if (!it) continue;
+      next[id] = { ...(next[id] ?? {}) };
+      for (const [l, text] of Object.entries(byLang)) {
+        if (text === (it.labels[Number(l)] ?? '')) delete next[id][Number(l)];
+        else {
+          next[id][Number(l)] = text;
+          cells.add(`${id}|${l}`);
+        }
+      }
+      if (!Object.keys(next[id]).length) delete next[id];
+    }
+    setPending(next);
+    setAutoCells(cells);
+    if (r.translated) notify({ tone: 'success', title: `${r.translated} label(s) machine translated`, message: 'Review them in the table, then use Preview & save.' });
+  };
 
   const t = q.trim().toLowerCase();
   const rows = (items ?? []).filter((it) => {
@@ -75,6 +112,16 @@ export default function TranslationManager(_: FeatureProps) {
     if (t && !it.context.toLowerCase().includes(t) && !Object.values(it.labels).some((x) => x.toLowerCase().includes(t))) return false;
     if (onlyMissing && it.editable && !shownLangs.some((l) => !valueOf(it, l))) return false;
     return true;
+  });
+
+  const visibleRows = rows.slice(0, 1500);
+  const selectableVisible = visibleRows.filter((it) => it.editable);
+  const allVisibleSelected = selectableVisible.length > 0 && selectableVisible.every((it) => selected.has(it.id));
+  const toggleRow = (id: string, v: boolean) => setSelected((s) => {
+    const n = new Set(s);
+    if (v) n.add(id);
+    else n.delete(id);
+    return n;
   });
 
   const pendingChanges: TranslationChange[] = (items ?? []).flatMap((it) => Object.entries(pending[it.id] ?? {}).map(([l, after]) => ({ item: it, languageCode: Number(l), before: it.labels[Number(l)] ?? '', after })));
@@ -170,7 +217,9 @@ export default function TranslationManager(_: FeatureProps) {
               {allLangs.length === 1 && <span className="text-xs text-muted-foreground">Only one language provisioned.</span>}
             </div>
           </details>
-          <Button size="sm" className="ml-auto" disabled={!pendingChanges.length} onClick={() => setPreview({ changes: pendingChanges, errors: [], warnings: [], source: 'manual edits' })}><Save /> Preview & save ({pendingChanges.length})</Button>
+          {selected.size > 0 && <span className="ml-auto font-mono text-[12px] text-muted-foreground">{selected.size} selected <button className="font-sans text-primary hover:underline" onClick={() => setSelected(new Set())}>Clear</button></span>}
+          <Button size="sm" variant="outline" className={cn(!selected.size && 'ml-auto')} disabled={allLangs.length < 2} title={allLangs.length < 2 ? 'Only one language is provisioned' : 'Machine translate labels for free'} onClick={() => setAutoOpen(true)}><Languages /> Auto-translate</Button>
+          <Button size="sm" disabled={!pendingChanges.length} onClick={() => setPreview({ changes: pendingChanges, errors: [], warnings: [], source: 'manual edits' })}><Save /> Preview & save ({pendingChanges.length})</Button>
         </div>
       )}
       {result && (
@@ -185,25 +234,31 @@ export default function TranslationManager(_: FeatureProps) {
           <table className="w-full text-[13px]">
             <thead className="sticky top-0 z-10 bg-panel text-left text-xs text-muted-foreground">
               <tr className="border-b border-border">
-                <th className="px-3 py-1.5">Type</th>
+                <th className="w-8 py-1.5 pl-3"><input type="checkbox" className="accent-[hsl(var(--primary))]" aria-label="Select all visible rows" checked={allVisibleSelected} disabled={!selectableVisible.length} onChange={(e) => setSelected((s) => { const n = new Set(s); selectableVisible.forEach((it) => (e.target.checked ? n.add(it.id) : n.delete(it.id))); return n; })} /></th>
+                <th className="px-2 py-1.5">Type</th>
                 <th className="px-2 py-1.5">Element</th>
                 {shownLangs.map((l) => <th key={l} className="min-w-[200px] px-2 py-1.5">{languageName(l)} <span className="font-mono">({l})</span>{l === base && <Badge className="ml-1">base</Badge>}</th>)}
               </tr>
             </thead>
             <tbody>
-              {rows.slice(0, 1500).map((it) => {
+              {visibleRows.map((it) => {
                 const differ = compareA && compareB && valueOf(it, compareA) === valueOf(it, compareB) && valueOf(it, compareA) !== '';
                 return (
                   <tr key={it.id} className="border-b border-border/50 align-top">
-                    <td className="px-3 py-1"><Badge variant="outline">{KIND_LABELS[it.kind]}</Badge></td>
+                    <td className="py-1 pl-3 pt-2">{it.editable && <input type="checkbox" className="accent-[hsl(var(--primary))]" aria-label={`Select ${it.context}`} checked={selected.has(it.id)} onChange={(e) => toggleRow(it.id, e.target.checked)} />}</td>
+                    <td className="px-2 py-1"><Badge variant="outline">{KIND_LABELS[it.kind]}</Badge></td>
                     <td className="px-2 py-1"><code className="break-all font-mono text-[11px] text-violet">{it.context}</code>{!it.editable && <div className="text-[11px] text-warning">{it.reason}</div>}</td>
                     {shownLangs.map((l) => {
                       const v = valueOf(it, l);
                       const changed = pending[it.id]?.[l] !== undefined;
+                      const auto = changed && autoCells.has(`${it.id}|${l}`);
                       return (
                         <td key={l} className="px-2 py-1">
                           {it.editable ? (
-                            <Input value={v} onChange={(e) => edit(it, l, e.target.value)} className={cn('h-7', changed && 'border-primary bg-primary/5', !v && 'border-warning/50', differ && 'border-cyan/40')} aria-label={`${it.context} ${l}`} />
+                            <div className="relative">
+                              <Input value={v} onChange={(e) => edit(it, l, e.target.value)} title={auto ? 'Machine translated. Review before saving' : undefined} className={cn('h-7', changed && 'border-primary bg-primary/5', auto && 'pr-12', !v && 'border-warning/50', differ && 'border-cyan/40')} aria-label={`${it.context} ${l}`} />
+                              {auto && <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 font-mono text-[10px] text-primary">auto</span>}
+                            </div>
                           ) : <span className="text-xs text-muted-foreground">—</span>}
                         </td>
                       );
@@ -219,6 +274,19 @@ export default function TranslationManager(_: FeatureProps) {
       <Notice tone="info" className="m-2 text-xs">
         Column/table labels use metadata PUT with <code>MSCRM.MergeLabels</code>; choice labels use <code>UpdateOptionValue</code>/<code>UpdateStateValue</code>; form tab/section/field/header labels are written to <code>systemform.formxml</code>. Every save is followed by <code>PublishXml</code>. Grid column headers come from column display names and cannot be set per view. Labels from managed layers may be overridden by future solution imports.
       </Notice>
+      {items && (
+        <AutoTranslateDialog
+          open={autoOpen}
+          onOpenChange={setAutoOpen}
+          rows={rows}
+          items={items}
+          selectedIds={selected}
+          languages={allLangs}
+          baseLanguage={base}
+          valueOf={valueOf}
+          onApply={applyAuto}
+        />
+      )}
       <Dialog
         open={!!preview}
         onOpenChange={(v) => !v && setPreview(null)}

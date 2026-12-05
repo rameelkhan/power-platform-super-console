@@ -24,6 +24,7 @@
 - Labels in managed layers may be overwritten by later solution imports.
 - Import/export is CSV (UTF-8 with BOM, opens in Excel). Native .xlsx is not implemented.
 - Form labels are edited in `systemform.formxml`. Forms in a managed solution create an unmanaged layer.
+- Auto-translate is machine translation: always review the results before saving. The on-device engine needs Chrome 138 or later on desktop; each language model downloads once on first use, and some language pairs may not be supported. The MyMemory fallback sends label text to a third party and allows about 5,000 characters a day without an account, with a 500-byte limit per label.
 
 ## Audit
 - Historical audit values cannot be modified (no supported API). PPSC offers export, review, analysis and `DeleteRecordChangeHistory` only.

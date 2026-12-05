@@ -16,7 +16,7 @@ PPSC is a Chrome Manifest V3 extension for Microsoft Power Platform, Dataverse a
 |---|---|
 | Environment & identity | Environments (auto-detect, colours, DEV/TEST/UAT/PROD), **Impersonation Manager** (CallerObjectId, verified via WhoAmI) |
 | Record & form | Copy ID, Open Record by ID, Open List, **All Attributes – Record Inspector & Editor** (metadata-driven editors, change set, preview, business-logic suppression), Form Inspector (read-only inspection), GOD Mode (show/unlock all fields, client-side), Logical Name Display Mode, Form Data Filler (+ PDF/TXT), **Create / Update Record**, Record Cloner |
-| Metadata | Logical Name Explorer, Option Set Explorer (copyable choice tables), Translation Manager, **Polymorphic Lookup Manager** (create multi-table lookups; add/remove/edit referenced tables) |
+| Metadata | Logical Name Explorer, Option Set Explorer (copyable choice tables), Translation Manager (with free auto-translate), **Polymorphic Lookup Manager** (create multi-table lookups; add/remove/edit referenced tables) |
 | Administration | Access Checker, Environment Variables, Plugin Trace Logs, Audit History, Audit Administration, **Auditing Manager** (enable/disable table & column auditing) |
 | Data | **Data Migrator** (environment-to-environment and JSON export/import, lookup mapping, GUID strategies, sequencing) |
 | Development | Clear Cookies & Cache, JavaScript Manager (Monaco, diff, drafts, snapshots, sandboxed preview, publish) |

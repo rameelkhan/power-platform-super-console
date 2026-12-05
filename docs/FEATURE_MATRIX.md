@@ -15,7 +15,7 @@ Status legend
 | F6 | Shared state popup ⇄ console | Tested (mocked) | impersonation.test (cross-interface), shells.test | Pending |
 | B | **Impersonation Manager** (discovery, selection, verification, central injection, switch, stop, history, isolation, errors) | Tested (mocked) | impersonation.test (19), components.test (banner) | Pending |
 | 1 | Environment Variable Manager | Tested (mocked) | metadataServices.test | Pending |
-| 2 | Translation Manager | Tested (mocked) | metadataServices.test (form XML, CSV import validation, apply per API, publish) | Pending |
+| 2 | Translation Manager | Tested (mocked) | metadataServices.test (form XML, CSV import validation, apply per API, publish); autoTranslate.test (scopes, dedupe, engines, consent) | Pending |
 | 3 | Audit History Renderer | Tested (mocked) | metadataServices.test (diff, changedata, RetrieveRecordChangeHistory) | Pending |
 | 4 | Audit Administration (supported ops only) | Tested (mocked) | metadataServices.test (DeleteRecordChangeHistory) | Pending |
 | 4a | **Auditing Manager** (table & column auditing, bulk, verify, publish) | Tested (mocked) | auditingManager.test (11), newToolsUi.test | Pending |
