@@ -70,7 +70,7 @@ export default function ClearSiteData({ compact }: FeatureProps) {
   const body = (
     <div className={cn('space-y-3', compact ? 'p-2' : 'max-w-3xl p-4')}>
       <Card className="p-3">
-        <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Environments</div>
+        <div className="mb-2 text-[12px] font-medium text-muted-foreground">Environments</div>
         <div className="space-y-1">
           {envs.map((e) => (
             <label key={e.id} className="flex cursor-pointer items-center gap-2 rounded px-1 py-1 hover:bg-secondary/50">
@@ -84,7 +84,7 @@ export default function ClearSiteData({ compact }: FeatureProps) {
         </div>
       </Card>
       <Card className="p-3">
-        <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">What to clear</div>
+        <div className="mb-2 text-[12px] font-medium text-muted-foreground">What to clear</div>
         <div className={cn('grid gap-2', compact ? 'grid-cols-1' : 'sm:grid-cols-2')}>
           {SITE_DATA_TYPES.map((t) => (
             <label key={t.key} className={cn('flex cursor-pointer items-start gap-2 rounded-lg border p-2', types.has(t.key) ? 'border-primary/50 bg-primary/5' : 'border-border', t.key === 'httpCache' && types.has(t.key) && 'border-warning/60 bg-warning/5')}>

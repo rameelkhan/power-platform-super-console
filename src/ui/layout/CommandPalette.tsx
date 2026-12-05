@@ -125,8 +125,8 @@ export function CommandPalette({ open, onOpenChange, openTool }: { open: boolean
   return (
     <RD.Root open={open} onOpenChange={onOpenChange}>
       <RD.Portal>
-        <RD.Overlay className="fixed inset-0 z-50 bg-black/50" />
-        <RD.Content className="fixed left-1/2 top-[12%] z-50 w-[640px] max-w-[calc(100vw-24px)] -translate-x-1/2 overflow-hidden rounded-xl border border-border bg-panel shadow-2xl" aria-describedby={undefined}>
+        <RD.Overlay className="fixed inset-0 z-50 bg-black/60" />
+        <RD.Content className="fixed left-1/2 top-[12%] z-50 w-[640px] max-w-[calc(100vw-24px)] -translate-x-1/2 overflow-hidden rounded-xl border border-border bg-panel shadow-lg" aria-describedby={undefined}>
           <RD.Title className="sr-only">Global search</RD.Title>
           <div className="flex items-center gap-2 border-b border-border px-3">
             <Search className="size-4 text-muted-foreground" />
@@ -134,8 +134,8 @@ export function CommandPalette({ open, onOpenChange, openTool }: { open: boolean
               autoFocus
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search features, tables, columns, env vars, choices, web resources, API requests…"
-              className="h-11 flex-1 bg-transparent text-[14px] outline-none placeholder:text-muted-foreground"
+              placeholder="Search tools, tables, columns, choices, web resources"
+              className="h-12 flex-1 bg-transparent text-[14px] outline-none placeholder:text-muted-foreground"
               aria-label="Global search"
               onKeyDown={(e) => {
                 if (e.key === 'ArrowDown') { e.preventDefault(); setIndex((i) => Math.min(flat.length - 1, i + 1)); }
@@ -145,17 +145,17 @@ export function CommandPalette({ open, onOpenChange, openTool }: { open: boolean
             />
             {loading && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
           </div>
-          <div ref={listRef} className="max-h-[420px] overflow-auto p-1" role="listbox">
+          <div ref={listRef} className="max-h-[420px] overflow-auto p-2" role="listbox">
             {results.map(([cat, items]) => (
               <div key={cat} className="mb-1">
-                <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{cat}</div>
+                <div className="px-2 pb-1 pt-2 text-[12px] font-medium text-muted-foreground">{cat}</div>
                 {items.map((i) => {
                   n++;
                   const idx = n;
                   const Icon = i.icon;
                   return (
-                    <button key={i.id} data-idx={idx} role="option" aria-selected={idx === index} onMouseEnter={() => setIndex(idx)} onClick={() => choose(i)} className={cn('flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left', idx === index && 'bg-primary/15')}>
-                      <Icon className="size-4 shrink-0 text-primary" />
+                    <button key={i.id} data-idx={idx} role="option" aria-selected={idx === index} onMouseEnter={() => setIndex(idx)} onClick={() => choose(i)} className={cn('flex h-9 w-full items-center gap-2 rounded-md px-2 text-left', idx === index && 'bg-secondary')}>
+                      <Icon className={cn('size-4 shrink-0', idx === index ? 'text-primary' : 'text-muted-foreground')} />
                       <span className="truncate text-[13px]">{i.title}</span>
                       {i.subtitle && <span className="truncate font-mono text-[11px] text-muted-foreground">{i.subtitle}</span>}
                     </button>
@@ -165,8 +165,8 @@ export function CommandPalette({ open, onOpenChange, openTool }: { open: boolean
             ))}
             {!flat.length && <div className="p-6 text-center text-sm text-muted-foreground">No results</div>}
           </div>
-          <div className="flex gap-3 border-t border-border px-3 py-1.5 text-[11px] text-muted-foreground">
-            <span><Kbd>↑</Kbd> <Kbd>↓</Kbd> navigate</span><span><Kbd>Enter</Kbd> open</span><span><Kbd>Esc</Kbd> close</span>
+          <div className="flex gap-4 border-t border-border px-3 py-2 text-[11px] text-muted-foreground">
+            <span className="flex items-center gap-1"><Kbd>↑</Kbd><Kbd>↓</Kbd> Navigate</span><span className="flex items-center gap-1"><Kbd>Enter</Kbd> Open</span><span className="flex items-center gap-1"><Kbd>Esc</Kbd> Close</span>
           </div>
         </RD.Content>
       </RD.Portal>

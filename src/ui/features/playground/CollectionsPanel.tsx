@@ -125,7 +125,7 @@ export function CollectionsPanel({ collections, activeRequestId, onOpen, onChang
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex items-center gap-1 border-b border-border p-1.5">
-        <span className="flex-1 px-1 text-[11px] font-semibold uppercase text-muted-foreground">Collections</span>
+        <span className="flex-1 px-1 text-[12px] font-medium text-muted-foreground">Collections</span>
         <Button size="iconSm" variant="ghost" title="New collection" onClick={() => setPrompt({ title: 'New collection', value: 'My collection', withDesc: true, onOk: async (v, d) => { await CollectionService.upsert({ ...emptyCollection(v), description: d }); onChanged(); } })}><Plus /></Button>
         <Button size="iconSm" variant="ghost" title="Import Postman collection (v2.0/v2.1)" onClick={() => void importPostman()}><Upload /></Button>
       </div>

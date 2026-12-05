@@ -178,7 +178,7 @@ export default function Playground({ compact, params }: FeatureProps) {
         <Globe2 className="size-3 text-muted-foreground" />
         <code className="min-w-0 flex-1 truncate font-mono text-muted-foreground" title={previewUrl}>{previewUrl}</code>
         {impersonation ? (
-          <label className={cn('flex items-center gap-1 rounded px-1.5 py-0.5', req.identity === 'authenticated' ? 'bg-success/15 text-success' : 'bg-fuchsia-500/15 text-fuchsia-400')}>
+          <label className={cn('flex items-center gap-1 rounded px-1.5 py-0.5', req.identity === 'authenticated' ? 'bg-success/10 text-success' : 'bg-impersonation/10 text-impersonation')}>
             <Checkbox checked={req.identity === 'authenticated'} onChange={(v) => update({ identity: v ? 'authenticated' : 'default' })} />
             {req.identity === 'authenticated' ? <><ShieldCheck className="size-3" /> Send as authenticated user</> : <><UserCheck className="size-3" /> As {impersonation.target.fullname}</>}
           </label>
@@ -255,7 +255,7 @@ export default function Playground({ compact, params }: FeatureProps) {
             <div className="h-full overflow-auto p-1">
               {Array.from(new Set(PLAYGROUND_EXAMPLES.map((e) => e.group))).map((g) => (
                 <div key={g} className="mb-2">
-                  <div className="px-1 text-[10px] font-semibold uppercase text-muted-foreground">{g}</div>
+                  <div className="px-1 text-[12px] font-medium text-muted-foreground">{g}</div>
                   {PLAYGROUND_EXAMPLES.filter((e) => e.group === g).map((e) => (
                     <button key={e.name} title={e.description} className="flex w-full items-center gap-1 rounded px-1 py-0.5 text-left text-[12px] hover:bg-secondary/60" onClick={() => loadRequest(emptyRequest({ name: e.name, method: e.method, url: e.url, body: e.body ?? '', bodyMode: e.body ? 'json' : 'none', description: e.description }), null)}>
                       <MethodTag m={e.method} />

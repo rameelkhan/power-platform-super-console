@@ -354,7 +354,7 @@ function LookupDetail({ table, lookup, prefix, targetOptions, listId, busy, labe
       )}
 
       <div>
-        <div className="mb-1 text-xs font-semibold uppercase text-muted-foreground">Referenced tables ({lookup.targets.length})</div>
+        <div className="mb-1 text-xs font-medium text-muted-foreground">Referenced tables ({lookup.targets.length})</div>
         <DataTable
           dense
           rows={lookup.targets}
@@ -380,7 +380,7 @@ function LookupDetail({ table, lookup, prefix, targetOptions, listId, busy, labe
 
       {lookup.editable && (
         <Card className="space-y-2 p-3">
-          <div className="text-xs font-semibold uppercase text-muted-foreground">Add a table to this lookup</div>
+          <div className="text-xs font-medium text-muted-foreground">Add a table to this lookup</div>
           <div className="grid gap-2 md:grid-cols-[1fr_1fr_220px_auto] md:items-end">
             <Field label="Referenced table" error={entity && !entityValid ? 'Not a valid target (or already referenced).' : undefined}>
               <TargetInput id={listId} value={entity} onChange={setEntity} options={targetOptions} />
@@ -473,7 +473,7 @@ function CreateLookupForm({ table, prefix, solution, targetOptions, existingAttr
         <Field label="Description" className="md:col-span-2"><Textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
       </Card>
       <Card className="space-y-2 p-3">
-        <div className="text-xs font-semibold uppercase text-muted-foreground">Referenced tables ({targets.length})</div>
+        <div className="text-xs font-medium text-muted-foreground">Referenced tables ({targets.length})</div>
         <div className="flex gap-2">
           <div className="w-72"><TargetInput id={pickId} value={pick} onChange={setPick} options={targetOptions.filter((o) => !targets.some((t) => t.entity === o.name))} /></div>
           <Button size="sm" variant="outline" disabled={!targetOptions.some((o) => o.name === pick) || targets.some((t) => t.entity === pick)} onClick={add}><Plus /> Add</Button>

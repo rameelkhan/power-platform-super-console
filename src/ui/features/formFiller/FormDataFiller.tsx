@@ -96,7 +96,7 @@ function FileGenerator({ entity, recordId, compact }: { entity: string; recordId
       </Card>
       <Card className="space-y-2 p-3">
         <div className="flex items-center justify-between">
-          <div className="text-xs font-semibold uppercase text-muted-foreground">Attach to Dataverse file columns</div>
+          <div className="text-xs font-medium text-muted-foreground">Attach to Dataverse file columns</div>
           {fileCols.length > 1 && recordId && (
             <div className="flex gap-1">
               <Button size="xs" variant="ghost" onClick={() => setColumns(new Set(fileCols.map((c) => c.LogicalName)))}>All</Button>

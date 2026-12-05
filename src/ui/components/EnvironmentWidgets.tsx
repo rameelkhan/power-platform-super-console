@@ -16,18 +16,18 @@ export function EnvironmentSelector({ compact, className }: { compact?: boolean;
   const setActive = useAppStore((s) => s.setActiveEnv);
   const env = envs.find((e) => e.id === activeId);
   return (
-    <div className={cn('flex items-center gap-1.5', className)}>
-      <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: env?.color ?? '#64748b' }} aria-hidden />
+    <div className={cn('flex min-w-0 items-center gap-2', className)}>
+      <EnvDot color={env?.color} />
       <Select
         aria-label="Active environment"
         value={activeId ?? ''}
         onChange={(e) => void setActive(e.target.value || null)}
-        className={cn('h-7 border-transparent bg-secondary text-xs font-medium', compact ? 'max-w-[190px]' : 'max-w-[280px]')}
+        className={cn('h-7 border-transparent bg-secondary text-xs font-medium hover:border-border', compact ? 'max-w-[220px]' : 'max-w-[280px]')}
       >
-        <option value="">— Select environment —</option>
+        <option value="">Select environment</option>
         {envs.map((e) => (
           <option key={e.id} value={e.id}>
-            [{e.type}] {e.name} — {e.url.replace('https://', '')}
+            {e.name} ({e.type}) · {e.url.replace('https://', '')}
           </option>
         ))}
       </Select>
@@ -35,10 +35,36 @@ export function EnvironmentSelector({ compact, className }: { compact?: boolean;
   );
 }
 
+/** The environment's own colour as a small dot: the one place the chrome carries an environment hue. */
+export function EnvDot({ color, className }: { color?: string; className?: string }) {
+  return <span className={cn('size-2 shrink-0 rounded-full', className)} style={{ background: color ?? 'hsl(var(--muted-foreground))' }} aria-hidden />;
+}
+
 export function EnvTypeBadge({ type, color }: { type: string; color?: string }) {
   return (
-    <span className="rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-white" style={{ background: color ?? '#64748b' }}>
+    <span className="inline-flex h-5 items-center rounded px-1.5 font-mono text-[11px] font-medium leading-none text-white" style={{ background: color ?? '#5f6168' }}>
       {type}
+    </span>
+  );
+}
+
+/**
+ * Context chip: environment dot + table logical name + short record id, in mono.
+ * PPSC's signature for "where am I": used wherever the console shows the current CRM context.
+ */
+export function ContextChip({ color, entity, recordId, className }: { color?: string; entity?: string; recordId?: string; className?: string }) {
+  return (
+    <span className={cn('inline-flex h-6 min-w-0 items-center gap-2 rounded-sm border border-border bg-secondary px-2 font-mono text-[12px]', className)} title={recordId ? `${entity} ${recordId}` : entity}>
+      <EnvDot color={color} />
+      <span className="truncate text-violet">{entity ?? 'no table'}</span>
+      {recordId ? (
+        <>
+          <span className="text-muted-foreground">·</span>
+          <span className="text-cyan">{recordId.slice(0, 8)}</span>
+        </>
+      ) : entity ? (
+        <span className="text-muted-foreground">list</span>
+      ) : null}
     </span>
   );
 }
@@ -56,36 +82,37 @@ export function ImpersonationBanner({ compact }: { compact?: boolean }) {
     setBusy(false);
     notify({ tone: 'success', title: 'Impersonation stopped', message: `PPSC requests now run as ${ctx.authenticatedUserName}.` });
   };
+  const pad = compact ? 'px-3' : 'px-4';
   return (
-    <div role="alert" aria-live="polite" className="ppsc-stripes border-b-2 border-fuchsia-500 bg-fuchsia-950/80 text-fuchsia-50">
-      <div className={cn('flex flex-wrap items-center gap-x-4 gap-y-1', compact ? 'px-3 py-1.5 text-xs' : 'px-4 py-2 text-[13px]')}>
-        <span className="flex items-center gap-1.5 font-bold tracking-wide">
-          <UserCheck className="size-4" /> IMPERSONATION ACTIVE
+    <div role="alert" aria-live="polite" className="border-b border-black/20 bg-impersonation-band text-white">
+      <div className={cn('flex flex-wrap items-center gap-x-4 gap-y-1 py-2', pad, compact ? 'text-xs' : 'text-[13px]')}>
+        <span className="flex items-center gap-2 font-medium">
+          <UserCheck className="size-4" /> Impersonation active
         </span>
-        <span>
-          Authenticated as: <b>{ctx.authenticatedUserName}</b>
+        <span className="text-white/75">
+          Signed in as <b className="font-medium text-white">{ctx.authenticatedUserName}</b>
         </span>
-        <span>
-          Acting on behalf of: <b>{ctx.target.fullname}</b>
+        <span className="text-white/75">
+          Acting as <b className="font-medium text-white">{ctx.target.fullname}</b>
         </span>
         {!compact && (
-          <span className="opacity-80">
-            via {ctx.header} · verified {new Date(ctx.verifiedAt).toLocaleTimeString()}
+          <span className="font-mono text-[12px] text-white/60">
+            {ctx.header} · verified {new Date(ctx.verifiedAt).toLocaleTimeString()}
           </span>
         )}
-        <span>
-          Environment: <EnvTypeBadge type={env.type} color={env.color} /> {!compact && env.name}
+        <span className="flex items-center gap-2 text-white/75">
+          <EnvTypeBadge type={env.type} color={env.color} /> {!compact && env.name}
         </span>
-        <Button size="xs" variant="destructive" className="ml-auto" onClick={stop} disabled={busy}>
-          <X /> Stop Impersonation
+        <Button size="xs" className="ml-auto bg-white text-impersonation-band hover:bg-white/90" onClick={stop} disabled={busy}>
+          <X /> Stop impersonation
         </Button>
       </div>
       {env.type === 'PROD' && (
-        <div className={cn('flex items-center gap-1.5 bg-red-700 font-semibold text-white', compact ? 'px-3 py-1 text-[11px]' : 'px-4 py-1 text-xs')}>
-          <AlertOctagon className="size-3.5" /> PRODUCTION: every PPSC operation is executed against live data as {ctx.target.fullname}.
+        <div className={cn('flex items-center gap-2 border-t border-black/20 bg-destructive py-1 font-medium text-white', pad, compact ? 'text-[11px]' : 'text-xs')}>
+          <AlertOctagon className="size-4" /> Production: every PPSC operation runs against live data as {ctx.target.fullname}
         </div>
       )}
-      <div className={cn('bg-black/30 text-fuchsia-100/80', compact ? 'px-3 py-0.5 text-[10px]' : 'px-4 py-0.5 text-[11px]')}>
+      <div className={cn('border-t border-white/10 py-1 text-white/70', pad, compact ? 'text-[11px]' : 'text-xs')}>
         {ctx.delivery === 'network-rule'
           ? <>Set by a tab-wide network rule: PPSC and the CRM page’s own Web API requests run as this user until you stop impersonation. You are still signed in as {ctx.authenticatedUserName}.</>
           : <>Applies only to PPSC Web API requests. Your browser session and the native CRM UI still run as {ctx.authenticatedUserName}.</>}
@@ -98,16 +125,17 @@ export function ProductionBanner({ compact }: { compact?: boolean }) {
   const env = useActiveEnv();
   const readOnly = useAppStore((s) => s.settings.readOnlyMode);
   if (!env) return null;
+  const pad = compact ? 'px-3 text-[11px]' : 'px-4 text-xs';
   return (
     <>
       {env.type === 'PROD' && (
-        <div className={cn('flex items-center gap-2 bg-red-600 font-semibold text-white', compact ? 'px-3 py-1 text-[11px]' : 'px-4 py-1 text-xs')} role="alert">
-          <ShieldAlert className="size-3.5" /> PRODUCTION ENVIRONMENT — {env.name}. Write operations require explicit confirmation.
+        <div className={cn('flex items-center gap-2 bg-destructive py-1 font-medium text-white', pad)} role="alert">
+          <ShieldAlert className="size-4" /> Production environment: {env.name}. Write operations need explicit confirmation
         </div>
       )}
       {(readOnly || env.readOnly) && (
-        <div className={cn('flex items-center gap-2 bg-accent/20 text-accent', compact ? 'px-3 py-0.5 text-[11px]' : 'px-4 py-1 text-xs')}>
-          <Server className="size-3.5" /> Read-only mode is ON{env.readOnly && !readOnly ? ' for this environment' : ''} — PPSC blocks all write requests before they are sent.
+        <div className={cn('flex items-center gap-2 border-b border-border bg-secondary py-1 text-muted-foreground', pad)}>
+          <Server className="size-4" /> Read-only{env.readOnly && !readOnly ? ' for this environment' : ''}: PPSC blocks every write request before it is sent
         </div>
       )}
     </>

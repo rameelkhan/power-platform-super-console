@@ -93,7 +93,7 @@ export default function SettingsPanel(_: FeatureProps) {
               <div className="mt-2"><Button size="sm" variant="outline" onClick={() => chrome.tabs.create({ url: 'chrome://extensions/shortcuts' })}><Keyboard /> Open Chrome shortcut settings</Button></div>
             </Notice>
             <Card className="px-4 py-1">
-              <div className="py-2 text-xs font-semibold uppercase text-muted-foreground">In-console shortcuts (mod = Ctrl / ⌘)</div>
+              <div className="py-2 text-xs font-medium text-muted-foreground">In-console shortcuts (mod = Ctrl / ⌘)</div>
               {s.shortcuts.map((sc) => (
                 <Row key={sc.id} title={sc.label}>
                   <Input

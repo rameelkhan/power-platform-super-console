@@ -26,11 +26,11 @@ describe('ImpersonationBanner (React Testing Library)', () => {
     await StorageService.set(StorageKeys.impersonationActive, { [env.id]: makeContext(env) }, 'session');
     const spy = vi.spyOn(ImpersonationService, 'deactivate');
     render(<ImpersonationBanner />);
-    expect(screen.getByText('IMPERSONATION ACTIVE')).toBeInTheDocument();
+    expect(screen.getByText('Impersonation active')).toBeInTheDocument();
     expect(screen.getByText('John Administrator')).toBeInTheDocument();
     expect(screen.getByText('Sarah Developer')).toBeInTheDocument();
     expect(screen.getByText(/native CRM UI still run as John Administrator/)).toBeInTheDocument();
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: /Stop Impersonation/ })));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /Stop impersonation/ })));
     expect(spy).toHaveBeenCalledWith(env.id);
     expect(await ImpersonationService.getActive(env.id)).toBeNull();
   });
@@ -42,7 +42,7 @@ describe('ImpersonationBanner (React Testing Library)', () => {
     unmount();
     seed(prod, true);
     render(<ImpersonationBanner />);
-    expect(screen.getByText(/PRODUCTION: every PPSC operation/)).toBeInTheDocument();
+    expect(screen.getByText(/Production: every PPSC operation/)).toBeInTheDocument();
   });
 });
 

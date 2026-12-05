@@ -163,7 +163,7 @@ export default function ImpersonationManager({ compact }: FeatureProps) {
   const identities = (
     <div className={cn('grid gap-2', compact ? 'grid-cols-1' : 'md:grid-cols-2')}>
       <Card className="p-3">
-        <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
           <ShieldCheck className="size-3.5 text-success" /> Authenticated user (real identity)
         </div>
         {identity && 'error' in identity ? (
@@ -178,9 +178,9 @@ export default function ImpersonationManager({ compact }: FeatureProps) {
           <Loader2 className="size-4 animate-spin" />
         )}
       </Card>
-      <Card className={cn('p-3', active && 'border-fuchsia-500/60 bg-fuchsia-500/5')}>
-        <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          <UserCheck className={cn('size-3.5', active ? 'text-fuchsia-400' : '')} /> Impersonated user (PPSC API only)
+      <Card className={cn('p-3', active && 'border-impersonation/40 bg-impersonation/5')}>
+        <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+          <UserCheck className={cn('size-3.5', active ? 'text-impersonation' : '')} /> Impersonated user (PPSC API only)
         </div>
         {active ? (
           <div className="space-y-1">
@@ -222,7 +222,7 @@ export default function ImpersonationManager({ compact }: FeatureProps) {
               {enabledUsers.map((u) => <UserRow key={u.systemuserid} u={u} compact={compact} selected={sameGuid(selected?.systemuserid, u.systemuserid)} onSelect={() => { setSelected(u); setFailure(null); }} />)}
               {disabledUsers.length > 0 && (
                 <>
-                  <div className="sticky top-0 bg-muted px-3 py-1 text-[11px] font-semibold uppercase text-muted-foreground">Disabled users ({disabledUsers.length})</div>
+                  <div className="sticky top-0 bg-muted px-3 py-1 text-[12px] font-medium text-muted-foreground">Disabled users ({disabledUsers.length})</div>
                   {disabledUsers.map((u) => <UserRow key={u.systemuserid} u={u} compact={compact} selected={sameGuid(selected?.systemuserid, u.systemuserid)} onSelect={() => setSelected(u)} />)}
                 </>
               )}

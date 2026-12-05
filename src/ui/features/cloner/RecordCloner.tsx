@@ -130,14 +130,14 @@ export default function RecordCloner({ compact, params }: FeatureProps) {
             {primaryNameAttr && !overrides[primaryNameAttr] && <Notice tone="info">Tip: override <code>{primaryNameAttr}</code> (e.g. add "(clone)") so the copy is easy to recognise.</Notice>}
             {!compact && prepared.childRelationships.length > 0 && (
               <Card className="max-h-56 overflow-auto p-2">
-                <div className="mb-1 text-xs font-semibold uppercase text-muted-foreground">Clone related child records (1:N, max 50 each)</div>
+                <div className="mb-1 text-xs font-medium text-muted-foreground">Clone related child records (1:N, max 50 each)</div>
                 {prepared.childRelationships.map((r) => (
                   <div key={r.SchemaName}><Checkbox checked={children.has(r.SchemaName)} onChange={(v) => { const s = new Set(children); if (v) s.add(r.SchemaName); else s.delete(r.SchemaName); setChildren(s); }} label={<span className="text-xs"><code className="font-mono">{r.ReferencingEntity}</code> via {r.ReferencingAttribute}</span>} /></div>
                 ))}
               </Card>
             )}
             <div>
-              <div className="mb-1 text-xs font-semibold uppercase text-muted-foreground">Preview payload (POST {prepared.entity})</div>
+              <div className="mb-1 text-xs font-medium text-muted-foreground">Preview payload (POST {prepared.entity})</div>
               <JsonViewer value={payload} className="max-h-72" defaultOpen={1} />
             </div>
             <Button className="w-full" disabled={!!busy || !Object.keys(payload).length} onClick={() => void execute()}>{busy ? <><Loader2 className="animate-spin" /> {busy}</> : <><Copy /> Create clone</>}</Button>

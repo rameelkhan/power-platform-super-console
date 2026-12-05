@@ -4,8 +4,8 @@ import { CATEGORIES, FEATURES, FEATURE_MAP } from '../features/registry';
 import { useAppStore } from '../state/appStore';
 import { useActiveEnv, useActiveImpersonation } from '../hooks/useEnv';
 import { useShortcuts } from '../hooks/useShortcuts';
-import { Badge, Button, Card, Kbd } from '../components/ui/primitives';
-import { EnvironmentSelector, EnvTypeBadge, ImpersonationBanner, ProductionBanner } from '../components/EnvironmentWidgets';
+import { Badge, Button, Kbd } from '../components/ui/primitives';
+import { ContextChip, EnvDot, EnvironmentSelector, EnvTypeBadge, ImpersonationBanner, ProductionBanner } from '../components/EnvironmentWidgets';
 import { ErrorState, LoadingState } from '../components/common';
 import { CommandPalette } from './CommandPalette';
 import { cn } from '../lib/cn';
@@ -27,6 +27,15 @@ class FeatureErrorBoundary extends React.Component<{ children: React.ReactNode }
   }
 }
 
+const navRow = (active: boolean) =>
+  cn(
+    'flex h-8 w-full items-center gap-2 rounded-md px-2 text-[13px] transition-colors',
+    active ? 'bg-secondary text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]' : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground',
+  );
+
+const tabCls = (active: boolean, extra: string) =>
+  cn('flex h-8 items-center gap-2 rounded-t-md border border-b-0 text-xs transition-colors', extra, active ? 'border-border bg-background text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground');
+
 function parseHash(): { tool?: string; params: Record<string, string> } {
   const p = new URLSearchParams(location.hash.replace(/^#/, ''));
   const params: Record<string, string> = {};
@@ -37,50 +46,70 @@ function parseHash(): { tool?: string; params: Record<string, string> } {
 function Logo({ collapsed }: { collapsed?: boolean }) {
   return (
     <div className="flex items-center gap-2">
-      <img src="icons/icon48.png" alt="" className="size-7 rounded-md" />
+      <img src="icons/icon48.png" alt="" className="size-6 rounded-sm" />
       {!collapsed && (
-        <div className="leading-tight">
-          <div className="text-[13px] font-bold tracking-wide"><span className="ppsc-gradient-text">PPSC</span></div>
-          <div className="text-[10px] text-muted-foreground">Power Platform Super Console</div>
+        <div className="flex items-baseline gap-2">
+          <span className="text-[14px] font-semibold">PPSC</span>
+          <span className="hidden text-[12px] text-muted-foreground xl:inline">Power Platform Super Console</span>
         </div>
       )}
     </div>
   );
 }
 
+const caption = (t: string) => t.replace(/\.$/, '');
+
 function HomeDashboard({ openTool }: { openTool: (id: string) => void }) {
   const env = useActiveEnv();
   const ctx = useAppStore((s) => s.pageContext);
+  const identity = useAppStore((s) => (env ? s.identities[env.id] : undefined));
+  const authName = identity && !('error' in identity) ? identity.fullName : undefined;
+  const onEnv = !!(env && ctx?.isCrmPage && ctx.origin === env.id);
   return (
-    <div className="h-full overflow-auto p-6">
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold"><span className="ppsc-gradient-text">Power Platform Super Console</span></h1>
-        <p className="text-muted-foreground">Everything Dataverse. One Powerful Console.</p>
-      </div>
-      <Card className="mb-6 flex flex-wrap items-center gap-4 p-4">
-        {env ? (
-          <>
-            <EnvTypeBadge type={env.type} color={env.color} />
-            <div><div className="font-medium">{env.name}</div><div className="font-mono text-xs text-muted-foreground">{env.url}</div></div>
-            {ctx?.isCrmPage && ctx.origin === env.id && ctx.entityName && <Badge variant="secondary">Current: {ctx.entityName} {ctx.recordId ? `· ${ctx.recordId}` : ''}</Badge>}
-          </>
-        ) : (
-          <div className="text-muted-foreground">No environment selected. Open a Dynamics 365 tab (auto-detected) or add one under <button className="text-accent underline" onClick={() => openTool('environments')}>Environments</button>.</div>
-        )}
-      </Card>
-      {CATEGORIES.map((cat) => (
-        <div key={cat} className="mb-5">
-          <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{cat}</div>
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-            {FEATURES.filter((f) => f.category === cat).map((f) => (
-              <button key={f.id} onClick={() => openTool(f.id)} className="flex items-start gap-3 rounded-lg border border-border bg-panel p-3 text-left transition-colors hover:border-primary/60 hover:bg-primary/5">
-                <f.icon className="mt-0.5 size-5 shrink-0 text-primary" />
-                <div><div className="text-[13px] font-medium">{f.title}</div><div className="text-xs text-muted-foreground">{f.description}</div></div>
-              </button>
-            ))}
-          </div>
+    <div className="h-full overflow-auto">
+      <div className="mx-auto max-w-[1440px] px-8 py-8">
+        <div className="mb-6">
+          <h1 className="text-[24px] font-medium leading-tight">Power Platform Super Console</h1>
+          <p className="mt-1 text-[14px] text-muted-foreground">Inspect, edit and debug Dataverse records, metadata and environments from the tab you work in</p>
         </div>
-      ))}
+        {/* Environment strip: the one place the home page carries colour, the environment's own. */}
+        <section className="mb-10 rounded-lg border border-border bg-panel" aria-label="Active environment">
+          {env ? (
+            <div className="flex flex-wrap items-center gap-x-8 gap-y-4 p-5">
+              <div className="flex min-w-0 items-center gap-3">
+                <EnvDot color={env.color} className="size-2.5" />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2"><span className="truncate text-[15px] font-medium">{env.name}</span><EnvTypeBadge type={env.type} color={env.color} /></div>
+                  <div className="truncate font-mono text-[12px] text-muted-foreground">{env.url}</div>
+                </div>
+              </div>
+              <div className="text-[12px]">
+                <div className="text-muted-foreground">Signed in as</div>
+                <div className="font-medium">{authName ?? '…'}</div>
+              </div>
+              <div className="min-w-0 text-[12px]">
+                <div className="text-muted-foreground">Context</div>
+                {onEnv && ctx?.entityName ? <ContextChip color={env.color} entity={ctx.entityName} recordId={ctx.recordId} className="mt-1" /> : <div className="text-muted-foreground">{onEnv ? 'Dataverse page, no table' : 'No open tab of this environment'}</div>}
+              </div>
+            </div>
+          ) : (
+            <div className="p-5 text-muted-foreground">No environment selected. Open a Dynamics 365 tab (auto-detected) or add one under <button className="text-primary underline-offset-4 hover:underline" onClick={() => openTool('environments')}>Environments</button>.</div>
+          )}
+        </section>
+        {CATEGORIES.map((cat) => (
+          <section key={cat} className="mb-8">
+            <h2 className="mb-3 text-[13px] font-medium text-muted-foreground">{cat}</h2>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {FEATURES.filter((f) => f.category === cat).map((f) => (
+                <button key={f.id} onClick={() => openTool(f.id)} className="flex items-start gap-3 rounded-lg border border-border bg-panel p-4 text-left transition-colors hover:bg-secondary">
+                  <f.icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                  <div className="min-w-0"><div className="text-[13px] font-medium">{f.title}</div><div className="mt-1 text-[12px] leading-snug text-muted-foreground">{caption(f.description)}</div></div>
+                </button>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
     </div>
   );
 }
@@ -157,29 +186,29 @@ export function ConsoleShell() {
   return (
     <div className="flex h-full flex-col">
       {/* Toolbar */}
-      <header className="flex h-11 shrink-0 items-center gap-3 border-b border-border bg-sidebar px-3">
+      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border bg-sidebar px-4">
         <Logo collapsed={false} />
-        <div className="mx-2 h-5 w-px bg-border" />
+        <div className="mx-1 h-5 w-px bg-border" />
         <EnvironmentSelector />
         {env && <EnvTypeBadge type={env.type} color={env.color} />}
-        <button onClick={() => setPaletteOpen(true)} className="ml-2 flex h-7 w-72 items-center gap-2 rounded-md border border-border bg-background px-2 text-xs text-muted-foreground hover:border-primary/50" aria-label="Open global search">
-          <Search className="size-3.5" /> Search everything… <span className="ml-auto"><Kbd>Ctrl</Kbd> <Kbd>K</Kbd></span>
+        <button onClick={() => setPaletteOpen(true)} className="ml-2 flex h-8 w-72 items-center gap-2 rounded-md border border-border bg-background px-3 text-xs text-muted-foreground transition-colors hover:bg-secondary" aria-label="Open global search">
+          <Search className="size-4" /> Search <span className="ml-auto flex gap-1"><Kbd>Ctrl</Kbd><Kbd>K</Kbd></span>
         </button>
         <div className="ml-auto flex items-center gap-2 text-xs">
-          {authName && <span className="hidden text-muted-foreground lg:inline" title="Authenticated Dataverse user">Signed in: <b className="text-foreground">{authName}</b></span>}
-          {imp && <Badge className="bg-fuchsia-500/20 text-fuchsia-300"><UserCheck className="size-3" /> as {imp.target.fullname}</Badge>}
-          {settings.readOnlyMode && <Badge variant="cyan">READ-ONLY</Badge>}
+          {authName && <span className="hidden text-muted-foreground lg:inline" title="Authenticated Dataverse user">Signed in as <span className="font-medium text-foreground">{authName}</span></span>}
+          {imp && <Badge variant="impersonation"><UserCheck className="size-3" /> as {imp.target.fullname}</Badge>}
+          {settings.readOnlyMode && <Badge variant="outline">Read-only</Badge>}
           <Button size="iconSm" variant="ghost" title="Refresh CRM context" onClick={() => void refresh()}><RefreshCw /></Button>
           <Button size="iconSm" variant="ghost" title="Toggle theme" onClick={() => void updateSettings({ theme: settings.theme === 'dark' ? 'light' : 'dark' })}>{settings.theme === 'dark' ? <Sun /> : <Moon />}</Button>
           <div className="relative">
             <Button size="iconSm" variant="ghost" title="Notifications" onClick={() => setBellOpen(!bellOpen)}><Bell /></Button>
             {bellOpen && (
-              <div className="absolute right-0 z-50 mt-1 max-h-96 w-96 overflow-auto rounded-md border border-border bg-panel p-1 shadow-xl">
-                {!history.length && <div className="p-3 text-xs text-muted-foreground">No notifications yet.</div>}
+              <div className="absolute right-0 z-50 mt-1 max-h-96 w-96 overflow-auto rounded-lg border border-border bg-panel p-1 shadow-lg">
+                {!history.length && <div className="p-3 text-xs text-muted-foreground">No notifications yet</div>}
                 {history.map((n) => (
-                  <div key={n.id} className="border-b border-border/50 px-2 py-1.5 text-xs">
-                    <div className="flex items-center gap-1"><Badge variant={n.tone === 'error' ? 'destructive' : n.tone === 'success' ? 'success' : n.tone === 'warning' ? 'warning' : 'secondary'}>{n.tone}</Badge><b>{n.title}</b><span className="ml-auto text-muted-foreground">{new Date(n.at).toLocaleTimeString()}</span></div>
-                    {n.message && <div className="mt-0.5 whitespace-pre-wrap text-muted-foreground">{n.message}</div>}
+                  <div key={n.id} className="border-b border-border px-3 py-2 text-xs last:border-b-0">
+                    <div className="flex items-center gap-2"><Badge variant={n.tone === 'error' ? 'destructive' : n.tone === 'success' ? 'success' : n.tone === 'warning' ? 'warning' : 'secondary'}>{n.tone}</Badge><span className="truncate font-medium">{n.title}</span><span className="ml-auto shrink-0 font-mono text-[11px] text-muted-foreground">{new Date(n.at).toLocaleTimeString()}</span></div>
+                    {n.message && <div className="mt-1 whitespace-pre-wrap text-muted-foreground">{n.message}</div>}
                   </div>
                 ))}
               </div>
@@ -192,43 +221,45 @@ export function ConsoleShell() {
 
       <div className="flex min-h-0 flex-1">
         {/* Sidebar */}
-        <nav className={cn('flex shrink-0 flex-col border-r border-border bg-sidebar transition-all', collapsed ? 'w-12' : 'w-60')} aria-label="Tools">
-          <div className="min-h-0 flex-1 overflow-auto py-2">
-            <button onClick={() => setActive('home')} className={cn('mx-1 flex w-[calc(100%-8px)] items-center gap-2 rounded-md px-2 py-1.5 text-[13px] hover:bg-secondary', active === 'home' && 'bg-primary/15 text-foreground')} title="Home">
-              <Home className="size-4 shrink-0 text-primary" /> {!collapsed && 'Home'}
+        <nav className={cn('flex shrink-0 flex-col border-r border-border bg-sidebar', collapsed ? 'w-14' : 'w-64')} aria-label="Tools">
+          <div className="min-h-0 flex-1 overflow-auto px-2 py-3">
+            <button onClick={() => setActive('home')} className={navRow(active === 'home')} title="Home">
+              <Home className={cn('size-4 shrink-0', active === 'home' ? 'text-primary' : 'text-muted-foreground')} /> {!collapsed && 'Home'}
             </button>
             {CATEGORIES.map((cat) => (
-              <div key={cat} className="mt-2">
-                {!collapsed && <div className="px-3 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{cat}</div>}
-                {FEATURES.filter((f) => f.category === cat).map((f) => {
-                  const isActive = tabs.find((t) => t.key === active)?.featureId === f.id;
-                  const isOpen = tabs.some((t) => t.featureId === f.id);
-                  return (
-                    <button key={f.id} onClick={() => openTool(f.id)} title={collapsed ? f.title : f.description} className={cn('mx-1 flex w-[calc(100%-8px)] items-center gap-2 rounded-md px-2 py-1 text-[13px] text-muted-foreground hover:bg-secondary hover:text-foreground', isActive && 'bg-primary/15 text-foreground')}>
-                      <f.icon className={cn('size-4 shrink-0', isActive ? 'text-primary' : '')} />
-                      {!collapsed && <span className="truncate">{f.title}</span>}
-                      {!collapsed && isOpen && <span className="ml-auto size-1.5 rounded-full bg-cyan" />}
-                    </button>
-                  );
-                })}
+              <div key={cat} className="mt-5">
+                {!collapsed ? <div className="truncate px-2 pb-2 text-[12px] font-medium text-muted-foreground">{cat}</div> : <div className="mx-2 mb-2 h-px bg-border" />}
+                <div className="space-y-0.5">
+                  {FEATURES.filter((f) => f.category === cat).map((f) => {
+                    const isActive = tabs.find((t) => t.key === active)?.featureId === f.id;
+                    const isOpen = tabs.some((t) => t.featureId === f.id);
+                    return (
+                      <button key={f.id} onClick={() => openTool(f.id)} title={collapsed ? f.title : caption(f.description)} className={navRow(isActive)}>
+                        <f.icon className={cn('size-4 shrink-0', isActive ? 'text-primary' : 'text-muted-foreground')} />
+                        {!collapsed && <span className="truncate">{f.title}</span>}
+                        {!collapsed && isOpen && <span className="ml-auto size-1.5 shrink-0 rounded-full bg-muted-foreground/60" aria-label="open in a tab" />}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             ))}
           </div>
-          <button className="flex items-center justify-center border-t border-border py-1.5 text-muted-foreground hover:text-foreground" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+          <button className="flex h-9 shrink-0 items-center justify-center border-t border-border text-muted-foreground transition-colors hover:text-foreground" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
             {collapsed ? <ChevronsRight className="size-4" /> : <ChevronsLeft className="size-4" />}
           </button>
         </nav>
 
         {/* Workspace */}
         <main className="flex min-w-0 flex-1 flex-col">
-          <div className="flex h-8 shrink-0 items-end gap-0.5 overflow-x-auto border-b border-border bg-sidebar px-1" role="tablist" aria-label="Workspace tabs">
-            <button role="tab" aria-selected={active === 'home'} onClick={() => setActive('home')} className={cn('flex h-7 items-center gap-1 rounded-t-md px-3 text-xs', active === 'home' ? 'bg-background text-foreground' : 'text-muted-foreground hover:text-foreground')}><Home className="size-3" /> Home</button>
+          <div className="flex h-9 shrink-0 items-end gap-1 overflow-x-auto border-b border-border bg-sidebar px-2" role="tablist" aria-label="Workspace tabs">
+            <button role="tab" aria-selected={active === 'home'} onClick={() => setActive('home')} className={tabCls(active === 'home', 'px-3')}><Home className="size-3.5" /> Home</button>
             {tabs.map((t) => {
               const f = FEATURE_MAP.get(t.featureId)!;
               return (
-                <div key={t.key} role="tab" aria-selected={active === t.key} className={cn('group flex h-7 items-center gap-1 rounded-t-md pl-3 pr-1 text-xs', active === t.key ? 'bg-background text-foreground' : 'text-muted-foreground hover:text-foreground')}>
-                  <button className="flex items-center gap-1" onClick={() => setActive(t.key)}><f.icon className="size-3" /> <span className="max-w-[180px] truncate">{f.title}{t.params?.entity ? ` · ${t.params.entity}` : ''}</span></button>
-                  <button className="rounded p-0.5 opacity-60 hover:bg-secondary hover:opacity-100" onClick={() => closeTab(t.key)} aria-label={`Close ${f.title}`}><X className="size-3" /></button>
+                <div key={t.key} role="tab" aria-selected={active === t.key} className={tabCls(active === t.key, 'group pl-3 pr-1')}>
+                  <button className="flex items-center gap-2" onClick={() => setActive(t.key)}><f.icon className="size-3.5" /> <span className="max-w-[180px] truncate">{f.title}{t.params?.entity ? <span className="font-mono text-[11px] text-muted-foreground"> · {t.params.entity}</span> : ''}</span></button>
+                  <button className="rounded-sm p-1 text-muted-foreground hover:bg-secondary hover:text-foreground" onClick={() => closeTab(t.key)} aria-label={`Close ${f.title}`}><X className="size-3" /></button>
                 </div>
               );
             })}

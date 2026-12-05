@@ -2,55 +2,63 @@
 @tailwind components;
 @tailwind utilities;
 
-/* PPSC theme tokens (HSL). Dark is the default; .light switches. */
+/* PPSC theme tokens (HSL). Dark is the default; .light switches.
+   Surfaces are graphite neutrals; colour belongs to the content (environment
+   colours, code, impersonation), not to the chrome. One accent: --primary. */
 :root,
 .dark {
-  --background: 225 39% 7%;
-  --foreground: 220 25% 92%;
-  --panel: 226 36% 10%;
-  --sidebar: 228 40% 6%;
-  --border: 226 25% 18%;
-  --input: 226 25% 20%;
-  --ring: 252 90% 68%;
-  --primary: 252 87% 67%;
-  --primary-foreground: 0 0% 100%;
-  --secondary: 226 30% 15%;
-  --secondary-foreground: 220 25% 92%;
-  --muted: 226 28% 14%;
-  --muted-foreground: 222 15% 62%;
-  --accent: 217 91% 60%;
-  --accent-foreground: 0 0% 100%;
-  --destructive: 0 78% 60%;
+  --background: 240 2% 8%;
+  --foreground: 0 0% 93%;
+  --panel: 240 4% 10%;
+  --sidebar: 240 3% 6%;
+  --border: 240 3% 16%;
+  --input: 240 3% 22%;
+  --ring: 212 90% 62%;
+  --primary: 212 90% 62%;
+  --primary-foreground: 220 30% 8%;
+  --secondary: 240 4% 14%;
+  --secondary-foreground: 0 0% 93%;
+  --muted: 240 3% 12%;
+  --muted-foreground: 240 3% 64%;
+  --accent: 212 90% 62%;
+  --accent-foreground: 220 30% 8%;
+  --destructive: 358 75% 59%;
   --destructive-foreground: 0 0% 100%;
-  --success: 152 65% 45%;
-  --warning: 32 95% 55%;
-  --cyan: 187 85% 53%;
-  --violet: 270 90% 70%;
+  --success: 151 50% 53%;
+  --warning: 36 90% 55%;
+  /* Code inks: logical names (--violet) and values / GUIDs (--cyan). Low saturation on purpose. */
+  --cyan: 170 22% 70%;
+  --violet: 213 35% 78%;
+  /* Impersonation is a safety state: its own hue, distinct from PROD red. */
+  --impersonation: 322 75% 70%;
+  --impersonation-band: 322 55% 26%;
   color-scheme: dark;
 }
 
 .light {
-  --background: 220 30% 97%;
-  --foreground: 226 40% 12%;
+  --background: 0 0% 98%;
+  --foreground: 0 0% 9%;
   --panel: 0 0% 100%;
-  --sidebar: 225 30% 94%;
-  --border: 222 20% 86%;
-  --input: 222 20% 82%;
-  --ring: 252 80% 58%;
-  --primary: 252 75% 56%;
+  --sidebar: 240 5% 96%;
+  --border: 240 5% 89%;
+  --input: 240 5% 82%;
+  --ring: 208 85% 40%;
+  --primary: 208 85% 40%;
   --primary-foreground: 0 0% 100%;
-  --secondary: 222 25% 92%;
-  --secondary-foreground: 226 40% 12%;
-  --muted: 222 25% 94%;
-  --muted-foreground: 222 12% 42%;
-  --accent: 217 85% 50%;
+  --secondary: 240 5% 94%;
+  --secondary-foreground: 0 0% 9%;
+  --muted: 240 5% 96%;
+  --muted-foreground: 0 0% 36%;
+  --accent: 208 85% 40%;
   --accent-foreground: 0 0% 100%;
-  --destructive: 0 72% 50%;
+  --destructive: 0 72% 51%;
   --destructive-foreground: 0 0% 100%;
-  --success: 152 60% 36%;
-  --warning: 30 90% 45%;
-  --cyan: 190 80% 38%;
-  --violet: 270 70% 55%;
+  --success: 142 76% 32%;
+  --warning: 32 90% 38%;
+  --cyan: 175 60% 26%;
+  --violet: 213 50% 34%;
+  --impersonation: 322 70% 40%;
+  --impersonation-band: 322 65% 34%;
   color-scheme: light;
 }
 
@@ -63,6 +71,7 @@ body,
 body {
   @apply bg-background text-foreground font-sans antialiased;
   font-size: 13px;
+  font-feature-settings: 'tnum' 1;
 }
 
 * {
@@ -75,7 +84,7 @@ body {
 }
 ::-webkit-scrollbar-thumb {
   background: hsl(var(--border));
-  border-radius: 6px;
+  border-radius: 8px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
@@ -92,13 +101,7 @@ body {
   @apply font-mono;
 }
 
-.ppsc-gradient-text {
-  background: linear-gradient(90deg, hsl(var(--violet)), hsl(var(--accent)), hsl(var(--cyan)));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.ppsc-stripes {
-  background-image: repeating-linear-gradient(-45deg, rgba(217, 70, 239, 0.18) 0 10px, transparent 10px 20px);
+/* One icon stroke everywhere (lucide adds the .lucide class). */
+svg.lucide {
+  stroke-width: 1.75;
 }

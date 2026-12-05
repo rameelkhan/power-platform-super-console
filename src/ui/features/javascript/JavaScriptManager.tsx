@@ -60,7 +60,7 @@ function PreviewPanel({ code }: { code: string }) {
         {!logs.length && <div className="text-muted-foreground">Preview output will appear here.</div>}
         {logs.map((l, i) => (
           <div key={i} className={cn('whitespace-pre-wrap border-b border-border/40 py-0.5', l.level === 'error' && 'text-destructive', l.level === 'warn' && 'text-warning', l.level === 'Xrm' && 'text-cyan', l.level === 'info' && 'text-muted-foreground')}>
-            <span className="mr-2 inline-block w-10 text-[10px] uppercase opacity-60">{l.level}</span>{l.text}
+            <span className="mr-2 inline-block w-10 text-[12px] opacity-60">{l.level}</span>{l.text}
           </div>
         ))}
       </Card>

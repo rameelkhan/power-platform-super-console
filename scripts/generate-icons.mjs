@@ -1,5 +1,5 @@
-// Generates the PPSC PNG icons (no external deps): a rounded navy tile with a
-// violet→cyan gradient "terminal chevron + bar" glyph. Writes public/icons/*.png.
+// Generates the PPSC PNG icons (no external deps): a rounded graphite tile with a
+// flat off-white "terminal chevron + bar" glyph. Writes public/icons/*.png.
 import { deflateSync } from 'node:zlib';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -49,7 +49,6 @@ function png(size, pixel) {
   ]);
 }
 
-const lerp = (a, b, t) => Math.round(a + (b - a) * t);
 function distToSegment(px, py, ax, ay, bx, by) {
   const dx = bx - ax, dy = by - ay;
   const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
@@ -65,14 +64,12 @@ function pixel(x, y, s) {
     const r = 0.2; // corner radius
     const cx = Math.min(Math.max(u, r), 1 - r), cy = Math.min(Math.max(v, r), 1 - r);
     if (Math.hypot(u - cx, v - cy) > r) continue;
-    let col = [lerp(17, 11, v), lerp(22, 15, v), lerp(44, 30, v), 255]; // navy tile
+    let col = [28, 28, 31, 255]; // graphite tile
     const w = 0.075;
     const chevron = Math.min(distToSegment(u, v, 0.26, 0.3, 0.48, 0.5), distToSegment(u, v, 0.48, 0.5, 0.26, 0.7));
     const bar = distToSegment(u, v, 0.56, 0.7, 0.76, 0.7);
-    if (chevron < w || bar < w) {
-      const t = Math.min(1, Math.max(0, (u - 0.2) / 0.6));
-      col = [lerp(139, 34, t), lerp(92, 211, t), lerp(246, 238, t), 255]; // violet → cyan
-    }
+    if (chevron < w) col = [237, 237, 237, 255]; // off-white chevron
+    else if (bar < w) col = [79, 155, 245, 255]; // accent cursor bar
     acc = acc.map((a, i) => a + col[i]);
   }
   return acc.map((a) => Math.round(a / (n * n)));

@@ -127,7 +127,7 @@ export default function EnvironmentsManager(_: FeatureProps) {
       <div className="min-h-0 flex-1 space-y-3 overflow-auto p-4">
         {ctx?.isCrmPage && (
           <Card className="p-3">
-            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Detected from current CRM tab</div>
+            <div className="mb-2 text-xs font-medium text-muted-foreground">Detected from current CRM tab</div>
             <KeyValueGrid
               items={[
                 ['Environment URL', ctx.origin],

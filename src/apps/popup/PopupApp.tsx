@@ -6,8 +6,8 @@ import { FEATURES, FEATURE_MAP } from '../../ui/features/registry';
 import { useGodMode } from '../../ui/features/godMode/GodMode';
 import { NavigationService } from '../../shared/services/NavigationService';
 import { copyToClipboard } from '../../shared/utils/browser';
-import { Badge, Button, Card } from '../../ui/components/ui/primitives';
-import { EnvironmentSelector, EnvTypeBadge, ImpersonationBanner, ProductionBanner } from '../../ui/components/EnvironmentWidgets';
+import { Badge, Button, Kbd } from '../../ui/components/ui/primitives';
+import { ContextChip, EnvironmentSelector, EnvTypeBadge, ImpersonationBanner, ProductionBanner } from '../../ui/components/EnvironmentWidgets';
 import { EmptyState, LoadingState } from '../../ui/components/common';
 import { useLogicalNameToggle } from '../../ui/features/logicalNames/LogicalNameDisplayMode';
 import { cn } from '../../ui/lib/cn';
@@ -32,9 +32,9 @@ interface QuickAction {
 }
 
 const NEED_MESSAGE: Record<Need, string> = {
-  env: 'Select or open a Dataverse environment first.',
-  crm: 'Open a model-driven app page of this environment in a browser tab.',
-  record: 'Open a record (form) of this environment in a browser tab.',
+  env: 'Select or open a Dataverse environment first',
+  crm: 'Open a model-driven app page of this environment in a browser tab',
+  record: 'Open a record (form) of this environment in a browser tab',
 };
 
 /** Move `id` to the position of `targetId` (or to the end). */
@@ -95,10 +95,10 @@ export function PopupApp({ detached = false }: { detached?: boolean }) {
     { id: 'all-ids', label: 'All IDs', icon: Hash, panel: 'copy-id', needs: 'env' },
     { id: 'open-record', label: 'Open Record by ID', icon: FileSearch, panel: 'open-record', needs: 'env' },
     { id: 'open-list', label: 'Open List', icon: List, panel: 'open-list', needs: 'env' },
-    { id: 'toggle-ln', label: ln.enabled ? 'Logical Names: ON' : 'Toggle Logical Names', icon: Languages, run: () => ln.toggle(), needs: 'crm', active: !!ln.enabled, busy: ln.busy },
+    { id: 'toggle-ln', label: 'Toggle Logical Names', icon: Languages, run: () => ln.toggle(), needs: 'crm', active: !!ln.enabled, busy: ln.busy },
     { id: 'all-attributes', label: 'All Attributes', icon: Database, panel: 'all-attributes', needs: 'record' },
     { id: 'form-inspector', label: 'Form Inspector', icon: ScanSearch, panel: 'form-inspector', needs: 'crm' },
-    { id: 'god-mode', label: god.enabled ? 'GOD Mode: ON' : 'GOD Mode', icon: Zap, panel: 'god-mode', needs: 'crm', active: !!god.enabled },
+    { id: 'god-mode', label: 'GOD Mode', icon: Zap, panel: 'god-mode', needs: 'crm', active: !!god.enabled },
     { id: 'access-checker', label: 'Access Checker', icon: ShieldCheck, panel: 'access-checker', needs: 'env' },
     { id: 'env-vars', label: 'Environment Variables', icon: Variable, panel: 'env-vars', needs: 'env' },
     { id: 'plugin-traces', label: 'Plugin Trace Logs', icon: Bug, panel: 'plugin-traces', needs: 'env' },
@@ -173,23 +173,23 @@ export function PopupApp({ detached = false }: { detached?: boolean }) {
           aria-label={a.label}
           tabIndex={customize ? -1 : 0}
           className={cn(
-            'relative flex h-[72px] w-full flex-col items-center justify-center gap-1 rounded-lg border bg-panel px-1 text-center text-[11px] leading-tight transition-colors hover:border-primary/60 hover:bg-primary/5',
-            fav ? 'border-primary/30' : 'border-border',
-            !ok && !customize && 'opacity-60',
-            a.active && 'border-fuchsia-500/60 bg-fuchsia-500/10',
+            'relative flex h-[72px] w-full flex-col items-center justify-center gap-2 rounded-md border border-border bg-panel px-2 text-center text-[12px] leading-tight text-foreground transition-[color,background-color,border-color,transform] hover:bg-secondary active:scale-[0.98]',
+            !ok && !customize && 'text-muted-foreground',
+            a.active && 'border-primary/40 bg-primary/5',
             customize && 'pointer-events-none',
           )}
         >
-          <a.icon className={cn('size-4', a.active ? 'text-fuchsia-400' : 'text-primary')} />
+          <a.icon className={cn('size-4', a.active ? 'text-primary' : 'text-muted-foreground')} />
           {a.label}
-          {a.external && <ExternalLink className="absolute bottom-1 right-1 size-3 text-muted-foreground" aria-label="opens in console" />}
+          {a.active && <span className="absolute right-2 top-2 font-mono text-[10px] leading-none text-primary">on</span>}
+          {a.external && <ExternalLink className="absolute bottom-2 right-2 size-3 text-muted-foreground" aria-label="opens in console" />}
         </button>
         {customize && (
-          <div className="absolute inset-0 flex flex-col justify-between rounded-lg p-0.5">
+          <div className="absolute inset-0 flex flex-col justify-between rounded-md p-1">
             <div className="flex items-center justify-between">
-              {fav ? <GripVertical className="size-3.5 text-muted-foreground" aria-hidden /> : <span />}
+              {fav ? <GripVertical className="m-1 size-3.5 text-muted-foreground" aria-hidden /> : <span />}
               <button
-                className={cn('rounded p-0.5 hover:bg-secondary', fav ? 'text-warning' : 'text-muted-foreground')}
+                className={cn('rounded p-1 hover:bg-secondary', fav ? 'text-primary' : 'text-muted-foreground')}
                 aria-label={fav ? `Remove ${a.label} from favourites` : `Add ${a.label} to favourites`}
                 onClick={() => saveFavorites(fav ? favorites.filter((x) => x !== a.id) : [...favorites, a.id])}
               >
@@ -198,8 +198,8 @@ export function PopupApp({ detached = false }: { detached?: boolean }) {
             </div>
             {fav && index !== undefined && (
               <div className="flex justify-between">
-                <button className="rounded p-0.5 hover:bg-secondary disabled:opacity-30" disabled={index === 0} aria-label={`Move ${a.label} left`} onClick={() => saveFavorites(reorder(favorites, a.id, favorites[index - 1]))}><ChevronLeft className="size-3.5" /></button>
-                <button className="rounded p-0.5 hover:bg-secondary disabled:opacity-30" disabled={index === favorites.length - 1} aria-label={`Move ${a.label} right`} onClick={() => saveFavorites(reorder(favorites, a.id, favorites[index + 2] ?? null))}><ChevronRight className="size-3.5" /></button>
+                <button className="rounded p-1 hover:bg-secondary disabled:opacity-30" disabled={index === 0} aria-label={`Move ${a.label} left`} onClick={() => saveFavorites(reorder(favorites, a.id, favorites[index - 1]))}><ChevronLeft className="size-3.5" /></button>
+                <button className="rounded p-1 hover:bg-secondary disabled:opacity-30" disabled={index === favorites.length - 1} aria-label={`Move ${a.label} right`} onClick={() => saveFavorites(reorder(favorites, a.id, favorites[index + 2] ?? null))}><ChevronRight className="size-3.5" /></button>
               </div>
             )}
           </div>
@@ -211,13 +211,15 @@ export function PopupApp({ detached = false }: { detached?: boolean }) {
   const Panel = panel ? FEATURE_MAP.get(panel)?.component : null;
   const authName = identity && !('error' in identity) ? identity.fullName ?? identity.userId : undefined;
 
+  const sectionLabel = 'text-[12px] font-medium text-muted-foreground';
+
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center gap-2 border-b border-border bg-sidebar px-3 py-2">
-        <img src="icons/icon32.png" alt="" className="size-6 rounded" />
-        <div className="leading-tight">
-          <div className="text-[13px] font-bold"><span className="ppsc-gradient-text">PPSC</span></div>
-          <div className="text-[9px] text-muted-foreground">Everything Dataverse. One Powerful Console.</div>
+      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-sidebar px-3">
+        <img src="icons/icon32.png" alt="" className="size-6 rounded-sm" />
+        <div className="flex min-w-0 items-baseline gap-2">
+          <span className="text-[14px] font-semibold">PPSC</span>
+          <span className="truncate text-[12px] text-muted-foreground">Power Platform Super Console</span>
         </div>
         <div className="ml-auto flex items-center gap-1">
           <Button size="iconSm" variant="ghost" title="Refresh context and identity" onClick={() => void refreshAll()}><RefreshCw className={cn(loading && 'animate-spin')} /></Button>
@@ -226,18 +228,18 @@ export function PopupApp({ detached = false }: { detached?: boolean }) {
           <Button size="iconSm" variant="ghost" title="Toggle theme" onClick={() => void updateSettings({ theme: settings.theme === 'dark' ? 'light' : 'dark' })}>{settings.theme === 'dark' ? <Sun /> : <Moon />}</Button>
         </div>
       </header>
-      <div className="border-b border-border px-3 py-2">
-        <Button className="w-full" onClick={() => void openConsole(panel ?? undefined)}><Maximize2 /> Open Full Console</Button>
+      <div className="border-b border-border p-3">
+        <Button className="h-8 w-full" onClick={() => void openConsole(panel ?? undefined)}><Maximize2 /> Open full console</Button>
       </div>
       <ImpersonationBanner compact />
       <ProductionBanner compact />
 
       {panel && Panel ? (
         <div className="flex min-h-0 flex-1 flex-col">
-          <div className="flex items-center gap-1 border-b border-border px-2 py-1">
+          <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-2">
             <Button size="xs" variant="ghost" onClick={() => setPanel(null)}><ArrowLeft /> Back</Button>
-            <span className="text-[13px] font-medium">{FEATURE_MAP.get(panel)?.title}</span>
-            <Button size="xs" variant="ghost" className="ml-auto" onClick={() => void openConsole(panel, onRecord && ctx ? { entity: ctx.entityName!, id: ctx.recordId! } : undefined)}><ExternalLink /> Console</Button>
+            <span className="truncate text-[13px] font-medium">{FEATURE_MAP.get(panel)?.title}</span>
+            <Button size="xs" variant="ghost" className="ml-auto" onClick={() => void openConsole(panel, onRecord && ctx ? { entity: ctx.entityName!, id: ctx.recordId! } : undefined)}><ExternalLink /> Open in console</Button>
           </div>
           <div className="min-h-0 flex-1 overflow-auto">
             <React.Suspense fallback={<LoadingState />}>
@@ -246,62 +248,79 @@ export function PopupApp({ detached = false }: { detached?: boolean }) {
           </div>
         </div>
       ) : (
-        <div className="min-h-0 flex-1 space-y-2 overflow-auto p-3">
-          <Card className="space-y-1.5 p-2.5">
-            <EnvironmentSelector compact />
+        <div className="min-h-0 flex-1 space-y-5 overflow-auto p-4">
+          {/* Context card: which environment, as whom, on which record. */}
+          <section className="rounded-lg border border-border bg-panel" aria-label="Current context">
+            <div className="flex items-center gap-2 p-3">
+              <EnvironmentSelector compact className="min-w-0 flex-1" />
+              {env && <EnvTypeBadge type={env.type} color={env.color} />}
+            </div>
             {env ? (
-              <div className="space-y-0.5 text-xs">
-                <div className="flex items-center gap-1.5"><EnvTypeBadge type={env.type} color={env.color} /><span className="truncate font-mono text-muted-foreground">{env.url.replace('https://', '')}</span></div>
-                <div>
-                  Authenticated user:{' '}
-                  {authName ? <b>{authName}</b> : identity && 'error' in identity ? (
-                    <span className="text-destructive">{identity.error} <button className="underline" onClick={() => setPanel('diagnostics')}>Diagnose</button></span>
-                  ) : (
-                    <span className="text-muted-foreground">checking… <button className="underline" onClick={() => setPanel('diagnostics')}>diagnose</button></span>
-                  )}
-                </div>
-                <div className="flex items-center gap-1">
-                  Impersonation:{' '}
-                  {imp ? <Badge className="bg-fuchsia-500/20 text-fuchsia-300">{imp.target.fullname}</Badge> : <Badge variant="secondary">off</Badge>}
-                  <Button size="xs" variant="link" onClick={() => setPanel('impersonation')}>{imp ? 'switch / stop' : 'select user'}</Button>
-                </div>
-                {onCrm && ctx ? (
-                  <div className="truncate text-muted-foreground">
-                    {ctx.entityName ? <>Context: <code className="font-mono text-violet">{ctx.entityName}</code>{ctx.recordId ? <> · <code className="font-mono">{ctx.recordId.slice(0, 8)}…</code></> : ' (list)'}</> : 'Dataverse page (no table context)'}
-                  </div>
-                ) : (
-                  <div className="text-muted-foreground">No open tab of this environment — page tools will ask you to open one.</div>
-                )}
-              </div>
+              <>
+                <div className="truncate px-3 pb-3 font-mono text-[12px] text-muted-foreground">{env.url.replace('https://', '')}</div>
+                <dl className="grid grid-cols-[88px_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-t border-border p-3 text-[12px]">
+                  <dt className="text-muted-foreground">Signed in as</dt>
+                  <dd className="min-w-0 truncate">
+                    {authName ? <span className="font-medium">{authName}</span> : identity && 'error' in identity ? (
+                      <span className="text-destructive">{identity.error} <button className="underline" onClick={() => setPanel('diagnostics')}>Diagnose</button></span>
+                    ) : (
+                      <span className="text-muted-foreground">Checking… <button className="underline" onClick={() => setPanel('diagnostics')}>Diagnose</button></span>
+                    )}
+                  </dd>
+                  <dt className="text-muted-foreground">Impersonation</dt>
+                  <dd className="flex min-w-0 items-center gap-2">
+                    {imp ? <Badge variant="impersonation" className="truncate">{imp.target.fullname}</Badge> : <span className="text-muted-foreground">Off</span>}
+                    <Button size="xs" variant="link" className="h-auto" onClick={() => setPanel('impersonation')}>{imp ? 'Switch or stop' : 'Select user'}</Button>
+                  </dd>
+                  <dt className="text-muted-foreground">Context</dt>
+                  <dd className="min-w-0">
+                    {onCrm && ctx ? (
+                      ctx.entityName ? <ContextChip color={env.color} entity={ctx.entityName} recordId={ctx.recordId} className="max-w-full" /> : <span className="text-muted-foreground">Dataverse page, no table</span>
+                    ) : (
+                      <span className="text-muted-foreground">No open tab of this environment</span>
+                    )}
+                  </dd>
+                </dl>
+              </>
             ) : (
-              <EmptyState className="p-2" title="No environment" message="Open a Dynamics 365 page, or add an environment in the full console." />
+              <EmptyState className="border-t border-border p-3" title="No environment" message="Open a Dynamics 365 page, or add an environment in the full console" />
             )}
-          </Card>
+          </section>
 
-          <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"><Star className="size-3 fill-warning text-warning" /> Favourites</span>
-            <Button size="xs" variant={customize ? 'default' : 'ghost'} onClick={() => setCustomize(!customize)}>{customize ? <><Check /> Done</> : <><Star /> Customize</>}</Button>
+          <section className="space-y-2">
+            <div className="flex h-6 items-center justify-between">
+              <span className={sectionLabel}>Favourites</span>
+              <Button size="xs" variant={customize ? 'default' : 'ghost'} onClick={() => setCustomize(!customize)}>{customize ? <><Check /> Done</> : <><Star /> Customize</>}</Button>
+            </div>
+            {customize && <div className="text-[12px] text-muted-foreground">Click the star to add or remove favourites. Drag favourites, or use the arrows, to change their order.</div>}
+            <div
+              className={cn('grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-2', customize && 'min-h-[88px] rounded-lg border border-dashed border-input p-2')}
+              onDragOver={(e) => { if (customize) e.preventDefault(); }}
+              onDrop={(e) => {
+                if (!customize) return;
+                e.preventDefault();
+                const id = e.dataTransfer.getData('text/plain') || dragId;
+                if (id) saveFavorites(reorder(favorites, id, null));
+                setDragId(null);
+              }}
+            >
+              {favorites.map((id, i) => renderTile(byId.get(id)!, true, i))}
+              {!favorites.length && <div className="col-span-full p-2 text-center text-[12px] text-muted-foreground">No favourites yet. Use Customize to star tools.</div>}
+            </div>
+          </section>
+
+          <section className="space-y-2">
+            <div className={cn('flex h-6 items-center', sectionLabel)}>All tools</div>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-2">
+              {others.map((a) => renderTile(a, false))}
+            </div>
+          </section>
+
+          <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 pb-1 text-[11px] text-muted-foreground">
+            <span className="flex items-center gap-1"><Kbd>Ctrl</Kbd><Kbd>Shift</Kbd><Kbd>P</Kbd> Console</span>
+            <span className="flex items-center gap-1"><Kbd>Alt</Kbd><Kbd>Shift</Kbd><Kbd>C</Kbd> Copy ID</span>
+            <span className="flex items-center gap-1"><Kbd>Alt</Kbd><Kbd>Shift</Kbd><Kbd>L</Kbd> Logical names</span>
           </div>
-          {customize && <div className="rounded-md bg-primary/10 px-2 py-1 text-[11px]">Click the star to add or remove favourites. Drag favourites (or use the arrows) to change their order.</div>}
-          <div
-            className={cn('grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-1.5', customize && 'min-h-[76px] rounded-lg border border-dashed border-primary/40 p-1')}
-            onDragOver={(e) => { if (customize) e.preventDefault(); }}
-            onDrop={(e) => {
-              if (!customize) return;
-              e.preventDefault();
-              const id = e.dataTransfer.getData('text/plain') || dragId;
-              if (id) saveFavorites(reorder(favorites, id, null));
-              setDragId(null);
-            }}
-          >
-            {favorites.map((id, i) => renderTile(byId.get(id)!, true, i))}
-            {!favorites.length && <div className="col-span-full p-2 text-center text-[11px] text-muted-foreground">No favourites yet. Use Customize to star tools.</div>}
-          </div>
-          <div className="pt-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">All tools</div>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-1.5">
-            {others.map((a) => renderTile(a, false))}
-          </div>
-          <div className="text-center text-[10px] text-muted-foreground">Shortcuts: Ctrl+Shift+P console · Alt+Shift+C copy ID · Alt+Shift+L logical names</div>
         </div>
       )}
     </div>

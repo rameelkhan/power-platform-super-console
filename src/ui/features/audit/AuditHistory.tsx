@@ -162,7 +162,7 @@ export default function AuditHistory({ params }: FeatureProps) {
               { key: 'createdOn', header: 'Changed on', render: (e) => <span className="whitespace-nowrap text-xs">{new Date(e.createdOn).toLocaleString()}</span>, width: '160px' },
               { key: 'operation', header: 'Operation', render: (e) => <Badge variant={opVariant(e.operation) as any}>{e.operationLabel}</Badge>, width: '100px' },
               { key: 'actionLabel', header: 'Action', render: (e) => <span className="text-xs">{e.actionLabel}</span> },
-              { key: 'userName', header: 'Changed by', render: (e) => <span>{e.userName ?? e.userId}{e.callingUserName && e.callingUserName !== e.userName ? <span className="text-xs text-fuchsia-400"> (via {e.callingUserName})</span> : null}</span> },
+              { key: 'userName', header: 'Changed by', render: (e) => <span>{e.userName ?? e.userId}{e.callingUserName && e.callingUserName !== e.userName ? <span className="text-xs text-impersonation"> (via {e.callingUserName})</span> : null}</span> },
               ...(mode === 'entity' ? [{ key: 'objectName', header: 'Record', render: (e: AuditEntry) => <span className="text-xs">{e.objectName ?? e.objectId}</span> }] : []),
               {
                 key: 'changes',

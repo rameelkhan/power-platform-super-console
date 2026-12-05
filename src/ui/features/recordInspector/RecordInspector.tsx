@@ -424,7 +424,7 @@ export default function RecordInspector(props: FeatureProps) {
               {changeList.length ? <><b>{changeList.length}</b> pending change(s) — original values are kept until Dataverse confirms the update.</> : <span className="text-muted-foreground">No pending changes.</span>}
             </span>
             {Object.keys(blockingErrors).length > 0 && <Badge variant="destructive">{Object.keys(blockingErrors).length} validation error(s)</Badge>}
-            {impersonation && <Badge className="bg-fuchsia-500/15 text-fuchsia-400">Will run as {impersonation.target.fullname}</Badge>}
+            {impersonation && <Badge variant="impersonation">Will run as {impersonation.target.fullname}</Badge>}
             <div className="ml-auto flex gap-2">
               <Button size="sm" variant="ghost" disabled={!changeList.length} onClick={() => setFilter('modified')}>Modified only</Button>
               <Button size="sm" variant="outline" disabled={!changeList.length} onClick={() => setChanges({})}><RotateCcw /> Reset all</Button>

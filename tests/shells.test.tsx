@@ -32,27 +32,27 @@ describe('UI shells (jsdom, mocked)', () => {
   it('popup shows environment, authenticated user, quick actions and Open Full Console', async () => {
     await setup();
     render(<PopupApp />);
-    expect(screen.getByRole('button', { name: /Open Full Console/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Open full console/ })).toBeInTheDocument();
     for (const label of ['Copy Record ID', 'Copy Logical Name', 'Open Record by ID', 'Open List', 'All Attributes', 'GOD Mode', 'Environment Variables', 'Plugin Trace Logs', 'Web API Quick Request', 'Record Clone', 'Impersonation Manager']) {
       expect(screen.getByRole('button', { name: new RegExp(label) })).toBeInTheDocument();
     }
     await waitFor(() => expect(screen.getByText('John Administrator')).toBeInTheDocument());
-    expect(screen.getByText(/Context:/)).toBeInTheDocument();
+    expect(screen.getByText('Context')).toBeInTheDocument();
   });
 
   it('popup reflects impersonation activated elsewhere (shared state)', async () => {
     await setup();
     render(<PopupApp />);
-    expect(screen.queryByText('IMPERSONATION ACTIVE')).toBeNull();
+    expect(screen.queryByText('Impersonation active')).toBeNull();
     await act(async () => { await StorageService.set(StorageKeys.impersonationActive, { [env.id]: makeContext(env) }, 'session'); });
-    await waitFor(() => expect(screen.getByText('IMPERSONATION ACTIVE')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Impersonation active')).toBeInTheDocument());
   });
 
   it('console renders sidebar, home dashboard and opens a tool tab', async () => {
     await setup();
     render(<ConsoleShell />);
     expect(screen.getAllByText('Web API Playground').length).toBeGreaterThan(0);
-    expect(screen.getByText('Everything Dataverse. One Powerful Console.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Power Platform Super Console' })).toBeInTheDocument();
     await act(async () => { fireEvent.click(screen.getAllByRole('button', { name: /Environments/ })[0]); });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Close Environments' })).toBeInTheDocument());
   });

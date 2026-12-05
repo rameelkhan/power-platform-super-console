@@ -44,7 +44,7 @@ export default function OperationLog(_: FeatureProps) {
               { key: 'path', header: 'Path', render: (r) => <code className="break-all font-mono text-xs">{r.path}</code> },
               { key: 'status', header: 'Status', render: (r) => <Badge variant={r.ok ? 'success' : 'destructive'}>{r.status || 'ERR'}</Badge>, width: '70px' },
               { key: 'durationMs', header: 'ms', width: '60px' },
-              { key: 'identity', header: 'Identity', render: (r) => (r.impersonatedAs ? <Badge className="bg-fuchsia-500/15 text-fuchsia-400">as {r.impersonatedAs}</Badge> : <Badge variant="secondary">authenticated</Badge>), width: '160px' },
+              { key: 'identity', header: 'Identity', render: (r) => (r.impersonatedAs ? <Badge variant="impersonation">as {r.impersonatedAs}</Badge> : <Badge variant="secondary">authenticated</Badge>), width: '160px' },
               { key: 'operation', header: 'Operation', render: (r) => <span className="text-xs text-muted-foreground">{r.operation}</span> },
               { key: 'environmentId', header: 'Environment', render: (r) => <span className="text-xs text-muted-foreground">{r.environmentId.replace('https://', '')}</span> },
             ]}

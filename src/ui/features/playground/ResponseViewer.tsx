@@ -76,7 +76,7 @@ export function ResponseViewer({ result, onNextPage, compact }: { result: Playgr
         {r && <Badge variant="outline" title="Transport">{r.via}</Badge>}
         {r && r.attempts > 1 && <Badge variant="warning">{r.attempts} attempts</Badge>}
         {r?.impersonation.applied ? (
-          <Badge className="bg-fuchsia-500/15 text-fuchsia-400"><UserCheck className="size-3" /> as {r.impersonation.targetName} ({r.impersonation.header})</Badge>
+          <Badge variant="impersonation"><UserCheck className="size-3" /> as {r.impersonation.targetName} ({r.impersonation.header})</Badge>
         ) : r ? (
           <Badge variant="secondary" title={r.impersonation.reason}>authenticated identity</Badge>
         ) : null}

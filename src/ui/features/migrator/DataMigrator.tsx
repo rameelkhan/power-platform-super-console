@@ -57,7 +57,7 @@ function ConnectionCard({ role, info, onValidate, onDisconnect, children }: { ro
   return (
     <Card className="space-y-2 p-3">
       <div className="flex items-center gap-2">
-        <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{role}</span>
+        <span className="text-xs font-medium text-muted-foreground">{role}</span>
         {info && <EnvTypeBadge type={info.env.type} color={info.env.color} />}
         {info?.status === 'connected' && <Badge variant="success">Connected</Badge>}
         {info?.status === 'error' && <Badge variant="destructive">Error</Badge>}
@@ -342,7 +342,7 @@ export default function DataMigrator(_: FeatureProps) {
             </Card>
             {fileInfo && fileInfo.validation.issues.length > 0 && (
               <Card className="p-3">
-                <div className="mb-1 text-xs font-semibold uppercase text-muted-foreground">Validation report</div>
+                <div className="mb-1 text-xs font-medium text-muted-foreground">Validation report</div>
                 <ul className="space-y-0.5 text-xs">
                   {fileInfo.validation.issues.map((i, n) => <li key={n} className={i.severity === 'error' ? 'text-destructive' : 'text-warning'}>{i.severity.toUpperCase()} {i.path}: {i.message}</li>)}
                 </ul>
@@ -463,7 +463,7 @@ function TablesStep({ plan, client, canAdd, onAdd, onRemove, onOpen, fileRecords
   return (
     <div className="grid gap-3 xl:grid-cols-2">
       <Card className="flex min-h-[300px] flex-col p-3">
-        <div className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Available tables</div>
+        <div className="mb-2 text-xs font-medium text-muted-foreground">Available tables</div>
         {!canAdd ? <Notice tone="info">In import mode the tables come from the JSON file.</Notice> : !client ? <Notice tone="warning">Connect the source first.</Notice> : (
           <>
             <div className="mb-2 flex gap-2">
@@ -488,7 +488,7 @@ function TablesStep({ plan, client, canAdd, onAdd, onRemove, onOpen, fileRecords
         )}
       </Card>
       <Card className="p-3">
-        <div className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Migration plan ({plan.tables.length})</div>
+        <div className="mb-2 text-xs font-medium text-muted-foreground">Migration plan ({plan.tables.length})</div>
         {!plan.tables.length ? <EmptyState title="No tables yet" /> : (
           <DataTable
             dense
@@ -548,13 +548,13 @@ function SequenceStep({ plan, setPlan, deps, running, canRun, onRunTable }: { pl
         {!sorted.length && <EmptyState title="No tables in the plan" />}
       </Card>
       <Card className="space-y-1.5 p-3">
-        <div className="text-xs font-semibold uppercase text-muted-foreground">Execution options</div>
+        <div className="text-xs font-medium text-muted-foreground">Execution options</div>
         <Checkbox checked={plan.options.stagedLookups} onChange={(v) => setOpt({ stagedLookups: v })} label="Staged lookups: resolve deferred lookups in a relink pass after all tables" />
         <Checkbox checked={plan.options.autoDeferForwardReferences} disabled={!plan.options.stagedLookups} onChange={(v) => setOpt({ autoDeferForwardReferences: v })} label="Automatically defer lookups to the same table or to tables later in the sequence (handles circular relationships)" />
         <Checkbox checked={plan.options.failFast} onChange={(v) => setOpt({ failFast: v })} label="Fail-fast: stop the whole run at the first failed record" />
       </Card>
       <Card className="space-y-2 p-3">
-        <div className="text-xs font-semibold uppercase text-muted-foreground">Relationships & dependencies</div>
+        <div className="text-xs font-medium text-muted-foreground">Relationships & dependencies</div>
         {!deps.edges.length ? <div className="text-[13px] text-muted-foreground">No lookups between the selected tables.</div> : (
           <ul className="text-xs">{deps.edges.map((e, i) => <li key={i}><code>{e.from}.{e.attribute}</code> → <code>{e.to}</code></li>)}</ul>
         )}
@@ -703,7 +703,7 @@ function ResultsStep({ plan, report, running, onRetry }: { plan: MigrationPlan; 
           ['Tables', report.tables.length], ['Processed', total('retrieved')], ['Created', total('created')], ['Updated', total('updated')],
           ['Skipped', total('skipped')], ['Failed', failed], ['Unresolved lookups', total('unresolvedLookups')], ['Duration', report.durationMs ? `${Math.round(report.durationMs / 1000)} s` : '—'],
         ] as [string, React.ReactNode][]).map(([k, v]) => (
-          <Card key={k} className="p-2 text-center"><div className="text-[11px] uppercase text-muted-foreground">{k}</div><div className={cn('text-lg font-semibold', k === 'Failed' && failed && 'text-destructive')}>{v}</div></Card>
+          <Card key={k} className="p-2 text-center"><div className="text-[12px] text-muted-foreground">{k}</div><div className={cn('text-lg font-semibold', k === 'Failed' && failed && 'text-destructive')}>{v}</div></Card>
         ))}
       </div>
       {report.relinkPass && <div className="text-xs text-muted-foreground">Relink pass: {report.relinkPass.succeeded} / {report.relinkPass.attempted} record(s) updated, {report.relinkPass.failed} failed.</div>}

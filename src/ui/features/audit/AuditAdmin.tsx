@@ -28,7 +28,7 @@ function Bars({ title, data }: { title: string; data: [string, number][] }) {
   const max = Math.max(1, ...data.map((d) => d[1]));
   return (
     <Card className="p-3">
-      <div className="mb-2 text-xs font-semibold uppercase text-muted-foreground">{title}</div>
+      <div className="mb-2 text-xs font-medium text-muted-foreground">{title}</div>
       <div className="space-y-1">
         {data.slice(0, 15).map(([k, v]) => (
           <div key={k} className="flex items-center gap-2 text-xs">

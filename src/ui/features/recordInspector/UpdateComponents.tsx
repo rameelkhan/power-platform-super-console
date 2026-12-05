@@ -61,7 +61,7 @@ export function AdvancedUpdateOptions({ value, onChange, defaultOpen = false }: 
   const headers = effectiveHeaders(value);
   return (
     <div className="rounded-lg border border-border">
-      <button className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide" onClick={() => setOpen(!open)} aria-expanded={open}>
+      <button className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium" onClick={() => setOpen(!open)} aria-expanded={open}>
         {open ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
         Advanced Update Execution Options
         {isSuppressionEnabled(value) ? <Badge variant="warning" className="ml-auto">Suppression ON</Badge> : <Badge variant="secondary" className="ml-auto">Normal execution</Badge>}
@@ -167,19 +167,19 @@ export function UpdatePreviewDialog({
         )}
         <div className="grid gap-3 md:grid-cols-3">
           <div className="rounded-md border border-border p-2.5">
-            <div className="mb-1 text-[11px] font-semibold uppercase text-muted-foreground">Environment</div>
+            <div className="mb-1 text-[12px] font-medium text-muted-foreground">Environment</div>
             <KeyValueGrid items={[['Name', <span key="n">{env.name} <EnvTypeBadge type={env.type} color={env.color} /></span>], ['URL', <span key="u" className="break-all font-mono text-xs">{env.url}</span>]]} />
           </div>
           <div className="rounded-md border border-border p-2.5">
-            <div className="mb-1 text-[11px] font-semibold uppercase text-muted-foreground">Record</div>
+            <div className="mb-1 text-[12px] font-medium text-muted-foreground">Record</div>
             <KeyValueGrid items={[['Table', <code key="t" className="font-mono">{entity}</code>], ['ID', <GuidText key="i" value={recordId} />], ['Name', primaryName || '—']]} />
           </div>
           <div className="rounded-md border border-border p-2.5">
-            <div className="mb-1 text-[11px] font-semibold uppercase text-muted-foreground">Identity</div>
+            <div className="mb-1 text-[12px] font-medium text-muted-foreground">Identity</div>
             <KeyValueGrid
               items={[
                 ['Authenticated', authenticatedName ?? '—'],
-                ['Impersonated', impersonation ? <span key="i" className="font-medium text-fuchsia-400">{impersonation.target.fullname} ({impersonation.header})</span> : 'No'],
+                ['Impersonated', impersonation ? <span key="i" className="font-medium text-impersonation">{impersonation.target.fullname} ({impersonation.header})</span> : 'No'],
               ]}
             />
           </div>
@@ -213,7 +213,7 @@ export function UpdatePreviewDialog({
         <AdvancedUpdateOptions value={options} onChange={onOptionsChange} defaultOpen />
 
         <div className="rounded-md border border-border p-2.5">
-          <div className="mb-1 text-[11px] font-semibold uppercase text-muted-foreground">Execution configuration</div>
+          <div className="mb-1 text-[12px] font-medium text-muted-foreground">Execution configuration</div>
           <KeyValueGrid
             items={[
               ['CustomSync', options.bypassBusinessLogicExecution?.customSync ? <Badge key="a" variant="warning">Enabled</Badge> : 'Disabled'],

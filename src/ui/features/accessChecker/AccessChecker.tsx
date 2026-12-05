@@ -42,7 +42,7 @@ function UserPicker({ value, onChange }: { value: DataverseUser | null; onChange
       <button type="button" onClick={() => setOpen(!open)} className="flex h-9 w-full items-center gap-2 rounded-lg border border-input bg-background px-2 text-left hover:border-primary/60" aria-label="Choose user">
         {value ? (
           <>
-            <span className="flex size-6 items-center justify-center rounded-full bg-gradient-to-br from-violet to-accent text-[10px] font-bold text-white">{initials(value.fullname)}</span>
+            <span className="flex size-6 items-center justify-center rounded-full border border-border bg-secondary text-[11px] font-medium text-foreground">{initials(value.fullname)}</span>
             <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{value.fullname}</span>
             <span className="hidden truncate text-[11px] text-muted-foreground sm:inline">{value.internalemailaddress}</span>
           </>
@@ -137,14 +137,14 @@ export default function AccessChecker({ compact, params }: FeatureProps) {
   const currentAppName = apps.data?.find((a) => a.appmoduleid.toLowerCase() === appId.toLowerCase())?.name;
 
   const form = (
-    <Card className="space-y-3 border-primary/20 bg-gradient-to-br from-primary/[0.06] via-transparent to-cyan/[0.05] p-4">
+    <Card className="space-y-4 p-4">
       <div className={cn('grid gap-3', compact ? 'grid-cols-1' : 'md:grid-cols-[minmax(240px,1fr)_minmax(240px,1fr)]')}>
         <div className="space-y-1">
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">User</div>
+          <div className="text-[12px] font-medium text-muted-foreground">User</div>
           <UserPicker value={user} onChange={(u) => { setUser(u); setResult(null); }} />
         </div>
         <div className="space-y-1">
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Model-driven app</div>
+          <div className="text-[12px] font-medium text-muted-foreground">Model-driven app</div>
           <Select value={appId} onChange={(e) => setAppId(e.target.value)} className="h-9" aria-label="Model-driven app">
             <option value="">— none —</option>
             {(apps.data ?? []).map((a) => <option key={a.appmoduleid} value={a.appmoduleid}>{a.name}{a.appmoduleid.toLowerCase() === (ctx?.appId ?? '').toLowerCase() ? ' (current)' : ''}</option>)}
@@ -152,7 +152,7 @@ export default function AccessChecker({ compact, params }: FeatureProps) {
         </div>
       </div>
       <div className="space-y-1">
-        <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Record</div>
+        <div className="text-[12px] font-medium text-muted-foreground">Record</div>
         {compact ? (
           <div className="text-[13px]">{entity && id ? <><code className="font-mono text-violet">{entity}</code> · <code className="font-mono text-xs">{id}</code></> : <span className="text-muted-foreground">Open a record in the CRM tab</span>}</div>
         ) : (
@@ -168,7 +168,7 @@ export default function AccessChecker({ compact, params }: FeatureProps) {
   const results = result && user && (
     <div className="space-y-3">
       <Card className="flex flex-wrap items-center gap-4 p-4">
-        <span className="flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-violet to-accent text-base font-bold text-white shadow-lg">{initials(user.fullname)}</span>
+        <span className="flex size-12 items-center justify-center rounded-lg border border-border bg-secondary text-base font-medium text-foreground">{initials(user.fullname)}</span>
         <div className="min-w-0 flex-1">
           <div className="text-[15px] font-semibold">{user.fullname}</div>
           <div className="truncate text-xs text-muted-foreground">{user.internalemailaddress} · {user.businessUnitName ?? 'Business unit'}</div>
@@ -207,12 +207,12 @@ export default function AccessChecker({ compact, params }: FeatureProps) {
       </div>
 
       <Card className="p-4">
-        <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"><Sparkles className="size-3.5 text-primary" /> Why this access</div>
+        <div className="mb-1 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground"><Sparkles className="size-3.5 text-primary" /> Why this access</div>
         {result.origin ? <p className="whitespace-pre-wrap text-[13px] leading-relaxed">{result.origin}</p> : <p className="text-xs text-muted-foreground">Access origin is not available in this environment ({result.originError}). The rights above are still authoritative (RetrievePrincipalAccess).</p>}
       </Card>
 
       <Card className="p-4">
-        <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"><KeyRound className="size-3.5 text-primary" /> Security roles</div>
+        <div className="mb-2 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground"><KeyRound className="size-3.5 text-primary" /> Security roles</div>
         <div className="flex flex-wrap gap-1">
           {result.roles.filter((r) => r.via === 'direct').map((r) => <Badge key={r.roleid}>{r.name}</Badge>)}
           {result.roles.filter((r) => r.via === 'team').map((r) => <Badge key={r.roleid + r.teamName} variant="secondary" title={`Inherited from team ${r.teamName}`}>{r.name} · {r.teamName}</Badge>)}
@@ -220,7 +220,7 @@ export default function AccessChecker({ compact, params }: FeatureProps) {
         </div>
         {result.teams.length > 0 && (
           <>
-            <div className="mb-1 mt-3 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"><Users className="size-3.5 text-primary" /> Teams</div>
+            <div className="mb-1 mt-3 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground"><Users className="size-3.5 text-primary" /> Teams</div>
             <div className="flex flex-wrap gap-1">{result.teams.map((t) => <Badge key={t.teamid} variant="outline">{t.name}{t.teamType ? ` (${t.teamType})` : ''}</Badge>)}</div>
           </>
         )}
