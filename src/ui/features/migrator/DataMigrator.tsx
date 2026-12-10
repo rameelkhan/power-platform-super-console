@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { matchesQuery } from '../../../shared/utils/search';
 import {
   ArrowDown, ArrowRightLeft, ArrowUp, CheckCircle2, Download, FileJson, GripVertical, Loader2, Pause, Play, Plug, RefreshCw, RotateCcw, Square, Trash2, Unplug, Upload, XCircle,
 } from 'lucide-react';
@@ -455,7 +456,7 @@ function TablesStep({ plan, client, canAdd, onAdd, onRemove, onOpen, fileRecords
   const inPlan = new Set(plan.tables.map((t) => t.logicalName));
   const list = (entities.data ?? []).filter((e) => {
     const s = q.trim().toLowerCase();
-    if (s && !e.LogicalName.includes(s) && !labelText(e.DisplayName).toLowerCase().includes(s)) return false;
+    if (s && !matchesQuery(s, e.LogicalName, labelText(e.DisplayName))) return false;
     if (kind === 'custom') return !!e.IsCustomEntity;
     if (kind === 'standard') return !e.IsCustomEntity;
     return true;

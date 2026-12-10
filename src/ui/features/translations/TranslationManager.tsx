@@ -4,7 +4,7 @@ import type { FeatureProps } from '../types';
 import { useAppStore } from '../../state/appStore';
 import { useAsync, useClient } from '../../hooks/useEnv';
 import { MetadataService } from '../../../shared/services/MetadataService';
-import { KIND_LABELS, TranslationService, exportTranslationsCsv, validateTranslationImport, type TranslationChange, type TranslationItem, type TranslationKind } from '../../../shared/services/TranslationService';
+import { KIND_LABELS, TranslationService, exportTranslationsCsv, validateTranslationImport, type TranslationChange, type TranslationItem, type TranslationKind, type ApplyResult } from '../../../shared/services/TranslationService';
 import { ExportService, ImportService } from '../../../shared/services/ExportService';
 import { languageName } from '../../../shared/utils/format';
 import { Badge, Button, Card, Checkbox, Input, Select } from '../../components/ui/primitives';
@@ -37,7 +37,7 @@ export default function TranslationManager(_: FeatureProps) {
   const [preview, setPreview] = React.useState<{ changes: TranslationChange[]; errors: string[]; warnings: string[]; source: string } | null>(null);
   const [applying, setApplying] = React.useState(false);
   const [progress, setProgress] = React.useState('');
-  const [result, setResult] = React.useState<{ ok: string[]; failed: { context: string; error: string }[] } | null>(null);
+  const [result, setResult] = React.useState<ApplyResult | null>(null);
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
   const [autoOpen, setAutoOpen] = React.useState(false);
   /** `${itemId}|${lcid}` of cells filled by machine translation and not edited since. */
@@ -145,7 +145,8 @@ export default function TranslationManager(_: FeatureProps) {
       const r = await TranslationService.applyChanges(client, changes, setProgress);
       setResult(r);
       setPreview(null);
-      notify({ tone: r.failed.length ? 'warning' : 'success', title: `Translations saved & published: ${r.ok.length} ok, ${r.failed.length} failed` });
+      const clean = !r.failed.length && r.published && !r.unverified.length;
+      notify({ tone: clean ? 'success' : 'warning', title: clean ? `Translations saved, published and verified: ${r.ok.length}` : `Translations: ${r.ok.length} saved, ${r.failed.length} failed, ${r.unverified.length} not confirmed in the published form` });
       await load();
     } catch (e) {
       notifyError('Saving translations failed', e);
@@ -224,8 +225,10 @@ export default function TranslationManager(_: FeatureProps) {
       )}
       {result && (
         <div className="px-4 pt-2">
-          <Notice tone={result.failed.length ? 'warning' : 'success'} title={`${result.ok.length} label(s) saved and published${result.failed.length ? `, ${result.failed.length} failed` : ''}`}>
+          <Notice tone={result.failed.length || result.unverified.length ? 'warning' : 'success'} title={`${result.ok.length} label(s) saved${result.published ? ' and published' : ' but NOT published'}${result.verified ? `, ${result.verified} confirmed in the published form` : ''}${result.failed.length ? `, ${result.failed.length} failed` : ''}`}>
             {result.failed.map((f) => <div key={f.context} className="text-xs"><b>{f.context}</b>: {f.error}</div>)}
+            {result.unverified.map((u) => <div key={u.context} className="text-xs"><b>{u.context}</b>: saved, but the published form shows {u.actual === undefined ? 'no label' : `“${u.actual}”`} instead of “{u.expected}”. Publish the form again, then reload it.</div>)}
+            {result.published && !result.unverified.length && !result.failed.length && <div className="text-xs text-muted-foreground">Open apps cache form definitions in the browser. If a label still looks old, use <b>Clear Cookies &amp; Cache</b> and reload the app.</div>}
           </Notice>
         </div>
       )}

@@ -30,7 +30,15 @@
         "https://*.dynamics.com/*",
         "https://*.dynamics.cn/*",
         "https://*.microsoftdynamics.us/*",
-        "https://*.appsplatform.us/*"
+        "https://*.appsplatform.us/*",
+        "https://make.powerapps.com/*",
+        "https://make.powerautomate.com/*",
+        "https://make.powerpages.microsoft.com/*",
+        "https://admin.powerplatform.microsoft.com/*",
+        "https://make.preview.powerapps.com/*",
+        "https://make.preview.powerautomate.com/*",
+        "https://make.gov.powerapps.us/*",
+        "https://make.gov.powerautomate.us/*"
       ],
       "js": ["content.js"],
       "run_at": "document_idle",
@@ -59,7 +67,7 @@
     },
     "toggle-logical-names": {
       "suggested_key": { "default": "Alt+Shift+L" },
-      "description": "Toggle logical name display mode"
+      "description": "Logical Names (Toggle): show logical names on the current form"
     },
     "open-all-attributes": {
       "suggested_key": { "default": "Alt+Shift+A" },

@@ -95,7 +95,7 @@ export function PopupApp({ detached = false }: { detached?: boolean }) {
     { id: 'all-ids', label: 'All IDs', icon: Hash, panel: 'copy-id', needs: 'env' },
     { id: 'open-record', label: 'Open Record by ID', icon: FileSearch, panel: 'open-record', needs: 'env' },
     { id: 'open-list', label: 'Open List', icon: List, panel: 'open-list', needs: 'env' },
-    { id: 'toggle-ln', label: 'Toggle Logical Names', icon: Languages, run: () => ln.toggle(), needs: 'crm', active: !!ln.enabled, busy: ln.busy },
+    { id: 'toggle-ln', label: 'Logical Names (Toggle)', icon: Languages, run: () => ln.toggle(), needs: 'crm', active: !!ln.enabled, busy: ln.busy },
     { id: 'all-attributes', label: 'All Attributes', icon: Database, panel: 'all-attributes', needs: 'record' },
     { id: 'form-inspector', label: 'Form Inspector', icon: ScanSearch, panel: 'form-inspector', needs: 'crm' },
     { id: 'god-mode', label: 'GOD Mode', icon: Zap, panel: 'god-mode', needs: 'crm', active: !!god.enabled },
@@ -106,7 +106,7 @@ export function PopupApp({ detached = false }: { detached?: boolean }) {
     { id: 'record-cloner', label: 'Record Clone', icon: Copy, panel: 'record-cloner', needs: 'record' },
     { id: 'form-filler', label: 'Form Data Filler', icon: Wand2, panel: 'form-filler', needs: 'crm' },
     { id: 'impersonation', label: 'Impersonation Manager', icon: UserCheck, panel: 'impersonation', needs: 'env', active: !!imp },
-    { id: 'logical-names', label: 'Logical Names', icon: Tags, panel: 'logical-names', needs: 'env' },
+    { id: 'logical-names', label: 'Logical Names Explorer', icon: Tags, panel: 'logical-names', needs: 'env' },
     { id: 'clear-site-data', label: 'Clear Cookies & Cache', icon: Eraser, panel: 'clear-site-data' },
     { id: 'diagnostics', label: 'Diagnostics', icon: Stethoscope, panel: 'diagnostics', needs: 'env' },
   ];

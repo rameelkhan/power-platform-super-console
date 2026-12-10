@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { MockTransport, header, json, makeClient, makeEnv } from './helpers';
+import { MockTransport, dvError, header, json, makeClient, makeEnv } from './helpers';
 import { MetadataService } from '../src/shared/services/MetadataService';
-import { applyFormXmlLabels, exportTranslationsCsv, mergeLabel, parseFormXmlLabels, stripAnnotations, TranslationService, validateTranslationImport, type TranslationItem } from '../src/shared/services/TranslationService';
+import { applyFormXmlLabels, exportTranslationsCsv, mergeLabel, parseFormXmlLabels, stripAnnotations, TranslationService, validateTranslationImport, verifyFormXmlLabels, type TranslationItem } from '../src/shared/services/TranslationService';
 import { EnvironmentVariableService, mapDefinition, validateEnvVarValue } from '../src/shared/services/EnvironmentVariableService';
 import { buildClonePayload, classifyField, resolveNavigation, type CloneField } from '../src/shared/services/CloneService';
 import { AuditService, buildAuditFilter, diffAuditValues, parseChangeData } from '../src/shared/services/AuditService';
@@ -126,7 +126,10 @@ describe('Translation handling', () => {
     expect(JSON.parse(patch.bodyText!).formxml).toContain('Général 2');
     const opt = t.calls.find((r) => r.url.endsWith('/UpdateOptionValue'))!;
     expect(JSON.parse(opt.bodyText!)).toMatchObject({ EntityLogicalName: 'account', AttributeLogicalName: 'industrycode', Value: 1, MergeLabels: true });
-    expect(t.last.url).toContain('PublishXml');
+    const pubIdx = t.calls.findIndex((r) => r.url.includes('PublishXml'));
+    expect(pubIdx).toBeGreaterThan(-1);
+    // the published form is re-read after publishing to verify the result
+    expect(t.calls.slice(pubIdx + 1).some((r) => r.method === 'GET' && r.url.includes('systemforms'))).toBe(true);
   });
 });
 
@@ -263,5 +266,72 @@ describe('Plugin traces & choices', () => {
     );
     const sets = await ChoiceService.listForEntity(makeClient(env, t), 'account');
     expect(sets[0]).toMatchObject({ name: 'industrycode', isGlobal: false, entity: 'account', options: [{ value: 1, label: 'Accounting', labels: { 1033: 'Accounting', 1036: 'Comptabilité' } }] });
+  });
+});
+
+describe('Translation reliability (unpublished base, form name, verification)', () => {
+  const PUB_XML = FORM_XML; // published layer still shows the old label
+  const WORKING_XML = FORM_XML.replace('Summary', 'Summary (unpublished edit)');
+
+  it('bases form edits on the unpublished working copy, not the published layer', async () => {
+    let wrote = '';
+    const t = new MockTransport((r) => {
+      if (r.method === 'GET' && r.url.includes('RetrieveUnpublished')) return json({ formxml: WORKING_XML, name: 'Main' });
+      if (r.method === 'GET' && r.url.includes('systemforms')) return json({ formxml: PUB_XML, name: 'Main' });
+      if (r.method === 'PATCH') wrote = JSON.parse(r.bodyText!).formxml;
+      return { status: 204 };
+    });
+    const c = makeClient(env, t);
+    const tab: TranslationItem = { id: 'f', kind: 'form-tab', entity: 'account', key: '{t1}', formId: 'f1', context: 'tab', labels: {}, editable: true };
+    await TranslationService.applyChanges(c, [{ item: tab, languageCode: 1036, before: '', after: 'Nouveau' }]);
+    expect(wrote).toContain('Summary (unpublished edit)'); // earlier unpublished work preserved
+    expect(wrote).toContain('Nouveau');
+  });
+
+  it('reports labels that are saved but not visible in the published form', async () => {
+    const t = new MockTransport((r) => {
+      if (r.method === 'GET' && r.url.includes('systemforms')) return json({ formxml: PUB_XML, name: 'Main' });
+      return { status: 204 };
+    });
+    const c = makeClient(env, t);
+    const tab: TranslationItem = { id: 'f', kind: 'form-tab', entity: 'account', key: '{t1}', formId: 'f1', context: 'tab', labels: {}, editable: true };
+    const r = await TranslationService.applyChanges(c, [{ item: tab, languageCode: 1036, before: '', after: 'Nouveau' }]);
+    expect(r.published).toBe(true);
+    expect(r.verified).toBe(0);
+    expect(r.unverified[0]).toMatchObject({ expected: 'Nouveau', actual: 'Général' });
+  });
+
+  it('confirms labels once the published form carries them', () => {
+    const r = verifyFormXmlLabels(FORM_XML, [{ elementId: '{t1}', languageCode: 1036, label: 'Général', context: 'tab' }, { elementId: '{s1}', languageCode: 1036, label: 'Résumé', context: 'sec' }]);
+    expect(r.verified).toBe(1);
+    expect(r.unverified).toHaveLength(1);
+  });
+
+  it('a failed publish is surfaced, not swallowed, and does not discard item results', async () => {
+    const t = new MockTransport((r) => {
+      if (r.url.includes('PublishXml')) return dvError(500, 'publish exploded');
+      if (r.method === 'GET') return json({ formxml: FORM_XML, name: 'Main' });
+      return { status: 204 };
+    });
+    const c = makeClient(env, t);
+    const tab: TranslationItem = { id: 'f', kind: 'form-tab', entity: 'account', key: '{t1}', formId: 'f1', context: 'tab', labels: {}, editable: true };
+    const r = await TranslationService.applyChanges(c, [{ item: tab, languageCode: 1036, before: '', after: 'X' }]);
+    expect(r.published).toBe(false);
+    expect(r.ok).toHaveLength(1);
+    expect(r.failed.some((f) => /NOT visible/.test(f.error))).toBe(true);
+  });
+
+  it('writes the form display name with SetLocLabels, merging existing languages', async () => {
+    const t = new MockTransport((r) => {
+      if (r.url.includes('RetrieveLocLabels')) return json({ Label: { LocalizedLabels: [{ Label: 'Main', LanguageCode: 1033 }] } });
+      return { status: 204 };
+    });
+    const c = makeClient(env, t);
+    const nm: TranslationItem = { id: 'n', kind: 'form-name', entity: 'account', key: 'f1', formId: 'f1', context: 'Main › form display name', labels: { 1033: 'Main' }, editable: true };
+    await TranslationService.applyChanges(c, [{ item: nm, languageCode: 1036, before: '', after: 'Principal' }]);
+    const set = t.calls.find((r) => r.url.endsWith('/SetLocLabels'))!;
+    const body = JSON.parse(set.bodyText!);
+    expect(body.AttributeName).toBe('name');
+    expect(body.Labels.map((l: any) => [l.LanguageCode, l.Label])).toEqual([[1033, 'Main'], [1036, 'Principal']]);
   });
 });

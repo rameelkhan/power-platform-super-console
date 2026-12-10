@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { matchesQuery } from '../../../shared/utils/search';
 import { GitFork, Loader2, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import type { FeatureProps } from '../types';
 import { useAppStore } from '../../state/appStore';
@@ -69,7 +70,7 @@ export default function PolymorphicLookupManager({ params }: FeatureProps) {
   const targetOptions = (validTargets.data ?? []).map((n) => ({ name: n, label: labelOf(n) }));
   const current = panel?.kind === 'view' ? lookups.data?.find((l) => l.logicalName === panel.lookup) : undefined;
   const q = search.trim().toLowerCase();
-  const visible = (lookups.data ?? []).filter((l) => (!onlyPoly || l.isPolymorphic) && (!q || l.logicalName.includes(q) || l.displayName.toLowerCase().includes(q) || l.targets.some((t) => t.referencedEntity.includes(q))));
+  const visible = (lookups.data ?? []).filter((l) => (!onlyPoly || l.isPolymorphic) && (!q || matchesQuery(q, l.displayName, l.logicalName, ...l.targets.map((t) => t.referencedEntity))));
 
   const refresh = () => {
     MetadataService.clearCache(client.env.id);

@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { matchesQuery } from '../../../shared/utils/search';
 import { CheckCircle2, Loader2, RefreshCw, RotateCcw, ShieldCheck, ShieldOff, XCircle } from 'lucide-react';
 import type { FeatureProps } from '../types';
 import { useAppStore } from '../../state/appStore';
@@ -58,7 +59,7 @@ export default function AuditingManager(_: FeatureProps) {
   const tableRow = tables.data?.find((t) => t.logicalName === table);
   const q = tableSearch.trim().toLowerCase();
   const visibleTables = (tables.data ?? []).filter((t) => {
-    if (q && !t.logicalName.includes(q) && !t.displayName.toLowerCase().includes(q)) return false;
+    if (q && !matchesQuery(q, t.displayName, t.logicalName)) return false;
     if (tableFilter === 'enabled') return t.auditEnabled;
     if (tableFilter === 'disabled') return !t.auditEnabled;
     if (tableFilter === 'custom') return t.isCustom;
@@ -69,7 +70,7 @@ export default function AuditingManager(_: FeatureProps) {
   const aq = attrSearch.trim().toLowerCase();
   const types = Array.from(new Set((attrs.data ?? []).map((a) => a.dataType))).sort();
   const visibleAttrs = (attrs.data ?? []).filter((a) => {
-    if (aq && !a.logicalName.includes(aq) && !a.displayName.toLowerCase().includes(aq)) return false;
+    if (aq && !matchesQuery(aq, a.displayName, a.logicalName)) return false;
     if (typeFilter && a.dataType !== typeFilter) return false;
     if (attrFilter === 'enabled') return a.auditEnabled;
     if (attrFilter === 'disabled') return !a.auditEnabled;

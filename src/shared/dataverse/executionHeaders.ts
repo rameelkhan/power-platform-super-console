@@ -3,6 +3,9 @@ import type { DataverseUpdateExecutionOptions, HttpMethod } from '../types/datav
 export const BYPASS_HEADER = 'MSCRM.BypassBusinessLogicExecution';
 export const SUPPRESS_FLOW_HEADER = 'MSCRM.SuppressCallbackRegistrationExpanderJob';
 
+/** Dataverse honours the bypass/suppress headers on any data-modifying message. */
+const SUPPRESSIBLE_METHODS = new Set<string>(['POST', 'PATCH', 'DELETE']);
+
 export class ExecutionOptionsError extends Error {
   constructor(message: string) {
     super(message);
@@ -27,8 +30,8 @@ export function buildExecutionHeaders(method: HttpMethod, options?: Readonly<Dat
   if (options.bypassBusinessLogicExecution?.customSync) values.push('CustomSync');
   if (options.bypassBusinessLogicExecution?.customAsync) values.push('CustomAsync');
   const wantsSuppression = values.length > 0 || options.suppressCallbackRegistrationExpanderJob === true;
-  if (wantsSuppression && method !== 'PATCH') {
-    throw new ExecutionOptionsError(`Business-logic suppression options are only supported on PATCH record updates in PPSC (got ${method}).`);
+  if (wantsSuppression && !SUPPRESSIBLE_METHODS.has(method)) {
+    throw new ExecutionOptionsError(`Business-logic suppression options are only supported on record create (POST), update/upsert (PATCH) and delete requests in PPSC (got ${method}).`);
   }
   if (values.length) headers[BYPASS_HEADER] = values.join(',');
   if (options.suppressCallbackRegistrationExpanderJob === true) headers[SUPPRESS_FLOW_HEADER] = 'true';

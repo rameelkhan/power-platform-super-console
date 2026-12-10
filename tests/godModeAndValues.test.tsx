@@ -124,7 +124,7 @@ describe('Popup shows every tool', () => {
     await act(async () => { await useAppStore.getState().init('popup'); });
     render(<PopupApp />);
     const labels = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label')).filter(Boolean) as string[];
-    const alias: Record<string, string> = { 'copy-id': 'All IDs', 'logical-name-display': 'Toggle Logical Names', 'god-mode': 'GOD Mode', 'playground': 'Web API Quick Request', 'record-cloner': 'Record Clone', 'logical-names': 'Logical Names', 'diagnostics': 'Diagnostics', 'env-vars': 'Environment Variables', 'plugin-traces': 'Plugin Trace Logs', 'all-attributes': 'All Attributes' };
+    const alias: Record<string, string> = { 'copy-id': 'All IDs', 'logical-name-display': 'Logical Names (Toggle)', 'god-mode': 'GOD Mode', 'playground': 'Web API Quick Request', 'record-cloner': 'Record Clone', 'logical-names': 'Logical Names Explorer', 'diagnostics': 'Diagnostics', 'env-vars': 'Environment Variables', 'plugin-traces': 'Plugin Trace Logs', 'all-attributes': 'All Attributes' };
     for (const f of FEATURES) expect(labels, f.id).toContain(alias[f.id] ?? f.title);
     expect(labels).toEqual(expect.arrayContaining(['Form Inspector', 'GOD Mode', 'Translation Manager', 'Settings', 'JavaScript Manager']));
   });

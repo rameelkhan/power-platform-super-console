@@ -9,7 +9,7 @@ export const SITE_DATA_TYPES: { key: SiteDataType; label: string; description: s
   { key: 'indexedDB', label: 'IndexedDB', description: 'UCI metadata and form caches — clears stale customizations.', defaultOn: true },
   { key: 'serviceWorkers', label: 'Service workers', description: 'Cached app shell / scripts.', defaultOn: true },
   { key: 'localStorage', label: 'Local storage', description: 'Per-site settings and UI state.', defaultOn: false },
-  { key: 'httpCache', label: 'HTTP cache (whole browser)', description: 'Chrome cannot clear the HTTP cache for one site only — this clears it for ALL sites.', defaultOn: false },
+  { key: 'httpCache', label: 'HTTP cache (whole browser)', description: 'Chromium browsers cannot clear the HTTP cache for one site only — this clears it for ALL sites.', defaultOn: false },
 ];
 
 export interface ClearSiteDataResult {

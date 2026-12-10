@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { BROWSER } from '../../../shared/utils/browserInfo';
 import { Download, Keyboard, Settings, Upload } from 'lucide-react';
 import type { FeatureProps } from '../types';
 import { useAppStore } from '../../state/appStore';
@@ -46,7 +47,7 @@ export default function SettingsPanel(_: FeatureProps) {
                 <option value="system">System</option>
               </Select>
             </Row>
-            <Row title="Popup size" description="Auto sizes from your screen resolution. Chrome caps toolbar popups at 800×600 and does not let you drag-resize them, so choose 'Resizable window' to open PPSC quick actions in a window you can stretch freely (size and position are remembered).">
+            <Row title="Popup size" description="Auto sizes from your screen resolution. Chromium browsers cap toolbar popups at 800×600 and does not let you drag-resize them, so choose 'Resizable window' to open PPSC quick actions in a window you can stretch freely (size and position are remembered).">
               <Select className="w-48" value={s.popup.mode} onChange={(e) => void update({ popup: { ...s.popup, mode: e.target.value as typeof s.popup.mode } })}>
                 <option value="auto">Auto (screen resolution)</option>
                 <option value="custom">Custom size</option>
@@ -54,7 +55,7 @@ export default function SettingsPanel(_: FeatureProps) {
               </Select>
             </Row>
             {s.popup.mode === 'custom' && (
-              <Row title="Custom popup size (px)" description="Width 360–800, height 420–600 (Chrome limits).">
+              <Row title="Custom popup size (px)" description="Width 360–800, height 420–600 (browser limit).">
                 <div className="flex items-center gap-1">
                   <Input type="number" className="w-20" min={360} max={800} value={s.popup.width} onChange={(e) => void update({ popup: { ...s.popup, width: Math.min(800, Math.max(360, Number(e.target.value) || 360)) } })} aria-label="Popup width" />
                   ×
@@ -89,8 +90,8 @@ export default function SettingsPanel(_: FeatureProps) {
         {tab === 'shortcuts' && (
           <div className="max-w-3xl space-y-3">
             <Notice tone="info" title="Browser-level shortcuts">
-              Work everywhere in Chrome and are configured at <code className="font-mono">chrome://extensions/shortcuts</code>: Open console (<Kbd>Ctrl+Shift+P</Kbd>), Copy record ID (<Kbd>Alt+Shift+C</Kbd>), Toggle logical names (<Kbd>Alt+Shift+L</Kbd>), All Attributes (<Kbd>Alt+Shift+A</Kbd>), GOD Mode toggle and Form Inspector (unassigned by default). Ctrl+Shift+C / Ctrl+Shift+A were avoided because Chrome uses them for DevTools inspect and tab search.
-              <div className="mt-2"><Button size="sm" variant="outline" onClick={() => chrome.tabs.create({ url: 'chrome://extensions/shortcuts' })}><Keyboard /> Open Chrome shortcut settings</Button></div>
+              Work everywhere in {BROWSER.name} and are configured at <code className="font-mono">{BROWSER.shortcutsUrl}</code>: Open console (<Kbd>Ctrl+Shift+P</Kbd>), Copy record ID (<Kbd>Alt+Shift+C</Kbd>), Toggle logical names (<Kbd>Alt+Shift+L</Kbd>), All Attributes (<Kbd>Alt+Shift+A</Kbd>), GOD Mode toggle and Form Inspector (unassigned by default). Ctrl+Shift+C / Ctrl+Shift+A were avoided because Chrome uses them for DevTools inspect and tab search.
+              <div className="mt-2"><Button size="sm" variant="outline" onClick={() => chrome.tabs.create({ url: BROWSER.shortcutsUrl })}><Keyboard /> Open {BROWSER.name} shortcut settings</Button></div>
             </Notice>
             <Card className="px-4 py-1">
               <div className="py-2 text-xs font-medium text-muted-foreground">In-console shortcuts (mod = Ctrl / ⌘)</div>

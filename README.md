@@ -2,7 +2,7 @@
 
 **Everything Dataverse. One Powerful Console.**
 
-PPSC is a Chrome Manifest V3 extension for Microsoft Power Platform, Dataverse and Dynamics 365 CE developers and administrators. It provides a quick-access **popup** and a full-page **console** (the primary workspace) that share one service layer and one persistent state.
+PPSC is a Manifest V3 extension for Chromium browsers (Google Chrome, Microsoft Edge, Brave, Opera, Vivaldi) for Microsoft Power Platform, Dataverse and Dynamics 365 CE developers and administrators. It provides a quick-access **popup** and a full-page **console** (the primary workspace) that share one service layer and one persistent state.
 
 | | |
 |---|---|
@@ -34,7 +34,7 @@ npm test             # 241 tests
 npm run package      # build + release/ppsc-1.0.0.zip
 ```
 
-Load in Chrome: `chrome://extensions` → enable **Developer mode** → **Load unpacked** → select `dist/`. Then open any Dynamics 365 / model-driven app page and click the PPSC icon. Details: [docs/INSTALLATION.md](docs/INSTALLATION.md).
+Load in Chrome or Edge: `chrome://extensions` (Edge: `edge://extensions`) → enable **Developer mode** → **Load unpacked** → select `dist/`. Then open any Dynamics 365 / model-driven app page and click the PPSC icon. Details: [docs/INSTALLATION.md](docs/INSTALLATION.md).
 
 ## Security model (summary)
 

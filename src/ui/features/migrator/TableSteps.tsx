@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { matchesQuery } from '../../../shared/utils/search';
 import { Loader2, Plus, Trash2 } from 'lucide-react';
 import type { DataverseClient } from '../../../shared/dataverse/DataverseClient';
 import { describeError } from '../../../shared/dataverse/errors';
@@ -40,7 +41,7 @@ export function AttributesStep({ table, update }: TableStepProps) {
   const sel = new Set(table.attributes);
   const visible = selectable.filter((a) => {
     const s = q.trim().toLowerCase();
-    if (s && !a.logicalName.includes(s) && !a.displayName.toLowerCase().includes(s)) return false;
+    if (s && !matchesQuery(s, a.displayName, a.logicalName)) return false;
     if (show === 'selected') return sel.has(a.logicalName);
     if (show === 'writable') return a.category === 'writable';
     return true;

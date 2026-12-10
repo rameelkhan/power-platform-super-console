@@ -152,7 +152,7 @@ export default function FormInspector({ params, compact, openTool }: FeatureProp
               { key: 'name', header: 'Control', render: (c: any) => <LogicalNameBadge name={c.name} /> },
               { key: 'label', header: 'Label' },
               { key: 'type', header: 'Type' },
-              { key: 'attribute', header: 'Attribute', render: (c: any) => (c.attribute ? <code className="font-mono text-xs">{c.attribute}</code> : '') },
+              { key: 'attribute', header: 'Attribute', render: (c: any) => (c.attribute ? <LogicalNameBadge name={c.attribute} display={c.label} /> : <span className="text-xs text-muted-foreground" title="This control is not bound to a Dataverse column">no column{c.type ? ` (${c.type})` : ''}</span>) },
               { key: 'visible', header: 'Visible', render: (c: any) => (c.visible ? <Badge variant="success">visible</Badge> : <Badge variant="secondary">hidden</Badge>) },
               { key: 'disabled', header: 'Disabled', render: (c: any) => (c.disabled ? <Badge variant="warning">read-only</Badge> : c.disabled === false ? 'editable' : '—') },
               { key: 'section', header: 'Tab › Section', render: (c: any) => <span className="text-xs">{c.tab ?? '—'} › {c.section ?? '—'}</span> },

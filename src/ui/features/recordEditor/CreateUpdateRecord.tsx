@@ -20,9 +20,13 @@ import { NavigationService } from '../../../shared/services/NavigationService';
 import { recordUrl } from '../../../shared/utils/url';
 import { isGuid } from '../../../shared/utils/guid';
 import { Badge, Button, Card, Input, Select, Tabs } from '../../components/ui/primitives';
+import { matchesQuery } from '../../../shared/utils/search';
 import { CopyButton, EmptyState, ErrorState, LoadingState, Notice, PanelHeader, SearchInput } from '../../components/common';
 import { EntityPicker, RecordTargetPicker } from '../../components/EnvironmentWidgets';
 import { Dialog } from '../../components/Dialog';
+import { AdvancedUpdateOptions } from '../recordInspector/UpdateComponents';
+import { BusinessLogicControlService } from '../../../shared/services/BusinessLogicControlService';
+import type { DataverseUpdateExecutionOptions } from '../../../shared/types/dataverse';
 import { AttributeEditor } from '../recordInspector/editors/AttributeEditorFactory';
 import { cn } from '../../lib/cn';
 
@@ -57,6 +61,7 @@ export default function CreateUpdateRecord({ params, compact }: FeatureProps) {
   const [filter, setFilter] = React.useState<Filter>('all');
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [typed, setTyped] = React.useState('');
+  const [exec, setExec] = React.useState<DataverseUpdateExecutionOptions>(() => defaultExecutionOptions());
   const [saving, setSaving] = React.useState(false);
   const [saveError, setSaveError] = React.useState<unknown>(null);
   const [created, setCreated] = React.useState<{ id: string; entity: string; files: { column: string; ok: boolean; error?: string }[] } | null>(null);
@@ -96,10 +101,9 @@ export default function CreateUpdateRecord({ params, compact }: FeatureProps) {
   const current = (a: EditorAttribute): EditorValue => (cs[a.logicalName] ? cs[a.logicalName].proposed : original(a));
   const onChange = (a: EditorAttribute, v: EditorValue) => setCs((prev) => setProposed(prev, a, original(a), v));
 
-  const t = q.trim().toLowerCase();
   const settable = attrs.filter((a) => a.editable);
   const rows = settable
-    .filter((a) => !t || a.logicalName.includes(t) || a.displayName.toLowerCase().includes(t))
+    .filter((a) => matchesQuery(q, a.displayName, a.logicalName, a.schemaName, a.typeName))
     .filter((a) => (filter === 'required' ? REQUIRED.has(a.requiredLevel) : filter === 'changed' ? !!cs[a.logicalName] : true))
     .sort((x, y) => Number(REQUIRED.has(y.requiredLevel)) - Number(REQUIRED.has(x.requiredLevel)) || (x.displayName || x.logicalName).localeCompare(y.displayName || y.logicalName));
 
@@ -125,17 +129,18 @@ export default function CreateUpdateRecord({ params, compact }: FeatureProps) {
     try {
       const built = buildUpdatePayload(cs, attrs, schema.entitySets);
       if (mode === 'create') {
-        const r = await RecordEditorService.create(client, schema, built);
+        const r = await RecordEditorService.create(client, schema, built, exec);
         setCreated({ id: r.id, entity: schema.entity, files: r.files });
         setCs({});
         notify({ tone: r.files.every((f) => f.ok) ? 'success' : 'warning', title: `${schema.entity} created`, message: r.id });
       } else {
-        const outcome = await DataverseUpdateExecutionService.execute(client, schema, built, defaultExecutionOptions());
+        const outcome = await DataverseUpdateExecutionService.execute(client, schema, built, exec);
         if (!outcome.ok) throw new Error(outcome.error?.message ?? 'Update failed');
         notify({ tone: 'success', title: `${schema.entity} updated`, message: `${outcome.attributes.length} column(s) saved.` });
         await load('update', schema.entity, schema.id);
       }
       setConfirmOpen(false);
+      setExec(defaultExecutionOptions()); // never carried over to the next write
     } catch (e) {
       setSaveError(e);
     } finally {
@@ -165,7 +170,7 @@ export default function CreateUpdateRecord({ params, compact }: FeatureProps) {
         </div>
         {schema && (
           <div className="flex flex-wrap items-center gap-2">
-            <SearchInput value={q} onChange={setQ} placeholder="Search fields" className="w-56" />
+            <SearchInput value={q} onChange={setQ} placeholder="Search display or logical name" className="w-56" />
             <Select value={filter} onChange={(e) => setFilter(e.target.value as Filter)} className="w-40" aria-label="Show fields">
               <option value="all">All fields ({settable.length})</option>
               <option value="required">Required</option>
@@ -272,7 +277,11 @@ export default function CreateUpdateRecord({ params, compact }: FeatureProps) {
               <Input value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Type environment name to confirm" />
             </div>
           )}
-          {saveError ? <ErrorState error={saveError} /> : null}
+          <AdvancedUpdateOptions value={exec} onChange={setExec} showPresets hideConcurrency={mode === 'create'} />
+          {saveError ? <>
+            <ErrorState error={saveError} />
+            {BusinessLogicControlService.explainFailure(saveError, exec) && <Notice tone="warning">{BusinessLogicControlService.explainFailure(saveError, exec)}</Notice>}
+          </> : null}
         </div>
       </Dialog>
     </div>

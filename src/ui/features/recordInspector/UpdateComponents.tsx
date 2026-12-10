@@ -2,6 +2,7 @@ import * as React from 'react';
 import { AlertOctagon, AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Info, RotateCcw, XCircle } from 'lucide-react';
 import type { DataverseUpdateExecutionOptions } from '../../../shared/types/dataverse';
 import { BYPASS_HEADER, SUPPRESS_FLOW_HEADER, isSuppressionEnabled } from '../../../shared/dataverse/executionHeaders';
+import { BYPASS_PRESETS, BusinessLogicControlService, optionsForPreset, presetOf, type BypassPreset } from '../../../shared/services/BusinessLogicControlService';
 import { effectiveHeaders, type UpdateExecutionOutcome } from '../../../shared/services/recordEditor/DataverseUpdateExecutionService';
 import { displayValue } from '../../../shared/services/recordEditor/RecordEditorService';
 import type { ChangeEntry, EditorAttribute } from '../../../shared/services/recordEditor/types';
@@ -46,7 +47,7 @@ export function SuppressionWarning() {
  * Operation-scoped execution options. State is owned by the caller and is
  * re-created (all OFF) for every update — never persisted or inherited.
  */
-export function AdvancedUpdateOptions({ value, onChange, defaultOpen = false }: { value: DataverseUpdateExecutionOptions; onChange: (v: DataverseUpdateExecutionOptions) => void; defaultOpen?: boolean }) {
+export function AdvancedUpdateOptions({ value, onChange, defaultOpen = false, hideConcurrency = false, showPresets = false }: { value: DataverseUpdateExecutionOptions; onChange: (v: DataverseUpdateExecutionOptions) => void; defaultOpen?: boolean; hideConcurrency?: boolean; showPresets?: boolean }) {
   const [open, setOpen] = React.useState(defaultOpen || isSuppressionEnabled(value));
   const sync = !!value.bypassBusinessLogicExecution?.customSync;
   const async = !!value.bypassBusinessLogicExecution?.customAsync;
@@ -68,6 +69,15 @@ export function AdvancedUpdateOptions({ value, onChange, defaultOpen = false }: 
       </button>
       {open && (
         <div className="space-y-3 border-t border-border p-3">
+          {showPresets && (
+            <div>
+              <div className="mb-1.5 text-xs font-semibold text-muted-foreground">Execution mode</div>
+              <select className="h-8 w-full rounded-md border border-border bg-background px-2 text-[13px]" aria-label="Execution mode" value={presetOf(value)} onChange={(e) => onChange(optionsForPreset(e.target.value as BypassPreset, value))}>
+                {BYPASS_PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+              </select>
+              <p className="mt-1 text-xs text-muted-foreground">{BYPASS_PRESETS.find((p) => p.id === presetOf(value))?.description}</p>
+            </div>
+          )}
           <div>
             <div className="mb-1.5 text-xs font-semibold text-muted-foreground">Custom Business Logic</div>
             <div className="grid gap-2 md:grid-cols-2">
@@ -79,13 +89,26 @@ export function AdvancedUpdateOptions({ value, onChange, defaultOpen = false }: 
             <div className="mb-1.5 text-xs font-semibold text-muted-foreground">Power Automate</div>
             <OptionRow checked={flows} onChange={(v) => set({ flows: v })} title="Suppress Power Automate callback triggers" header={`${SUPPRESS_FLOW_HEADER}: true`} description="Prevents Dataverse-triggered cloud flows (callback registrations) from being queued for this update. Independent of the custom logic options." />
           </div>
-          <div>
+          {!hideConcurrency && <div>
             <div className="mb-1.5 text-xs font-semibold text-muted-foreground">Concurrency</div>
             <Checkbox checked={value.concurrencyBehavior === 'if-match'} onChange={(v) => set({ concurrency: v })} label="Optimistic concurrency — fail with 412 if the record changed since it was loaded (If-Match: ETag)" />
-          </div>
+          </div>}
           <div className="rounded-md bg-muted px-2 py-1.5 font-mono text-[11px]" data-testid="effective-headers">
             {Object.keys(headers).length ? Object.entries(headers).filter(([k]) => k !== 'If-Match').map(([k, v]) => <div key={k}>{k}: {v}</div>) : <span className="text-muted-foreground">No suppression headers will be sent.</span>}
           </div>
+          {showPresets && (
+            <table className="w-full text-[11px]" data-testid="coverage-table">
+              <tbody>
+                {BusinessLogicControlService.summarize(value).coverage.map((c) => (
+                  <tr key={c.target} className="border-b border-border/50">
+                    <td className="py-0.5 pr-2">{c.target}</td>
+                    <td className={cn('pr-2 font-medium', c.coverage === 'bypassed' ? 'text-warning' : 'text-muted-foreground')}>{c.coverage === 'bypassed' ? 'skipped' : c.coverage === 'runs' ? 'runs' : 'always runs'}</td>
+                    <td className="text-muted-foreground">{c.note}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
           {isSuppressionEnabled(value) && <SuppressionWarning />}
         </div>
       )}

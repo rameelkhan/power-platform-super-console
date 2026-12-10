@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { BROWSER } from '../../../shared/utils/browserInfo';
 import { CheckCircle2, Loader2, Play, Stethoscope, XCircle } from 'lucide-react';
 import type { FeatureProps } from '../types';
 import { useAppStore } from '../../state/appStore';
@@ -92,10 +93,10 @@ export default function ConnectionDiagnostics({ compact }: FeatureProps) {
       <Notice tone="info" title="Common causes">
         <ul className="ml-4 list-disc space-y-0.5 text-xs">
           <li><b>Content script not loaded</b>: reload the CRM tab once after installing or updating PPSC.</li>
-          <li><b>Tab unresponsive</b>: Chrome Memory/Energy Saver froze a background tab. Click the CRM tab once, or exclude <code>*.dynamics.com</code> in chrome://settings/performance.</li>
+          <li><b>Tab unresponsive</b>: {BROWSER.name} ({BROWSER.memorySaver}) froze a background tab. Click the CRM tab once, or exclude <code>*.dynamics.com</code> from tab sleeping in the browser’s performance settings.</li>
           <li><b>401 / sign-in redirect</b>: the CRM session expired. Refresh the tab and sign in.</li>
           <li><b>Direct fetch fails</b>: expected when the browser blocks cookies for extension requests. Keep a CRM tab open.</li>
-          <li>Per-request logs: chrome://extensions → PPSC → <i>Inspect views: service worker</i> → Console (<code>[PPSC]</code> lines).</li>
+          <li>Per-request logs: {BROWSER.extensionsUrl} → PPSC → <i>Inspect views: service worker</i> → Console (<code>[PPSC]</code> lines).</li>
         </ul>
       </Notice>
     </div>

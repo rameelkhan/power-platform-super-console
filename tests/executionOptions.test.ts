@@ -57,11 +57,11 @@ describe('Business logic suppression headers (all 8 combinations, mocked PATCH)'
     }
   });
 
-  it('refuses suppression on GET and other non-update operations', async () => {
+  it('refuses suppression on GET and other non-modifying requests', async () => {
     const t = new MockTransport(() => json({}));
     const c = makeClient(env, t);
-    await expect(c.request({ method: 'GET', path: 'accounts', execution: { bypassBusinessLogicExecution: { customSync: true, customAsync: false } } })).rejects.toThrow(/only supported on PATCH/);
-    await expect(c.request({ method: 'POST', path: 'accounts', body: {}, execution: { suppressCallbackRegistrationExpanderJob: true } })).rejects.toThrow(/only supported on PATCH/);
+    await expect(c.request({ method: 'GET', path: 'accounts', execution: { bypassBusinessLogicExecution: { customSync: true, customAsync: false } } })).rejects.toThrow(/only supported on record create/);
+    await expect(c.request({ method: 'PUT', path: 'accounts', body: {}, execution: { suppressCallbackRegistrationExpanderJob: true } })).rejects.toThrow(/only supported on record create/);
     expect(t.calls).toHaveLength(0);
   });
 

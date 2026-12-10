@@ -48,8 +48,14 @@ export interface AccessCheckResult {
   originError?: string;
   roles: RoleRef[];
   teams: { teamid: string; name: string; teamType?: string }[];
+  /** First checked app (kept for older callers). */
   app?: AppAccessResult;
   appError?: string;
+  /** Every checked app (one or many, or all). */
+  apps: AppAccessResult[];
+  appErrors: { appId: string; name?: string; error: string }[];
+  /** False when only app access was requested (no record given). */
+  hasRecord: boolean;
   checkedAt: string;
 }
 
@@ -113,32 +119,71 @@ export const AccessCheckerService = {
   },
 
   /**
-   * Full check for one user on one record (and optionally one app):
+   * App access for many apps (or every app) with the roles already loaded.
+   * 'all' reads every app and its roles in ONE request, falling back to per-app reads (4 at a time) if that fails.
+   */
+  async appAccessMany(client: DataverseClient, which: string[] | 'all', roles: RoleRef[], onProgress?: (done: number, total: number) => void): Promise<{ apps: AppAccessResult[]; errors: { appId: string; name?: string; error: string }[] }> {
+    type Row = { appmoduleid: string; name: string; uniquename?: string; appmoduleroles_association?: { roleid: string; name: string }[] };
+    const apps: AppAccessResult[] = [];
+    const errors: { appId: string; name?: string; error: string }[] = [];
+    if (which === 'all') {
+      try {
+        const rows = (await client.get<{ value: Row[] }>('appmodules?$select=appmoduleid,name,uniquename&$expand=appmoduleroles_association($select=roleid,name)&$orderby=name', { identity: 'authenticated' })).value;
+        for (const r of rows) apps.push(evaluateAppAccess(r, roles));
+        return { apps, errors };
+      } catch {
+        which = (await AccessCheckerService.listApps(client)).map((a) => a.appmoduleid);
+      }
+    }
+    const ids = which;
+    let done = 0;
+    for (let i = 0; i < ids.length; i += 4) {
+      await Promise.all(ids.slice(i, i + 4).map(async (id) => {
+        try { apps.push(await AccessCheckerService.appAccess(client, id, roles)); } catch (e) { errors.push({ appId: id, error: (e as Error).message }); }
+        onProgress?.(++done, ids.length);
+      }));
+    }
+    apps.sort((a, b) => a.appName.localeCompare(b.appName));
+    return { apps, errors };
+  },
+
+  /**
+   * Full check for one user on one record (optional) and any number of apps:
    *  - RetrievePrincipalAccess → effective record rights (same as OOB Check Access)
    *  - RetrieveAccessOrigin    → human-readable explanation of where access comes from
-   *  - roles/teams + app roles → model-driven app access
+   *  - roles/teams + app roles → model-driven app access (one app, several, or all)
    * Always executed as the authenticated user (not the impersonated one).
    */
-  async check(client: DataverseClient, opts: { userId: string; entity: string; recordId: string; appId?: string }): Promise<AccessCheckResult> {
-    const set = await MetadataService.entitySetName(client, opts.entity);
+  async check(client: DataverseClient, opts: { userId: string; entity?: string; recordId?: string; appId?: string; appIds?: string[] | 'all' }, onProgress?: (done: number, total: number) => void): Promise<AccessCheckResult> {
     const uid = normalizeGuid(opts.userId);
-    const rid = normalizeGuid(opts.recordId);
-    const target = encodeURIComponent(JSON.stringify({ '@odata.id': `${set}(${rid})` }));
-    const [access, roleInfo, origin] = await Promise.all([
-      client.get<{ AccessRights: string }>(`systemusers(${uid})/Microsoft.Dynamics.CRM.RetrievePrincipalAccess(Target=@tid)?@tid=${target}`, { identity: 'authenticated', operation: 'RetrievePrincipalAccess' }),
-      AccessCheckerService.userRoles(client, uid),
-      client
-        .get<{ Response: string }>(`RetrieveAccessOrigin(ObjectId=@o,LogicalName=@l,PrincipalId=@p)?@o=${rid}&@l='${opts.entity}'&@p=${uid}`, { identity: 'authenticated', operation: 'RetrieveAccessOrigin', noRetry: true })
-        .then((r) => ({ text: r.Response }))
-        .catch((e: Error) => ({ error: e.message })),
-    ]);
-    let app: AppAccessResult | undefined;
-    let appError: string | undefined;
-    if (opts.appId) {
+    const hasRecord = !!(opts.entity && opts.recordId);
+    const appsWanted: string[] | 'all' = opts.appIds ?? (opts.appId ? [opts.appId] : []);
+    let access: { AccessRights: string } = { AccessRights: 'None' };
+    let origin: { text: string } | { error: string } = { error: 'No record was given.' };
+    let roleInfo: Awaited<ReturnType<typeof AccessCheckerService.userRoles>>;
+    if (hasRecord) {
+      const set = await MetadataService.entitySetName(client, opts.entity!);
+      const rid = normalizeGuid(opts.recordId!);
+      const target = encodeURIComponent(JSON.stringify({ '@odata.id': `${set}(${rid})` }));
+      [access, roleInfo, origin] = await Promise.all([
+        client.get<{ AccessRights: string }>(`systemusers(${uid})/Microsoft.Dynamics.CRM.RetrievePrincipalAccess(Target=@tid)?@tid=${target}`, { identity: 'authenticated', operation: 'RetrievePrincipalAccess' }),
+        AccessCheckerService.userRoles(client, uid),
+        client
+          .get<{ Response: string }>(`RetrieveAccessOrigin(ObjectId=@o,LogicalName=@l,PrincipalId=@p)?@o=${rid}&@l='${opts.entity}'&@p=${uid}`, { identity: 'authenticated', operation: 'RetrieveAccessOrigin', noRetry: true })
+          .then((r) => ({ text: r.Response }))
+          .catch((e: Error) => ({ error: e.message })),
+      ]);
+    } else {
+      roleInfo = await AccessCheckerService.userRoles(client, uid);
+    }
+    let apps: AppAccessResult[] = [];
+    let appErrors: AccessCheckResult['appErrors'] = [];
+    if (appsWanted === 'all' || appsWanted.length) {
       try {
-        app = await AccessCheckerService.appAccess(client, opts.appId, roleInfo.roles);
+        const r = await AccessCheckerService.appAccessMany(client, appsWanted, roleInfo.roles, onProgress);
+        apps = r.apps; appErrors = r.errors;
       } catch (e) {
-        appError = (e as Error).message;
+        appErrors = [{ appId: '*', error: (e as Error).message }];
       }
     }
     return {
@@ -148,8 +193,9 @@ export const AccessCheckerService = {
       originError: 'error' in origin ? origin.error : undefined,
       roles: roleInfo.roles,
       teams: roleInfo.teams,
-      app,
-      appError,
+      app: apps[0],
+      appError: appErrors[0]?.error,
+      apps, appErrors, hasRecord,
       checkedAt: new Date().toISOString(),
     };
   },

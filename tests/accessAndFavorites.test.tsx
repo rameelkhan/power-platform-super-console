@@ -75,6 +75,38 @@ describe('Access Checker (mocked Dataverse)', () => {
   });
 });
 
+describe('Access Checker: many / all apps', () => {
+  const rolesHandler = (u: string) => {
+    if (u.includes('systemuserroles_association')) return json({ value: [{ roleid: 'BU1', name: 'Salesperson', _parentrootroleid_value: 'ROOT-SALES' }] });
+    if (u.includes('teammembership_association')) return json({ value: [] });
+    return undefined;
+  };
+  it('checks all apps in one request, with no record needed', async () => {
+    const t = new MockTransport((r) => {
+      const u = decodeURIComponent(r.url);
+      const x = rolesHandler(u); if (x) return x;
+      if (u.includes('appmodules?')) return json({ value: [{ appmoduleid: 'A1', name: 'Sales Hub', appmoduleroles_association: [{ roleid: 'root-sales', name: 'Salesperson' }] }, { appmoduleid: 'A2', name: 'Service Hub', appmoduleroles_association: [{ roleid: 'root-svc', name: 'Agent' }] }] });
+      return json({ value: [] });
+    });
+    const res = await AccessCheckerService.check(makeClient(env, t, { impersonation: null }), { userId: U, appIds: 'all' });
+    expect(res.hasRecord).toBe(false);
+    expect(res.apps.map((a) => [a.appName, a.hasAccess])).toEqual([['Sales Hub', true], ['Service Hub', false]]);
+    expect(t.calls.some((x) => x.url.includes('RetrievePrincipalAccess'))).toBe(false);
+  });
+  it('checks a chosen set of apps and reports a failing app without losing the others', async () => {
+    const t = new MockTransport((r) => {
+      const u = decodeURIComponent(r.url);
+      const x = rolesHandler(u); if (x) return x;
+      if (u.includes('appmodules(aaaaaaaa-0000-0000-0000-00000000000a)')) return json({ appmoduleid: 'aaaaaaaa-0000-0000-0000-00000000000a', name: 'Ok app', appmoduleroles_association: [{ roleid: 'root-sales', name: 'Salesperson' }] });
+      if (u.includes('appmodules(')) return json({ error: { message: 'gone' } }, 404);
+      return json({ value: [] });
+    });
+    const res = await AccessCheckerService.check(makeClient(env, t, { impersonation: null }), { userId: U, appIds: ['aaaaaaaa-0000-0000-0000-00000000000a', 'bbbbbbbb-0000-0000-0000-00000000000b'] });
+    expect(res.apps).toHaveLength(1);
+    expect(res.appErrors).toHaveLength(1);
+  });
+});
+
 describe('Clear cookies & cache', () => {
   it('only accepts Dataverse environment origins', () => {
     expect(validateOrigins(['https://contoso.crm.dynamics.com/main.aspx', 'contoso.crm.dynamics.com'])).toEqual(['https://contoso.crm.dynamics.com']);

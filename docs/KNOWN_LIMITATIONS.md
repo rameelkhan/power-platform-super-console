@@ -26,6 +26,34 @@
 - Form labels are edited in `systemform.formxml`. Forms in a managed solution create an unmanaged layer.
 - Auto-translate is machine translation: always review the results before saving. The on-device engine needs Chrome 138 or later on desktop; each language model downloads once on first use, and some language pairs may not be supported. The MyMemory fallback sends label text to a third party and allows about 5,000 characters a day without an account, with a 500-byte limit per label.
 
+- Saving form labels now bases the edit on the unpublished working copy, writes the form display name through `SetLocLabels`, and re-reads the published form to confirm each label. A label that is saved but not confirmed is listed as such. Open apps still cache form definitions in the browser, so use Clear Cookies & Cache after publishing.
+
+## Business logic bypass (Create / Update Record)
+- Headers are sent per request and reset after each write. Bypass needs `prvBypassCustomBusinessLogic` (or `prvBypassCustomPlugins` for the legacy switch); a 403 is explained, never retried with other settings.
+- No header stops every Power Automate flow. The separate *Suppress Power Automate callbacks* option asks Dataverse not to queue Dataverse-trigger flows; verify in flow run history.
+- System and Microsoft plug-ins, business rules, security and required-field validation always run.
+
+## Dataverse Constant Generator
+- Constants come from live metadata at generation time and contain no GUIDs. Column display names are used only in comments.
+- Attributes that are derived (`AttributeOf`) or logical are skipped. Names are split into words using the schema name; custom naming may need a prefix to avoid collisions, which are reported as warnings and renamed with a numeric suffix.
+- The ZIP uses the store method (no compression) so no dependency is needed.
+
+## Table Automation Explorer
+- Cloud flows come from the Dataverse `workflow` table (solution-aware flows). Flows outside solutions, or other environments, are invisible; this is not a tenant inventory. Trigger and action tables are parsed from `clientdata`; text-only matches are labelled *inferred*.
+- Form events come from the published form XML. Ribbon / command-bar JavaScript is not read.
+- Secure plug-in configuration is never retrieved; only its presence is shown.
+- Related-table flows are resolved from the already-loaded flow list; plug-ins and processes of related tables are not expanded.
+
+## FetchXML Builder
+- Paging attributes are managed by the tester (page/count/paging-cookie in the XML are replaced). Aggregate queries are not paged (50,000 record Dataverse limit). The visual builder pauses when the XML has parts it cannot represent, so nothing is dropped.
+- Linked tables nest only one level in the visual builder; deeper nesting is preserved and edited in the XML tab.
+
+## Record Workbench
+- Form view uses the published main form XML. Quick view, subgrid and other non-column controls are listed but not editable. The Test data view still works on the form open in a CRM tab.
+
+## God Mode
+- Operations run against the selected table/record. The log stores operation, target and result text only, never record values.
+
 ## Audit
 - Historical audit values cannot be modified (no supported API). PPSC offers export, review, analysis and `DeleteRecordChangeHistory` only.
 - Table-level history parses `changedata`. Formatted values are only available in record history.
@@ -56,3 +84,17 @@ Polymorphic lookups: only *Remove link* / *Restrict* delete behaviour is offered
 - Chrome toolbar popups are limited to 800×600 and cannot be drag-resized; PPSC sizes them from the screen resolution and offers a detached, freely resizable window instead.
 - The Monaco bundle is about 3.3 MB (lazy-loaded; not used by the popup).
 - Chrome limits default shortcuts to 4; GOD Mode and Form Inspector have no default keys.
+
+
+## Second round (search, banner, field dependencies, graph)
+- **Browsers**: PPSC is a Manifest V3 extension using the `chrome.*` APIs implemented by all Chromium browsers (Chrome, Edge, Brave, Opera, Vivaldi). Firefox and Safari are not supported (different background and script-injection model). Wording and internal URLs (`edge://extensions/shortcuts` …) follow the detected browser. The on-device auto-translate engine is Chrome-only and is feature-detected; the free online engine works everywhere.
+- **Bypass headers**: only `MSCRM.BypassBusinessLogicExecution` (CustomSync / CustomAsync) and `MSCRM.SuppressCallbackRegistrationExpanderJob` are offered. The older `MSCRM.BypassCustomPluginExecution` was removed.
+- **Constant Generator**: exactly one file per table and language (`accountConstant.js`, `accountConstant.cs`; plug-ins and workflow activities share the C# file), always English (LCID 1033, falling back to the user's label when no English label exists). Global choices are inlined in each table's file like local choices (named after the column).
+- **Environment banner**: runs on `*.crm*.dynamics.com` (and the sovereign-cloud hosts in the manifest), top frame only. It cannot be dismissed on the page (switch it off in Environments). On the Power Platform portals (make.powerapps.com, make.powerautomate.com, make.powerpages.microsoft.com, admin.powerplatform.microsoft.com, the two preview hosts and the two gov maker hosts) the environment is recognised by the GUID in the URL, which must match the environment's *Power Platform environment ID*; PPSC reads it from `RetrieveCurrentOrganization` (`Detail.EnvironmentId`) when the environment reports it, otherwise paste it in the environment's edit dialog. Unknown environments get no banner. These hosts were added to the content-script matches, so the install prompt lists them.
+- **Field dependencies**: confirmed from Dataverse dependency records, form/view definitions, plug-in step filters/images, flow trigger filters and lookup relationships; flow text matches are labelled *inferred*. Code inside JavaScript, plug-in assemblies and Power Fx is not searched. Plug-in steps without filtering attributes are counted but not listed per column.
+- **Graph**: a layered SVG view of the same data as the Dependencies tree (no new library); very large graphs are capped per column — use the type filter.
+- Everything above is covered by mocked tests only; validate against a live environment (see MANUAL_TESTING.md).
+
+## Third round
+- **Table Automation Explorer** reads only table metadata on *Explore*; each component type is read when its tab is opened (or from the loaded-sources bar), with Retry on failure, so one slow query no longer blocks the rest. *All components*, *Graph*, *Dependencies* and *Field dependencies* show what has been loaded so far and say which sources are missing.
+- **Access Checker** can check one, several or all model-driven apps, with or without a record. "All" uses one request for apps and their roles and falls back to per-app reads.

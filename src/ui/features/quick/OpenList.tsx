@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { matchesQuery } from '../../../shared/utils/search';
 import { ExternalLink, List } from 'lucide-react';
 import type { FeatureProps } from '../types';
 import { useAppStore } from '../../state/appStore';
@@ -26,7 +27,7 @@ export default function OpenList({ compact }: FeatureProps) {
   const filtered = React.useMemo(() => {
     const t = q.trim().toLowerCase();
     const list = tables.data ?? [];
-    return (t ? list.filter((e) => e.LogicalName.includes(t) || labelText(e.DisplayName).toLowerCase().includes(t) || labelText(e.DisplayCollectionName).toLowerCase().includes(t)) : list).slice(0, compact ? 30 : 500);
+    return (t ? list.filter((e) => matchesQuery(t, e.LogicalName, labelText(e.DisplayName), labelText(e.DisplayCollectionName))) : list).slice(0, compact ? 30 : 500);
   }, [tables.data, q, compact]);
 
   if (!env || !client) return <EmptyState title="No environment selected" />;

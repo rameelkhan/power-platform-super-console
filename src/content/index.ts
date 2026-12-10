@@ -7,7 +7,16 @@
  */
 import type { ContentMessage } from '../shared/types/messages';
 import { proxyFetch } from '../background/proxyFetch';
+import { startEnvironmentBanner } from './environmentBanner';
 
+import { isPortalHost } from '../shared/utils/banner';
+
+// Power Platform portals (make.powerapps.com …) only get the environment banner; nothing else runs there.
+if (isPortalHost(location.hostname)) {
+  const portalInstance = {};
+  (window as any).__ppscContentInstance = portalInstance;
+  startEnvironmentBanner(() => (window as any).__ppscContentInstance === portalInstance);
+} else {
 let lastUrl = '';
 // When re-injected after an extension update, only the newest instance answers.
 const instance = {};
@@ -81,6 +90,7 @@ chrome.runtime.onMessage.addListener((msg: ContentMessage, sender, sendResponse)
 });
 
 report();
+startEnvironmentBanner(isCurrent);
 const timer = setInterval(() => {
   if (!isCurrent()) return clearInterval(timer);
   try {
@@ -89,3 +99,4 @@ const timer = setInterval(() => {
     clearInterval(timer); // extension context invalidated (PPSC was updated)
   }
 }, 1500);
+}

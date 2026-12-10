@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { matchesQuery } from '../../../shared/utils/search';
 import { Copy, ExternalLink, Loader2 } from 'lucide-react';
 import type { FeatureProps } from '../types';
 import { useAppStore } from '../../state/appStore';
@@ -95,7 +96,7 @@ export default function RecordCloner({ compact, params }: FeatureProps) {
   };
 
   const t = q.trim().toLowerCase();
-  const visible = fields.filter((f) => (showLocked || !f.locked) && (!t || f.logicalName.includes(t) || f.displayName.toLowerCase().includes(t)));
+  const visible = fields.filter((f) => (showLocked || !f.locked) && (!t || matchesQuery(t, f.displayName, f.logicalName)));
 
   return (
     <div className="flex h-full min-h-0 flex-col">

@@ -59,10 +59,11 @@ export function parseCrmUrl(url: string): ParsedCrmUrl | null {
 }
 
 /** Guess an environment type from its host name (user can always override). */
-export function guessEnvironmentType(origin: string): 'DEV' | 'TEST' | 'UAT' | 'PROD' | 'OTHER' {
+export function guessEnvironmentType(origin: string): 'DEV' | 'TEST' | 'UAT' | 'STG' | 'PROD' | 'OTHER' {
   const host = origin.replace(/^https?:\/\//, '').split('.')[0].toLowerCase();
-  if (/(^|[-_])(dev|develop|sandbox|sbx)/.test(host)) return 'DEV';
-  if (/(^|[-_])(uat|preprod|staging|stg)/.test(host)) return 'UAT';
+  if (/(^|[-_])(dev|develop|development|sandbox|sbx)/.test(host)) return 'DEV';
+  if (/(^|[-_])(uat)/.test(host)) return 'UAT';
+  if (/(^|[-_])(preprod|staging|stage|stg)/.test(host)) return 'STG';
   if (/(^|[-_])(test|tst|qa|sit)/.test(host)) return 'TEST';
   if (/(^|[-_])(prod|prd|live)/.test(host)) return 'PROD';
   return 'OTHER';

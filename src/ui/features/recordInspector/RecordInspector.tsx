@@ -2,17 +2,21 @@ import * as React from 'react';
 import { Database, Download, Edit3, ExternalLink, Eye, ListChecks, Pencil, RefreshCw, RotateCcw, Send, Undo2 } from 'lucide-react';
 import type { FeatureProps } from '../types';
 import { useAppStore } from '../../state/appStore';
-import { useActiveEnv, useActiveImpersonation, useClient } from '../../hooks/useEnv';
+import { useActiveEnv, useActiveImpersonation, useAsync, useClient } from '../../hooks/useEnv';
 import { RecordEditorService, buildUpdatePayload, columnValue, displayValue, resetAttribute, setProposed, toEditorValue, validateChangeSet, type InspectedRecord } from '../../../shared/services/recordEditor/RecordEditorService';
 import { DataverseUpdateExecutionService, type UpdateExecutionOutcome } from '../../../shared/services/recordEditor/DataverseUpdateExecutionService';
 import { defaultExecutionOptions } from '../../../shared/dataverse/executionHeaders';
 import type { ChangeSet, EditorAttribute, EditorKind, EditorValue } from '../../../shared/services/recordEditor/types';
 import type { DataverseUpdateExecutionOptions } from '../../../shared/types/dataverse';
+import { parseFormLayout, pickLabel, type LayoutCell, type LayoutSection } from '../../../shared/services/recordEditor/FormLayoutService';
+import { readFormXml } from '../../../shared/services/TranslationService';
+import { MetadataService } from '../../../shared/services/MetadataService';
 import { PageService } from '../../../shared/services/PageService';
 import { NavigationService } from '../../../shared/services/NavigationService';
 import { ExportService } from '../../../shared/services/ExportService';
 import { isGuid } from '../../../shared/utils/guid';
 import { Badge, Button, Card, Select, Tabs } from '../../components/ui/primitives';
+import { matchesQuery } from '../../../shared/utils/search';
 import { EmptyState, ErrorState, LoadingState, LogicalNameBadge, Notice, PanelHeader, SearchInput } from '../../components/common';
 import { RecordTargetPicker } from '../../components/EnvironmentWidgets';
 import { Dialog } from '../../components/Dialog';
@@ -22,6 +26,8 @@ import { cn } from '../../lib/cn';
 
 type Filter = 'all' | 'editable' | 'readonly' | 'empty' | 'modified' | 'required';
 type Mode = 'view' | 'inline' | 'all';
+type View = 'form' | 'attributes' | 'filler';
+const FormDataFiller = React.lazy(() => import('../formFiller/FormDataFiller'));
 
 function rawText(v: unknown): string {
   if (v === null || v === undefined) return 'null';
@@ -73,8 +79,7 @@ function CompactInspector({ openTool }: FeatureProps) {
   if (!ctx?.recordId) return <EmptyState title="No record open" message="Open a record in the CRM tab, or use the full console to inspect any record by ID." />;
   if (err) return <ErrorState error={err} />;
   if (!data) return <LoadingState label="Retrieving all attributes…" />;
-  const t = q.toLowerCase();
-  const rows = data.attributes.filter((a) => !t || a.logicalName.includes(t) || a.displayName.toLowerCase().includes(t));
+  const rows = data.attributes.filter((a) => matchesQuery(q, a.displayName, a.logicalName, a.schemaName));
   return (
     <div className="space-y-2 p-2">
       <div className="flex gap-2">
@@ -125,6 +130,12 @@ export default function RecordInspector(props: FeatureProps) {
   const [formAttrs, setFormAttrs] = React.useState<Set<string> | null>(null);
   const [images, setImages] = React.useState<Record<string, string | null>>({});
   const [logicalFirst, setLogicalFirst] = React.useState(showLogicalDefault);
+  const [view, setView] = React.useState<View>((params?.view as View) || 'attributes');
+  const [formId, setFormId] = React.useState('');
+  const forms = useAsync(client && inspected && view === 'form' ? () => MetadataService.getForms(client, inspected.entity).then((f) => f.filter((x) => x.type === 2)) : null, [client, inspected?.entity, view]);
+  const langs = useAsync(client && view === 'form' ? () => MetadataService.languages(client) : null, [client, view]);
+  const activeFormId = formId || forms.data?.find((f) => f.isdefault)?.formid || forms.data?.[0]?.formid || '';
+  const layoutState = useAsync(client && view === 'form' && activeFormId ? async () => parseFormLayout((await readFormXml(client, activeFormId, { published: true })).formxml) : null, [client, activeFormId, view]);
 
   React.useEffect(() => {
     if (env) void loadIdentity(env.id);
@@ -171,6 +182,15 @@ export default function RecordInspector(props: FeatureProps) {
 
   if (compact) return <CompactInspector {...props} />;
   if (!env || !client) return <EmptyState title="No environment selected" />;
+  if (view === 'filler') {
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <PanelHeader icon={<Database className="size-5" />} title="Record Workbench — Inspector & Editor" subtitle="Test data for the form open in the CRM tab." />
+        <div className="border-b border-border px-4 py-1"><Tabs<View> value={view} onChange={setView} className="border-0" items={VIEW_ITEMS} /></div>
+        <div className="min-h-0 flex-1 overflow-auto"><React.Suspense fallback={<LoadingState label="Loading…" />}><FormDataFiller {...props} compact={false} /></React.Suspense></div>
+      </div>
+    );
+  }
 
   const attrs = inspected?.attributes ?? [];
   const rec = inspected?.record ?? {};
@@ -182,7 +202,7 @@ export default function RecordInspector(props: FeatureProps) {
   const types = Array.from(new Set(attrs.map((a) => a.typeName))).sort();
   const t = q.trim().toLowerCase();
   const visible = attrs.filter((a) => {
-    if (t && !a.logicalName.includes(t) && !a.displayName.toLowerCase().includes(t) && !rawText(serverRaw(a, rec)).toLowerCase().includes(t)) return false;
+    if (t && !matchesQuery(q, a.displayName, a.logicalName, a.schemaName, a.typeName) && !rawText(serverRaw(a, rec)).toLowerCase().includes(t)) return false;
     if (typeFilter && a.typeName !== typeFilter) return false;
     switch (filter) {
       case 'editable': return a.editable;
@@ -253,8 +273,8 @@ export default function RecordInspector(props: FeatureProps) {
     <div className="flex h-full min-h-0 flex-col">
       <PanelHeader
         icon={<Database className="size-5" />}
-        title="All Attributes — Record Inspector & Editor"
-        subtitle="Every readable column of the record (not just the form), with metadata-driven editors and operation-scoped execution control."
+        title="Record Workbench — Inspector & Editor"
+        subtitle="Edit a record through its form layout or through every column. Both views share one change set, one validation and one update engine."
         actions={
           inspected && (
             <>
@@ -266,6 +286,7 @@ export default function RecordInspector(props: FeatureProps) {
           )
         }
       />
+      <div className="border-b border-border px-4 py-1"><Tabs<View> value={view} onChange={setView} className="border-0" items={VIEW_ITEMS} /></div>
       <div className="border-b border-border px-4 py-2">
         <RecordTargetPicker entity={entity} id={id} onChange={(e, i) => { setEntity(e); setId(i); }} onSubmit={() => void load()} busy={loading} submitLabel="Retrieve all attributes" />
       </div>
@@ -300,7 +321,7 @@ export default function RecordInspector(props: FeatureProps) {
               <option value="">All data types</option>
               {types.map((x) => <option key={x} value={x}>{x}</option>)}
             </Select>
-            <SearchInput value={q} onChange={setQ} placeholder="Search name or value" className="w-56" />
+            <SearchInput value={q} onChange={setQ} placeholder="Search display name, logical name or value" className="w-72" />
             <div className="ml-auto flex items-center gap-1 rounded-md bg-secondary p-0.5">
               {([['view', Eye, 'View'], ['inline', Pencil, 'Inline edit'], ['all', ListChecks, 'Edit all']] as const).map(([m, Icon, label]) => (
                 <Button key={m} size="xs" variant={mode === m ? 'default' : 'ghost'} onClick={() => setMode(m)}><Icon /> {label}</Button>
@@ -323,7 +344,13 @@ export default function RecordInspector(props: FeatureProps) {
           )}
 
           <div className="min-h-0 flex-1 overflow-auto">
-            {mode === 'all' ? (
+            {view === 'form' ? (
+              <FormView
+                forms={forms.data ?? []} formId={activeFormId} onFormId={setFormId} loading={forms.loading || layoutState.loading} error={forms.error ?? layoutState.error}
+                layout={layoutState.data} attrs={attrs} q={q} rec={rec} changes={changes} blockingErrors={blockingErrors} client={client} recordForEditor={recordForEditor} images={images}
+                prefer={langs.data ? [langs.data.base] : [1033]} originalOf={originalOf} currentOf={currentOf} onChange={change} onReset={(n) => setChanges((cs) => resetAttribute(cs, n))}
+              />
+            ) : mode === 'all' ? (
               <div className="grid gap-2 p-4 md:grid-cols-2 2xl:grid-cols-3">
                 {visible.filter((a) => a.editable).map((a) => {
                   const ce = changes[a.logicalName];
@@ -475,6 +502,93 @@ export default function RecordInspector(props: FeatureProps) {
             blockingErrors={blockingErrors}
             busy={busy}
           />
+        </>
+      )}
+    </div>
+  );
+}
+
+
+const VIEW_ITEMS: { value: View; label: React.ReactNode }[] = [
+  { value: 'form', label: 'Form view' },
+  { value: 'attributes', label: 'All attributes' },
+  { value: 'filler', label: 'Test data (live form)' },
+];
+
+interface FormViewProps {
+  forms: { formid: string; name: string }[]; formId: string; onFormId: (id: string) => void; loading: boolean; error: unknown;
+  layout?: ReturnType<typeof parseFormLayout>; attrs: EditorAttribute[]; q: string; rec: Record<string, any>; changes: ChangeSet; blockingErrors: Record<string, string>;
+  client: NonNullable<ReturnType<typeof useClient>>; recordForEditor: Record<string, any>; images: Record<string, string | null>; prefer: number[];
+  originalOf: (a: EditorAttribute) => EditorValue; currentOf: (a: EditorAttribute) => EditorValue; onChange: (a: EditorAttribute, v: EditorValue) => void; onReset: (name: string) => void;
+}
+
+/**
+ * Renders the record through a form layout. Hidden and disabled form controls are shown
+ * (and flagged) and stay editable here: the form only describes layout, security decides access.
+ * Edits go to the same change set as the All attributes view.
+ */
+function FormView(p: FormViewProps) {
+  const byName = React.useMemo(() => new Map(p.attrs.map((a) => [a.logicalName, a])), [p.attrs]);
+  const t = p.q.trim().toLowerCase();
+  const renderCell = (c: LayoutCell, key: string) => {
+    const a = c.attribute ? byName.get(c.attribute) : undefined;
+    const label = pickLabel(c.labels, p.prefer, c.attribute ?? c.controlId);
+    if (t && !matchesQuery(p.q, label, c.attribute, ...Object.values(c.labels ?? {}), a?.displayName, a?.schemaName)) return null;
+    const ce = a ? p.changes[a.logicalName] : undefined;
+    return (
+      <div key={key} className={cn('space-y-1 rounded-md border border-border/60 p-2', ce && 'border-primary/60', !c.visible && 'bg-muted/30')}>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[13px] font-medium">{label}</span>
+          {c.attribute ? <LogicalNameBadge name={c.attribute} display={label} /> : <Badge variant="secondary" title="This control is not bound to a Dataverse column">no column · {c.controlType}</Badge>}
+          {!c.visible && <Badge variant="warning" title={`Hidden by the ${c.hiddenBy}`}>hidden on form ({c.hiddenBy})</Badge>}
+          {c.disabled && <Badge variant="secondary">read-only on form</Badge>}
+          {a && <Badge variant="outline">{a.typeName}</Badge>}
+          {ce && <Button size="iconSm" variant="ghost" title="Reset" className="ml-auto" onClick={() => p.onReset(a!.logicalName)}><Undo2 /></Button>}
+        </div>
+        {a ? (
+          a.editable ? (
+            <>
+              <AttributeEditor attr={a} value={p.currentOf(a)} onChange={(v) => p.onChange(a, v)} client={p.client} record={p.recordForEditor} invalid={!!ce?.validation.error} imagePreview={p.images[a.logicalName]} />
+              {(ce?.validation.error || p.blockingErrors[a.logicalName]) && <div className="text-xs text-destructive">{ce?.validation.error ?? p.blockingErrors[a.logicalName]}</div>}
+              {ce?.validation.warning && !ce.validation.error && <div className="text-xs text-warning">{ce.validation.warning}</div>}
+            </>
+          ) : <div className="text-[13px]"><ValueCell attr={a} rec={p.rec} /><div className="text-[11px] text-muted-foreground">Not writable: {a.readOnlyReason ?? 'read-only column'}</div></div>
+        ) : c.attribute ? <div className="text-xs text-muted-foreground">Column “{c.attribute}” was not found in the table metadata.</div> : null}
+      </div>
+    );
+  };
+  const section = (s: LayoutSection, key: string) => {
+    const cells = s.cells.map((c, i) => renderCell(c, `${key}-${c.id}-${i}`)).filter(Boolean);
+    if (!cells.length) return null;
+    return (
+      <div key={key} className="space-y-1.5">
+        <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">{pickLabel(s.labels, p.prefer, s.name)}{!s.visible && <Badge variant="warning">hidden</Badge>}</div>
+        <div className="grid gap-2 md:grid-cols-2 2xl:grid-cols-3">{cells}</div>
+      </div>
+    );
+  };
+  const onForm = new Set(p.layout?.attributes ?? []);
+  const notOnForm = p.attrs.filter((a) => !onForm.has(a.logicalName) && a.editable).length;
+  return (
+    <div className="space-y-4 p-4">
+      <div className="flex flex-wrap items-center gap-2 text-[13px]">
+        <span className="text-muted-foreground">Form</span>
+        <Select value={p.formId} onChange={(e) => p.onFormId(e.target.value)} className="h-7 w-64" aria-label="Form">{p.forms.map((f) => <option key={f.formid} value={f.formid}>{f.name}</option>)}</Select>
+        {p.layout && <span className="text-xs text-muted-foreground">{p.layout.attributes.length} columns on this form · {notOnForm} more editable columns in All attributes</span>}
+      </div>
+      {p.loading ? <LoadingState label="Loading form layout…" /> : p.error ? <ErrorState error={p.error} /> : !p.layout ? <EmptyState title="No main form found for this table" message="Use the All attributes view." /> : (
+        <>
+          {p.layout.header && section(p.layout.header, 'header') && <Card className="p-3"><div className="mb-2 text-xs font-semibold">Header</div>{section(p.layout.header, 'header')}</Card>}
+          {p.layout.tabs.map((tab) => {
+            const secs = tab.sections.map((s) => section(s, `${tab.id}-${s.id}`)).filter(Boolean);
+            if (!secs.length) return null;
+            return (
+              <Card key={tab.id} className={cn('space-y-3 p-3', !tab.visible && 'opacity-80')}>
+                <div className="flex items-center gap-2 text-[14px] font-semibold">{pickLabel(tab.labels, p.prefer, tab.name)}{!tab.visible && <Badge variant="warning">hidden tab</Badge>}</div>
+                {secs}
+              </Card>
+            );
+          })}
         </>
       )}
     </div>

@@ -50,7 +50,7 @@ export default function ClearSiteData({ compact }: FeatureProps) {
           <div className="font-mono text-xs">{origins.map((o) => o.replace('https://', '')).join(', ')}</div>
           <div>Removes: {kinds.map((k) => SITE_DATA_TYPES.find((t) => t.key === k)?.label).join(', ')}.</div>
           {kinds.includes('cookies') && <Notice tone="warning">Cookies are removed: you will be signed out of these environments (single sign-on usually signs you back in).</Notice>}
-          {kinds.includes('httpCache') && <Notice tone="danger">The HTTP cache is cleared for the whole browser (Chrome cannot limit it to one site).</Notice>}
+          {kinds.includes('httpCache') && <Notice tone="danger">The HTTP cache is cleared for the whole browser (the browser cannot limit it to one site).</Notice>}
           {reload && <div className="text-xs text-muted-foreground">Open tabs of these environments are reloaded, bypassing the cache.</div>}
         </div>
       ),

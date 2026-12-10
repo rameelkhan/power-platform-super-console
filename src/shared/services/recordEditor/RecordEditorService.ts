@@ -1,5 +1,7 @@
 import type { DataverseClient } from '../../dataverse/DataverseClient';
 import { normalizeGuid } from '../../utils/guid';
+import { BusinessLogicControlService } from '../BusinessLogicControlService';
+import type { DataverseUpdateExecutionOptions } from '../../types/dataverse';
 import { MetadataService } from '../MetadataService';
 import { FORMATTED, LOOKUP_LOGICAL, RecordService } from '../RecordService';
 import { AttributeMetadataResolver } from './AttributeMetadataResolver';
@@ -237,6 +239,7 @@ export function missingRequired(cs: ChangeSet, attrs: EditorAttribute[]): Editor
 export interface CreateOutcome {
   id: string;
   files: { column: string; ok: boolean; error?: string }[];
+  executionHeaders?: Record<string, string>;
 }
 
 export const RecordEditorService = {
@@ -276,8 +279,8 @@ export const RecordEditorService = {
   },
 
   /** POST the new record, then upload file columns (they have their own endpoint). */
-  async create(client: DataverseClient, schema: InspectedRecord, built: BuiltUpdate): Promise<CreateOutcome> {
-    const id = await client.create(schema.entitySet, built.payload, { operation: `Create ${schema.entity}` });
+  async create(client: DataverseClient, schema: InspectedRecord, built: BuiltUpdate, options?: DataverseUpdateExecutionOptions): Promise<CreateOutcome> {
+    const { id, executionHeaders } = await BusinessLogicControlService.create(client, schema.entitySet, built.payload, options, { operation: `Create ${schema.entity}` });
     const files: CreateOutcome['files'] = [];
     for (const f of built.fileUploads) {
       try {
@@ -287,7 +290,7 @@ export const RecordEditorService = {
         files.push({ column: f.column, ok: false, error: (e as Error).message });
       }
     }
-    return { id, files };
+    return { id, files, executionHeaders };
   },
 
   /** Load image bytes for preview (data URL) — read only. */

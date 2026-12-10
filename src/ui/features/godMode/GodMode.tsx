@@ -4,9 +4,10 @@ import type { FeatureProps } from '../types';
 import { useAppStore } from '../../state/appStore';
 import { useActiveEnv } from '../../hooks/useEnv';
 import { PageService } from '../../../shared/services/PageService';
-import { Badge, Button, Card, Checkbox } from '../../components/ui/primitives';
-import { EmptyState, Notice, PanelHeader } from '../../components/common';
+import { Button, Card, Checkbox } from '../../components/ui/primitives';
+import { EmptyState, Notice } from '../../components/common';
 import { cn } from '../../lib/cn';
+import GodModeHub from './GodModeHub';
 
 interface GodResult {
   enabled: boolean;
@@ -55,7 +56,7 @@ export function useGodMode() {
   return { enabled, busy, apply, last, available: !!ctx?.isCrmPage };
 }
 
-export default function GodMode({ compact }: FeatureProps) {
+export function FormUnlockPanel({ compact }: FeatureProps) {
   const ctx = useAppStore((s) => s.pageContext);
   const env = useActiveEnv();
   const god = useGodMode();
@@ -106,10 +107,11 @@ export default function GodMode({ compact }: FeatureProps) {
   );
 
   if (compact) return body;
-  return (
-    <div className="flex h-full min-h-0 flex-col">
-      <PanelHeader icon={<Zap className="size-5" />} title="GOD Mode" subtitle="Show all fields, make all fields optional and enable all fields on the current form (temporary, client-side)." actions={god.enabled ? <Badge variant="warning">ON</Badge> : <Badge variant="secondary">OFF</Badge>} />
-      <div className="min-h-0 flex-1 overflow-auto">{body}</div>
-    </div>
-  );
+  return <div className="min-h-0 flex-1 overflow-auto">{body}</div>;
+}
+
+export default function GodMode(props: FeatureProps) {
+  // The popup tile keeps its original one-purpose behaviour: unlock the open form.
+  if (props.compact) return <FormUnlockPanel {...props} />;
+  return <GodModeHub {...props} unlockPanel={<FormUnlockPanel {...props} />} />;
 }

@@ -103,9 +103,9 @@ describe('Injected page functions (mocked Xrm, serialised like chrome.scripting)
     const toggle = isolated(page.pageToggleLogicalNames);
     const on = toggle(true);
     expect(on.counts).toMatchObject({ controls: 3, tabs: 1, sections: 1, gridColumns: 1 });
-    expect(m.labels.name).toBe('⟨name⟩');
-    expect(m.labels.header_ownerid).toBe('⟨ownerid⟩');
-    expect(m.tabLabel.general).toBe('⟨general⟩');
+    expect(m.labels.name).toBe('Account Name ⟨name⟩');
+    expect(m.labels.header_ownerid).toBe('Owner ⟨ownerid⟩');
+    expect(m.tabLabel.general).toBe('General ⟨general⟩');
     expect(document.querySelector('.ppsc-ln-badge')?.textContent).toBe('emailaddress1');
     expect(isolated(page.pageGetLogicalNameState)().enabled).toBe(true);
     toggle(false);

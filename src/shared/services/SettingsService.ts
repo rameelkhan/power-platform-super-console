@@ -23,6 +23,7 @@ const SettingsSchema = z
     shortcuts: z.array(z.object({ id: z.string(), label: z.string(), keys: z.string() })),
     popupFavorites: z.array(z.string()).max(50),
     popupFavoritesCustomized: z.boolean().optional(),
+    banner: z.object({ enabled: z.boolean(), position: z.enum(['top', 'bottom']), style: z.enum(['bar', 'line']) }),
     popup: z.object({ mode: z.enum(['auto', 'custom', 'window']), width: z.number().int().min(320).max(800), height: z.number().int().min(300).max(600) }),
   })
   .partial();
@@ -36,6 +37,7 @@ export function mergeSettings(raw: unknown): PpscSettings {
     ...value,
     impersonation: { ...DEFAULT_SETTINGS.impersonation, ...(value.impersonation ?? {}) },
     popup: { ...DEFAULT_SETTINGS.popup, ...(value.popup ?? {}) },
+    banner: { ...DEFAULT_SETTINGS.banner, ...(value.banner ?? {}) },
     shortcuts,
   };
 }
@@ -46,7 +48,7 @@ export const SettingsService = {
   },
   async update(patch: Partial<PpscSettings>): Promise<PpscSettings> {
     const current = await SettingsService.get();
-    const next = mergeSettings({ ...current, ...patch, impersonation: { ...current.impersonation, ...(patch.impersonation ?? {}) }, popup: { ...current.popup, ...(patch.popup ?? {}) } });
+    const next = mergeSettings({ ...current, ...patch, impersonation: { ...current.impersonation, ...(patch.impersonation ?? {}) }, popup: { ...current.popup, ...(patch.popup ?? {}) }, banner: { ...current.banner, ...(patch.banner ?? {}) } });
     await StorageService.set(StorageKeys.settings, next);
     return next;
   },

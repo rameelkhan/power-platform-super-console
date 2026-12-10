@@ -79,3 +79,159 @@ describe('New tools (jsdom, mocked)', () => {
     await waitFor(() => expect(screen.getByText('Available tables')).toBeInTheDocument());
   });
 });
+
+import ConstantGenerator from '../src/ui/features/constants/ConstantGenerator';
+
+describe('Dataverse Constant Generator UI (mocked)', () => {
+  it('is registered, and generates previewable code for a chosen table', async () => {
+    expect(FEATURE_MAP.get('constant-generator')?.category).toBe('Development');
+    await setup();
+    render(<ConstantGenerator />);
+    const input = screen.getByLabelText('Table');
+    fireEvent.change(input, { target: { value: 'account' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Add$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Generate for 1 table/ }));
+    await waitFor(() => expect(screen.getByTestId('code-preview')).toBeInTheDocument(), { timeout: 4000 });
+    const code = screen.getByTestId('code-preview').textContent ?? '';
+    expect(code).toContain('const Account = {');
+    expect(code).toContain('EntityName: "account"');
+    expect(screen.getByRole('button', { name: /Download ZIP/ })).toBeInTheDocument();
+  });
+});
+
+import FetchXmlBuilder from '../src/ui/features/fetchxml/FetchXmlBuilder';
+
+describe('FetchXML Builder UI (mocked)', () => {
+  it('is registered, validates, executes and shows results with paging info', async () => {
+    expect(FEATURE_MAP.get('fetchxml-builder')?.category).toBe('Development');
+    await setup();
+    const base = (chrome.runtime.sendMessage as any).getMockImplementation();
+    (chrome.runtime.sendMessage as any).mockImplementation(async (msg: any) => {
+      if (msg.type === 'dv.fetch' && decodeURIComponent(msg.request.url).includes('fetchXml=')) {
+        const body = { value: [{ accountid: 'a1', name: 'Contoso', '_primarycontactid_value': 'c1', '_primarycontactid_value@Microsoft.Dynamics.CRM.lookuplogicalname': 'contact', '_primarycontactid_value@OData.Community.Display.V1.FormattedValue': 'Jo' }], '@Microsoft.Dynamics.CRM.morerecords': true, '@Microsoft.Dynamics.CRM.fetchxmlpagingcookie': '<cookie pagenumber="2" pagingcookie="%253ccookie%253e" />' };
+        return { ok: true, data: { status: 200, statusText: 'OK', headers: { 'content-type': 'application/json' }, bodyText: JSON.stringify(body), durationMs: 1, via: 'tab-proxy' } };
+      }
+      return base(msg);
+    });
+    render(<FetchXmlBuilder />);
+    fireEvent.click(screen.getByRole('button', { name: /Execute/ }));
+    await waitFor(() => expect(screen.getByTestId('fx-grid')).toBeInTheDocument(), { timeout: 4000 });
+    expect(screen.getByText('Contoso')).toBeInTheDocument();
+    expect(screen.getByText('contact')).toBeInTheDocument(); // referenced table type of the lookup
+    expect(screen.getByTestId('fx-info').textContent).toMatch(/1 record\(s\) on page 1/);
+    expect(screen.getByRole('button', { name: /Next/ })).not.toBeDisabled();
+  });
+});
+
+import TableAutomationExplorer from '../src/ui/features/automation/TableAutomationExplorer';
+
+describe('Table Automation Explorer UI (mocked)', () => {
+  it('is registered, explores a table and shows sections with counts, and per-source errors', async () => {
+    expect(FEATURE_MAP.get('table-automation')?.category).toBe('Metadata');
+    await setup();
+    const base = (chrome.runtime.sendMessage as any).getMockImplementation();
+    (chrome.runtime.sendMessage as any).mockImplementation(async (msg: any) => {
+      if (msg.type === 'dv.fetch') {
+        const url = decodeURIComponent(msg.request.url);
+        const reply = (status: number, body: unknown) => ({ ok: true, data: { status, statusText: '', headers: { 'content-type': 'application/json' }, bodyText: JSON.stringify(body), durationMs: 1, via: 'tab-proxy' } });
+        if (url.includes('sdkmessageprocessingsteps?')) return reply(200, { value: [{ sdkmessageprocessingstepid: 'S1', name: 'Account: Update', stage: 20, mode: 0, rank: 1, statecode: 0, supporteddeployment: 0, sdkmessageid: { name: 'Update' }, sdkmessagefilterid: { primaryobjecttypecode: 'account' } }] });
+        if (url.includes('category eq 5')) return reply(403, { error: { code: '0x80040220', message: 'Principal user is missing prvReadWorkflow privilege' } });
+        if (url.includes('RetrieveDependentComponents')) return reply(200, { value: [] });
+      }
+      return base(msg);
+    });
+    render(<TableAutomationExplorer />);
+    fireEvent.change(screen.getByLabelText('Table'), { target: { value: 'account' } });
+    fireEvent.click(screen.getByRole('button', { name: /Explore/ }));
+    // nothing but table metadata is read until a tab is opened
+    const reads = () => (chrome.runtime.sendMessage as any).mock.calls.map((c: any[]) => decodeURIComponent(c[0]?.request?.url ?? '')).filter(Boolean);
+    await screen.findByRole('button', { name: /Plug-in steps\s*·/ }, { timeout: 4000 });
+    expect(reads().some((u: string) => u.includes('sdkmessageprocessingsteps'))).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: /^Plug-in steps\s*·/ }));
+    await waitFor(() => expect(screen.getByText('Account: Update')).toBeInTheDocument(), { timeout: 4000 });
+    expect(screen.getByRole('button', { name: /Plug-in steps\s*1/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Power Automate flows/ }));
+    await waitFor(() => expect(screen.getByText(/could not be read/)).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: /Dependencies/ }));
+    await waitFor(() => expect(screen.getByTestId('dep-tree')).toBeInTheDocument());
+    expect(screen.getByTestId('dep-tree').textContent).toContain('Account: Update');
+    expect(screen.getByTestId('dep-tree').textContent).toContain('confirmed');
+    // graph, all-components JSON/table views and field dependencies are reachable
+    fireEvent.click(screen.getByRole('button', { name: /^Graph/ }));
+    expect(await screen.findByTestId('source-bar')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('dep-graph')).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: /Plug-in step Account: Update/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /All components/ }));
+    fireEvent.click((await screen.findAllByRole('button', { name: /JSON$/ }))[0]);
+    await waitFor(() => expect(screen.getByTestId('json-view').textContent).toContain('Account: Update'));
+    fireEvent.click(screen.getByRole('button', { name: /Field dependencies/ }));
+    expect(await screen.findByLabelText('Column')).toBeInTheDocument();
+  });
+});
+
+import RecordInspector from '../src/ui/features/recordInspector/RecordInspector';
+
+describe('Record Workbench (mocked)', () => {
+  const RID = 'bbbbbbbb-0000-0000-0000-000000000001';
+  const FORM = '<form><tabs><tab id="{t1}" name="general"><labels><label description="General" languagecode="1033"/></labels><columns><column><sections><section id="{s1}" name="s"><labels><label description="Summary" languagecode="1033"/></labels><rows>' +
+    '<row><cell id="{c1}"><labels><label description="Account Name" languagecode="1033"/></labels><control id="name" datafieldname="name"/></cell></row>' +
+    '<row><cell id="{c2}" visible="false"><labels><label description="Primary Contact" languagecode="1033"/></labels><control id="primarycontactid" datafieldname="primarycontactid"/></cell></row>' +
+    '<row><cell id="{c3}"><labels><label description="Contacts" languagecode="1033"/></labels><control id="contacts" classid="{E7A81278-8635-4d9e-8D4D-59480B391C5B}"/></cell></row></rows></section></sections></column></columns></tab></tabs></form>';
+
+  async function mockWorkbench() {
+    await setup();
+    const base = (chrome.runtime.sendMessage as any).getMockImplementation();
+    (chrome.runtime.sendMessage as any).mockImplementation(async (msg: any) => {
+      if (msg.type === 'dv.fetch') {
+        const url = decodeURIComponent(msg.request.url);
+        const reply = (body: unknown) => ({ ok: true, data: { status: 200, statusText: 'OK', headers: { 'content-type': 'application/json' }, bodyText: JSON.stringify(body), durationMs: 1, via: 'tab-proxy' } });
+        if (url.includes(`accounts(${RID})`)) return reply({ accountid: RID, name: 'Contoso', '@odata.etag': 'W/"1"' });
+        if (url.includes('systemforms?')) return reply({ value: [{ formid: 'f1', name: 'Account main', type: 2, isdefault: true }] });
+        if (url.includes('systemforms(')) return reply({ formxml: FORM, name: 'Account main' });
+        if (url.includes('RetrieveProvisionedLanguages')) return reply({ RetrieveProvisionedLanguages: [1033] });
+      }
+      return base(msg);
+    });
+  }
+
+  it('is the single registered entry; the old Form Data Filler id still resolves but is not listed', async () => {
+    const { FEATURES, FEATURE_MAP: FM } = await import('../src/ui/features/registry');
+    expect(FM.get('all-attributes')?.title).toBe('Record Workbench – Inspector & Editor');
+    expect(FM.get('form-filler')).toBeTruthy();
+    expect(FEATURES.some((f) => f.id === 'form-filler')).toBe(false);
+  });
+
+  it('shows hidden fields and controls without a column in Form view, and keeps unsaved edits when switching views', async () => {
+    await mockWorkbench();
+    render(<RecordInspector params={{ entity: 'account', id: RID, view: 'form' }} />);
+    await waitFor(() => expect(screen.getByText('Primary Contact')).toBeInTheDocument(), { timeout: 5000 });
+    expect(screen.getByText(/hidden on form \(cell\)/)).toBeInTheDocument();
+    expect(screen.getByText(/no column · Subgrid/)).toBeInTheDocument();
+    const input = (await screen.findAllByDisplayValue('Contoso'))[0];
+    fireEvent.change(input, { target: { value: 'Contoso Ltd' } });
+    await waitFor(() => expect(screen.getByText(/1/, { selector: 'b' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('tab', { name: 'All attributes' }));
+    await waitFor(() => expect(screen.getByText(/pending change\(s\)/)).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('tab', { name: 'Form view' }));
+    expect(await screen.findByDisplayValue('Contoso Ltd')).toBeInTheDocument();
+  });
+});
+
+import GodMode from '../src/ui/features/godMode/GodMode';
+
+describe('God Mode hub (mocked)', () => {
+  it('runs a read-only operation immediately, and asks for confirmation before a write operation', async () => {
+    await setup();
+    render(<GodMode />);
+    fireEvent.click(await screen.findByRole('tab', { name: /One click/ }));
+    fireEvent.change(await screen.findByLabelText('Table'), { target: { value: 'account' } });
+    fireEvent.click(screen.getAllByRole('button', { name: /^Run$/ })[0]);
+    await waitFor(() => expect(screen.getAllByText(/entity set accounts/).length).toBeGreaterThan(0), { timeout: 4000 });
+    fireEvent.click(screen.getByRole('tab', { name: /Quick actions/ }));
+    fireEvent.click((await screen.findAllByRole('button', { name: /^Run$/ }))[0]); // Enable auditing (write)
+    expect(await screen.findByText(/Changes data/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText(/Changes data/)).toBeNull();
+  });
+});

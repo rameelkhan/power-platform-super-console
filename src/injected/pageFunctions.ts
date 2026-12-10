@@ -274,7 +274,8 @@ export function pageToggleLogicalNames(enable: boolean): any {
           const name = c.getName();
           if (!(name in state.controls)) state.controls[name] = c.getLabel();
           const attr = c.getAttribute && c.getAttribute() ? c.getAttribute().getName() : name;
-          c.setLabel(`⟨${attr}⟩`);
+          const orig = state.controls[name];
+          c.setLabel(`${orig} ⟨${attr}⟩`);
           counts.controls++;
         } catch { /* some controls do not support labels */ }
       });
@@ -282,13 +283,13 @@ export function pageToggleLogicalNames(enable: boolean): any {
         try {
           const n = t.getName();
           if (!(n in state.tabs)) state.tabs[n] = t.getLabel();
-          t.setLabel(`⟨${n}⟩`);
+          t.setLabel(`${state.tabs[n]} ⟨${n}⟩`);
           counts.tabs++;
           t.sections.forEach((s: any) => {
             try {
               const sn = s.getName();
               if (!(sn in state.sections)) state.sections[sn] = { tab: n, label: s.getLabel() };
-              s.setLabel(`⟨${sn}⟩`);
+              s.setLabel(`${state.sections[sn].label} ⟨${sn}⟩`);
               counts.sections++;
             } catch { /* ignore */ }
           });
@@ -302,7 +303,9 @@ export function pageToggleLogicalNames(enable: boolean): any {
       const badge = document.createElement('span');
       badge.className = 'ppsc-ln-badge';
       badge.textContent = col;
-      badge.title = `Logical name: ${col} (PPSC)`;
+      badge.title = `Logical name: ${col} (click to copy)`;
+      badge.style.cursor = 'pointer';
+      badge.addEventListener('click', (e: Event) => { e.stopPropagation(); try { navigator.clipboard.writeText(col); } catch { /* ignore */ } });
       el.appendChild(badge);
       counts.gridColumns++;
     });
@@ -311,6 +314,34 @@ export function pageToggleLogicalNames(enable: boolean): any {
       st.id = STYLE_ID;
       st.textContent = '.ppsc-ln-badge{display:inline-block;margin-left:4px;padding:0 4px;border-radius:3px;background:#312e81;color:#a5f3fc;font:11px/16px Consolas,monospace;position:relative;z-index:2}';
       document.head.appendChild(st);
+    }
+    // Click any ⟨logical name⟩ token to copy it (no DOM is modified, so the form keeps working).
+    if (!state.onClick) {
+      state.onClick = (ev: MouseEvent) => {
+        try {
+          const d: any = document;
+          let node: Node | null = null; let off = 0;
+          if (d.caretPositionFromPoint) { const p = d.caretPositionFromPoint(ev.clientX, ev.clientY); if (p) { node = p.offsetNode; off = p.offset; } }
+          else if (d.caretRangeFromPoint) { const r = d.caretRangeFromPoint(ev.clientX, ev.clientY); if (r) { node = r.startContainer; off = r.startOffset; } }
+          if (!node || node.nodeType !== 3) return;
+          const text = node.textContent || '';
+          const re = /⟨([^⟩]+)⟩/g; let m: RegExpExecArray | null;
+          while ((m = re.exec(text))) {
+            if (off >= m.index && off <= m.index + m[0].length) {
+              const val = m[1];
+              const done = () => {
+                const t = document.createElement('div');
+                t.textContent = 'Copied: ' + val;
+                t.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483647;background:#312e81;color:#a5f3fc;padding:6px 10px;border-radius:6px;font:12px Consolas,monospace';
+                document.body.appendChild(t); setTimeout(() => t.remove(), 1500);
+              };
+              if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(val).then(done, done); else done();
+              return;
+            }
+          }
+        } catch { /* ignore */ }
+      };
+      document.addEventListener('click', state.onClick, true);
     }
     state.enabled = true;
   } else {
@@ -334,6 +365,7 @@ export function pageToggleLogicalNames(enable: boolean): any {
         } catch { /* ignore */ }
       });
     }
+    if (state.onClick) document.removeEventListener('click', state.onClick, true);
     document.querySelectorAll('.ppsc-ln-badge').forEach((b) => { b.remove(); counts.gridColumns++; });
     document.getElementById(STYLE_ID)?.remove();
     w.__ppscLogicalNames = { enabled: false, controls: {}, tabs: {}, sections: {}, headers: [] };

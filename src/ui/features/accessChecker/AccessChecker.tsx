@@ -8,10 +8,13 @@ import { UserService } from '../../../shared/services/UserService';
 import type { DataverseUser } from '../../../shared/types/impersonation';
 import { isGuid } from '../../../shared/utils/guid';
 import { describeError } from '../../../shared/dataverse/errors';
-import { Badge, Button, Card, Input, Select } from '../../components/ui/primitives';
+import { Badge, Button, Card, Input } from '../../components/ui/primitives';
 import { EmptyState, ErrorState, Notice, PanelHeader } from '../../components/common';
 import { RecordTargetPicker } from '../../components/EnvironmentWidgets';
 import { cn } from '../../lib/cn';
+import { matchesQuery } from '../../../shared/utils/search';
+import { Checkbox } from '../../components/ui/primitives';
+import { SearchInput } from '../../components/common';
 
 function initials(name: string) {
   return name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
@@ -73,6 +76,40 @@ function UserPicker({ value, onChange }: { value: DataverseUser | null; onChange
   );
 }
 
+/** Pick one, several or all model-driven apps (search by name or unique name). */
+function AppPicker({ apps, selected, onChange, all, onAll, currentId }: { apps: { appmoduleid: string; name: string; uniquename?: string }[]; selected: Set<string>; onChange: (s: Set<string>) => void; all: boolean; onAll: (v: boolean) => void; currentId?: string }) {
+  const [q, setQ] = React.useState('');
+  const list = apps.filter((a) => matchesQuery(q, a.name, a.uniquename));
+  const key = (a: { appmoduleid: string }) => a.appmoduleid.toLowerCase();
+  const count = all ? apps.length : selected.size;
+  return (
+    <div className="space-y-1.5 rounded-lg border border-border p-2" data-testid="app-picker">
+      <div className="flex flex-wrap items-center gap-2">
+        <Checkbox checked={all} onChange={onAll} label={<span className="text-[13px] font-medium">All model-driven apps ({apps.length})</span>} />
+        <span className="text-xs text-muted-foreground">{count} selected</span>
+        {!all && (
+          <span className="ml-auto flex gap-1">
+            <Button size="xs" variant="outline" onClick={() => onChange(new Set([...selected, ...list.map(key)]))}>Select {q ? 'shown' : 'all'}</Button>
+            <Button size="xs" variant="ghost" onClick={() => onChange(new Set())}>Clear</Button>
+          </span>
+        )}
+      </div>
+      {!all && (
+        <>
+          <SearchInput value={q} onChange={setQ} placeholder="Search apps by name or unique name" />
+          <div className="max-h-44 space-y-0.5 overflow-auto">
+            {list.map((a) => (
+              <Checkbox key={a.appmoduleid} checked={selected.has(key(a))} onChange={(v) => { const n = new Set(selected); if (v) n.add(key(a)); else n.delete(key(a)); onChange(n); }}
+                label={<span className="text-[13px]">{a.name}{a.uniquename && <span className="ml-1 font-mono text-[11px] text-muted-foreground">{a.uniquename}</span>}{key(a) === (currentId ?? '').toLowerCase() && <Badge variant="cyan" className="ml-1">current</Badge>}</span>} />
+            ))}
+            {!list.length && <div className="p-1 text-xs text-muted-foreground">No apps match.</div>}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function RightTile({ label, description, granted }: { label: string; description: string; granted: boolean }) {
   return (
     <div className={cn('relative overflow-hidden rounded-xl border p-3 transition-colors', granted ? 'border-success/40 bg-success/[0.07]' : 'border-destructive/30 bg-destructive/[0.05]')}>
@@ -98,7 +135,10 @@ export default function AccessChecker({ compact, params }: FeatureProps) {
   const [user, setUser] = React.useState<DataverseUser | null>(null);
   const [entity, setEntity] = React.useState(params?.entity ?? '');
   const [id, setId] = React.useState(params?.id ?? '');
-  const [appId, setAppId] = React.useState('');
+  const [selApps, setSelApps] = React.useState<Set<string>>(new Set());
+  const [allApps, setAllApps] = React.useState(false);
+  const [appFilter, setAppFilter] = React.useState<'all' | 'yes' | 'no'>('all');
+  const [progress, setProgress] = React.useState('');
   const [result, setResult] = React.useState<AccessCheckResult | null>(null);
   const [error, setError] = React.useState<unknown>(null);
   const [busy, setBusy] = React.useState(false);
@@ -110,7 +150,8 @@ export default function AccessChecker({ compact, params }: FeatureProps) {
       setEntity(ctx.entityName);
       setId(ctx.recordId);
     }
-    if (!appId) setAppId((ctx?.origin === env?.id ? ctx?.appId : undefined) ?? env?.lastAppId ?? '');
+    const cur = (ctx?.origin === env?.id ? ctx?.appId : undefined) ?? env?.lastAppId;
+    if (cur && !selApps.size && !allApps) setSelApps(new Set([cur.toLowerCase()]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ctx, env]);
   React.useEffect(() => {
@@ -120,11 +161,12 @@ export default function AccessChecker({ compact, params }: FeatureProps) {
   if (!env || !client) return <EmptyState title="No environment selected" />;
 
   const run = async () => {
-    if (!user || !entity || !isGuid(id)) return;
+    if (!canRun) return;
     setBusy(true);
     setError(null);
+    setProgress('');
     try {
-      setResult(await AccessCheckerService.check(client, { userId: user.systemuserid, entity, recordId: id, appId: appId || undefined }));
+      setResult(await AccessCheckerService.check(client, { userId: user!.systemuserid, entity: hasRec ? entity : undefined, recordId: hasRec ? id : undefined, appIds: allApps ? 'all' : Array.from(selApps) }, (d, t) => setProgress(`Apps ${d}/${t}…`)));
     } catch (e) {
       setError(e);
       setResult(null);
@@ -133,8 +175,10 @@ export default function AccessChecker({ compact, params }: FeatureProps) {
     }
   };
 
+  const hasRec = !!entity && isGuid(id);
+  const wantsApps = allApps || selApps.size > 0;
+  const canRun = !!user && (hasRec || wantsApps);
   const granted = result ? ACCESS_RIGHTS.filter((r) => result.rights.has(r.key)).length : 0;
-  const currentAppName = apps.data?.find((a) => a.appmoduleid.toLowerCase() === appId.toLowerCase())?.name;
 
   const form = (
     <Card className="space-y-4 p-4">
@@ -144,24 +188,22 @@ export default function AccessChecker({ compact, params }: FeatureProps) {
           <UserPicker value={user} onChange={(u) => { setUser(u); setResult(null); }} />
         </div>
         <div className="space-y-1">
-          <div className="text-[12px] font-medium text-muted-foreground">Model-driven app</div>
-          <Select value={appId} onChange={(e) => setAppId(e.target.value)} className="h-9" aria-label="Model-driven app">
-            <option value="">— none —</option>
-            {(apps.data ?? []).map((a) => <option key={a.appmoduleid} value={a.appmoduleid}>{a.name}{a.appmoduleid.toLowerCase() === (ctx?.appId ?? '').toLowerCase() ? ' (current)' : ''}</option>)}
-          </Select>
+          <div className="text-[12px] font-medium text-muted-foreground">Model-driven apps (one, several or all)</div>
+          <AppPicker apps={apps.data ?? []} selected={selApps} onChange={(v) => { setSelApps(v); setResult(null); }} all={allApps} onAll={(v) => { setAllApps(v); setResult(null); }} currentId={ctx?.appId} />
         </div>
       </div>
       <div className="space-y-1">
-        <div className="text-[12px] font-medium text-muted-foreground">Record</div>
+        <div className="text-[12px] font-medium text-muted-foreground">Record <span className="font-normal">(optional when checking apps only)</span></div>
         {compact ? (
           <div className="text-[13px]">{entity && id ? <><code className="font-mono text-violet">{entity}</code> · <code className="font-mono text-xs">{id}</code></> : <span className="text-muted-foreground">Open a record in the CRM tab</span>}</div>
         ) : (
           <RecordTargetPicker entity={entity} id={id} onChange={(e, i) => { setEntity(e); setId(i); setResult(null); }} />
         )}
       </div>
-      <Button onClick={() => void run()} disabled={busy || !user || !entity || !isGuid(id)} className="w-full sm:w-auto">
+      <Button onClick={() => void run()} disabled={busy || !canRun} className="w-full sm:w-auto">
         {busy ? <Loader2 className="animate-spin" /> : <ShieldCheck />} Check access
       </Button>
+      {busy && progress && <span className="ml-2 text-xs text-muted-foreground">{progress}</span>}
     </Card>
   );
 
@@ -172,44 +214,45 @@ export default function AccessChecker({ compact, params }: FeatureProps) {
         <div className="min-w-0 flex-1">
           <div className="text-[15px] font-semibold">{user.fullname}</div>
           <div className="truncate text-xs text-muted-foreground">{user.internalemailaddress} · {user.businessUnitName ?? 'Business unit'}</div>
-          <div className="mt-1 truncate text-xs">on <code className="font-mono text-violet">{entity}</code> <code className="font-mono text-muted-foreground">{id}</code></div>
+          {result.hasRecord && <div className="mt-1 truncate text-xs">on <code className="font-mono text-violet">{entity}</code> <code className="font-mono text-muted-foreground">{id}</code></div>}
         </div>
-        <div className="text-right">
+        {result.hasRecord && <div className="text-right">
           <div className={cn('text-2xl font-bold', granted === ACCESS_RIGHTS.length ? 'text-success' : granted === 0 ? 'text-destructive' : 'text-warning')}>{granted}/{ACCESS_RIGHTS.length}</div>
           <div className="text-[11px] text-muted-foreground">record privileges</div>
-        </div>
+        </div>}
       </Card>
 
-      {appId && (
-        result.app ? (
-          <div className={cn('flex items-start gap-3 rounded-xl border p-4', result.app.hasAccess ? 'border-success/40 bg-success/[0.07]' : 'border-destructive/40 bg-destructive/[0.06]')}>
-            <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl', result.app.hasAccess ? 'bg-success text-white' : 'bg-destructive text-white')}>
-              <AppWindow className="size-5" />
+      {(result.apps.length > 0 || result.appErrors.length > 0) && (
+        <Card className="space-y-2 p-4" data-testid="app-results">
+          <div className="flex flex-wrap items-center gap-2 text-[13px] font-semibold">
+            <AppWindow className="size-4 text-primary" /> Model-driven app access
+            <Badge variant="success">{result.apps.filter((a) => a.hasAccess).length} can open</Badge>
+            <Badge variant="destructive">{result.apps.filter((a) => !a.hasAccess).length} cannot</Badge>
+            <span className="ml-auto flex gap-1">
+              {(['all', 'yes', 'no'] as const).map((f) => <Button key={f} size="xs" variant={appFilter === f ? 'default' : 'outline'} onClick={() => setAppFilter(f)}>{f === 'all' ? 'All' : f === 'yes' ? 'Can open' : 'Cannot open'}</Button>)}
             </span>
-            <div className="min-w-0 flex-1">
-              <div className="text-[14px] font-semibold">
-                {result.app.hasAccess ? 'Can open' : 'Cannot open'} “{result.app.appName}”
-                {result.app.appId === (ctx?.appId ?? '').toLowerCase() && <Badge variant="cyan" className="ml-2">current app</Badge>}
-              </div>
-              <div className="mt-0.5 text-xs text-muted-foreground">{result.app.reason}</div>
-              {result.app.matchedRoles.length > 0 && (
-                <div className="mt-1.5 flex flex-wrap gap-1">{result.app.matchedRoles.map((r) => <Badge key={r.roleid + r.via} variant="success">{r.name}{r.via === 'team' ? ` · ${r.teamName}` : ''}</Badge>)}</div>
-              )}
-            </div>
           </div>
-        ) : (
-          <Notice tone="warning" title={`App access for ${currentAppName ?? 'the selected app'} could not be determined`}>{result.appError}</Notice>
-        )
+          {result.appErrors.map((e) => <Notice key={e.appId} tone="warning" title="An app could not be checked">{e.error}</Notice>)}
+          <table className="w-full text-[12px]"><tbody>
+            {result.apps.filter((a) => appFilter === 'all' || (appFilter === 'yes') === a.hasAccess).map((a) => (
+              <tr key={a.appId} className="border-t border-border/50 align-top">
+                <td className="w-6 py-1">{a.hasAccess ? <Check className="size-4 text-success" /> : <X className="size-4 text-destructive" />}</td>
+                <td className="py-1 pr-2"><div className="font-medium">{a.appName}{a.appId === (ctx?.appId ?? '').toLowerCase() && <Badge variant="cyan" className="ml-1">current</Badge>}</div><div className="font-mono text-[10px] text-muted-foreground">{a.uniqueName}</div></td>
+                <td className="py-1 text-muted-foreground">{a.reason}{a.matchedRoles.length > 0 && <div className="mt-0.5 flex flex-wrap gap-1">{a.matchedRoles.map((r) => <Badge key={r.roleid + r.via} variant="success">{r.name}{r.via === 'team' ? ` · ${r.teamName}` : ''}</Badge>)}</div>}</td>
+              </tr>
+            ))}
+          </tbody></table>
+        </Card>
       )}
 
-      <div className={cn('grid gap-2', compact ? 'grid-cols-2' : 'grid-cols-2 lg:grid-cols-4')}>
+      {result.hasRecord && <div className={cn('grid gap-2', compact ? 'grid-cols-2' : 'grid-cols-2 lg:grid-cols-4')}>
         {ACCESS_RIGHTS.map((r) => <RightTile key={r.key} label={r.label} description={r.description} granted={result.rights.has(r.key)} />)}
-      </div>
+      </div>}
 
-      <Card className="p-4">
+      {result.hasRecord && <Card className="p-4">
         <div className="mb-1 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground"><Sparkles className="size-3.5 text-primary" /> Why this access</div>
         {result.origin ? <p className="whitespace-pre-wrap text-[13px] leading-relaxed">{result.origin}</p> : <p className="text-xs text-muted-foreground">Access origin is not available in this environment ({result.originError}). The rights above are still authoritative (RetrievePrincipalAccess).</p>}
-      </Card>
+      </Card>}
 
       <Card className="p-4">
         <div className="mb-2 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground"><KeyRound className="size-3.5 text-primary" /> Security roles</div>

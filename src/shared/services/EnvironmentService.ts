@@ -15,13 +15,16 @@ export const EnvironmentInputSchema = z.object({
       }
     }, 'Enter a Dataverse org URL such as https://contoso.crm.dynamics.com'),
   name: z.string().max(100).optional(),
-  type: z.enum(['DEV', 'TEST', 'UAT', 'PROD', 'OTHER']).optional(),
+  type: z.enum(['DEV', 'TEST', 'UAT', 'STG', 'PROD', 'OTHER']).optional(),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   apiVersion: z.string().regex(/^v\d+\.\d+$/).optional(),
   authStrategy: z.enum(['browser-session', 'entra-pkce']).optional(),
   entraClientId: z.string().uuid().optional().or(z.literal('')),
   entraTenantId: z.string().optional(),
   readOnly: z.boolean().optional(),
+  powerPlatformEnvironmentId: z.string().regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/, 'Enter the environment GUID').optional().or(z.literal('')),
+  showBanner: z.boolean().optional(),
+  bannerLabel: z.string().max(60).optional(),
 });
 
 export type EnvironmentInput = z.infer<typeof EnvironmentInputSchema>;
@@ -46,6 +49,9 @@ export function buildEnvironment(input: EnvironmentInput, existing?: DataverseEn
     createdOn: existing?.createdOn ?? new Date().toISOString(),
     lastUsedOn: existing?.lastUsedOn,
     autoDetected: existing?.autoDetected,
+    powerPlatformEnvironmentId: input.powerPlatformEnvironmentId === undefined ? existing?.powerPlatformEnvironmentId : input.powerPlatformEnvironmentId.toLowerCase() || undefined,
+    showBanner: input.showBanner ?? existing?.showBanner,
+    bannerLabel: input.bannerLabel === undefined ? existing?.bannerLabel : input.bannerLabel.trim() || undefined,
   };
 }
 

@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { matchesQuery } from '../../../shared/utils/search';
 import { Pencil, Plus, RefreshCw, Trash2, Variable } from 'lucide-react';
 import type { FeatureProps } from '../types';
 import { useAppStore } from '../../state/appStore';
@@ -46,7 +47,7 @@ export default function EnvironmentVariables({ compact }: FeatureProps) {
   const rows = (list.data ?? []).filter((v) => {
     const t = q.trim().toLowerCase();
     if (type && v.typeLabel !== type) return false;
-    return !t || v.schemaName.toLowerCase().includes(t) || v.displayName.toLowerCase().includes(t) || (v.effectiveValue ?? '').toLowerCase().includes(t);
+    return !t || matchesQuery(t, v.schemaName, v.displayName) || (v.effectiveValue ?? '').toLowerCase().includes(t);
   });
 
   const startEdit = (v: EnvironmentVariable, target: 'current' | 'default') => {

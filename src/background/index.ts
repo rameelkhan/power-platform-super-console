@@ -351,7 +351,7 @@ async function execInPage<T>(tabId: number, op: PageOperation, args: unknown[] =
       throw new Error(
         alive
           ? `The CRM page is responsive (readyState: ${alive}) but "${op}" did not finish within ${secs} s. The form may still be initialising — wait for it to finish loading and retry.`
-          : `The CRM tab did not respond for ${secs} s (it may be frozen by Chrome Memory/Energy Saver or still loading). Click the tab once and retry.`,
+          : `The CRM tab did not respond for ${secs} s (it may be frozen by the browser’s tab sleeping / memory saver or still loading). Click the tab once and retry.`,
       );
     }
   }
@@ -545,7 +545,7 @@ function createMenus() {
       ['ppsc-copy-id', 'Copy record ID'],
       ['ppsc-copy-entity', 'Copy table logical name'],
       ['ppsc-copy-url', 'Copy record URL'],
-      ['ppsc-toggle-ln', 'Toggle logical names'],
+      ['ppsc-toggle-ln', 'Logical Names (Toggle)'],
       ['ppsc-all-attrs', 'Open All Attributes in PPSC'],
       ['ppsc-god-toggle', 'Toggle GOD Mode (show/unlock all fields)'],
       ['ppsc-inspector', 'Open Form Inspector in PPSC'],

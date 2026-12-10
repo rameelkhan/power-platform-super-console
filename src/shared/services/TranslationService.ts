@@ -13,6 +13,7 @@ export type TranslationKind =
   | 'attribute-display'
   | 'attribute-description'
   | 'option'
+  | 'form-name'
   | 'form-tab'
   | 'form-section'
   | 'form-field'
@@ -48,6 +49,7 @@ export const KIND_LABELS: Record<TranslationKind, string> = {
   'attribute-display': 'Column display name',
   'attribute-description': 'Column description',
   option: 'Choice option',
+  'form-name': 'Form display name',
   'form-tab': 'Form tab',
   'form-section': 'Form section',
   'form-field': 'Form field label',
@@ -130,6 +132,65 @@ export function applyFormXmlLabels(formXml: string, changes: { elementId: string
     label.setAttribute('description', ch.label);
   }
   return new XMLSerializer().serializeToString(doc);
+}
+
+// ---------------- Form access (unpublished-aware) ----------------
+
+const FORM_XML_KINDS: ReadonlySet<TranslationKind> = new Set(['form-tab', 'form-section', 'form-field', 'form-header']);
+const isFormXmlKind = (k: TranslationKind) => FORM_XML_KINDS.has(k);
+
+/**
+ * Read the form definition that an edit must be based on. A plain GET returns
+ * the PUBLISHED layer; writing a published copy back silently discards any
+ * unpublished customizations (including a previous save that was not yet
+ * published). RetrieveUnpublished returns the current working copy.
+ */
+export async function readFormXml(client: DataverseClient, formId: string, opts: { published?: boolean } = {}): Promise<{ formxml: string; name: string }> {
+  const id = normalizeGuid(formId);
+  if (opts.published) return client.get<{ formxml: string; name: string }>(`systemforms(${id})?$select=formxml,name`);
+  try {
+    return await client.get<{ formxml: string; name: string }>(`systemforms(${id})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml,name`);
+  } catch {
+    return client.get<{ formxml: string; name: string }>(`systemforms(${id})?$select=formxml,name`);
+  }
+}
+
+/** Localized form display name (not stored in formxml). */
+export async function readFormNameLabels(client: DataverseClient, formId: string, includeUnpublished: boolean): Promise<Record<number, string>> {
+  const id = normalizeGuid(formId);
+  const r = await client.get<any>(`RetrieveLocLabels(EntityMoniker=@p1,AttributeName=@p2,IncludeUnpublished=@p3)?@p1=${encodeURIComponent(JSON.stringify({ '@odata.id': `systemforms(${id})` }))}&@p2='name'&@p3=${includeUnpublished}`);
+  const list: { Label: string; LanguageCode: number }[] = r?.Label?.LocalizedLabels ?? r?.Label ?? [];
+  const out: Record<number, string> = {};
+  for (const l of Array.isArray(list) ? list : []) out[l.LanguageCode] = l.Label;
+  return out;
+}
+
+export interface ApplyResult {
+  ok: string[];
+  failed: { context: string; error: string }[];
+  /** True only when PublishXml completed without error. */
+  published: boolean;
+  /** Labels re-read from the PUBLISHED definition and confirmed. */
+  verified: number;
+  /** Saved but not visible in the published definition. */
+  unverified: { context: string; expected: string; actual?: string }[];
+}
+
+/** Compare expected form labels with a published form XML (pure). */
+export function verifyFormXmlLabels(publishedXml: string, expected: { elementId: string; languageCode: number; label: string; context: string }[]): { verified: number; unverified: ApplyResult['unverified'] } {
+  const doc = new DOMParser().parseFromString(publishedXml, 'text/xml');
+  const els = Array.from(doc.getElementsByTagName('*')).filter((e) => e.tagName === 'tab' || e.tagName === 'section' || e.tagName === 'cell');
+  let verified = 0;
+  const unverified: ApplyResult['unverified'] = [];
+  for (const ex of expected) {
+    const el = els.find((e) => e.getAttribute('id') === ex.elementId);
+    const labelsEl = el && Array.from(el.children).find((c) => c.tagName === 'labels');
+    const lbl = labelsEl && Array.from(labelsEl.getElementsByTagName('label')).find((l) => Number(l.getAttribute('languagecode')) === ex.languageCode);
+    const actual = lbl?.getAttribute('description') ?? undefined;
+    if (actual === ex.label) verified++;
+    else unverified.push({ context: `${ex.context} [${ex.languageCode}]`, expected: ex.label, actual });
+  }
+  return { verified, unverified };
 }
 
 // ---------------- CSV import/export ----------------
@@ -252,8 +313,14 @@ export const TranslationService = {
     }
 
     for (const formId of opts.formIds ?? []) {
-      const f = await client.get<any>(`systemforms(${normalizeGuid(formId)})?$select=formxml,name`);
-      items.push(...parseFormXmlLabels(f.formxml, entity, normalizeGuid(formId), f.name));
+      const f = await readFormXml(client, formId);
+      const fid = normalizeGuid(formId);
+      items.push(...parseFormXmlLabels(f.formxml, entity, fid, f.name));
+      try {
+        items.unshift({ id: itemId('form-name', entity, fid, fid), kind: 'form-name', entity, key: fid, formId: fid, context: `${f.name} › form display name`, labels: await readFormNameLabels(client, fid, true), editable: true });
+      } catch {
+        items.unshift({ id: itemId('form-name', entity, fid, fid), kind: 'form-name', entity, key: fid, formId: fid, context: `${f.name} › form display name`, labels: {}, editable: false, reason: 'RetrieveLocLabels is not available for this form (privileges or platform).' });
+      }
     }
     return items;
   },
@@ -262,7 +329,7 @@ export const TranslationService = {
    * Persist a set of changes using the API appropriate to each label type,
    * then publish the affected table. Returns a per-item result list.
    */
-  async applyChanges(client: DataverseClient, changes: TranslationChange[], onProgress?: (msg: string) => void): Promise<{ ok: string[]; failed: { context: string; error: string }[] }> {
+  async applyChanges(client: DataverseClient, changes: TranslationChange[], onProgress?: (msg: string) => void): Promise<ApplyResult> {
     const ok: string[] = [];
     const failed: { context: string; error: string }[] = [];
     const entities = new Set<string>();
@@ -273,9 +340,16 @@ export const TranslationService = {
         failed.push({ context: c.item.context, error: c.item.reason ?? 'Not editable through the API.' });
         continue;
       }
-      const gk = c.item.kind.startsWith('form-') ? `form|${c.item.formId}` : c.item.kind.startsWith('entity-') ? `entity|${c.item.entity}` : c.item.id;
+      const gk = isFormXmlKind(c.item.kind) ? `form|${c.item.formId}` : c.item.kind === 'form-name' ? `formname|${c.item.formId}` : c.item.kind.startsWith('entity-') ? `entity|${c.item.entity}` : c.item.id;
       groups.set(gk, [...(groups.get(gk) ?? []), c]);
     }
+    /** form id → what to confirm after publishing */
+    const formChecks = new Map<string, { entity: string; xml: { elementId: string; languageCode: number; label: string; context: string }[]; names: { languageCode: number; label: string }[] }>();
+    const check = (formId: string, entity: string) => {
+      const cur = formChecks.get(formId) ?? { entity, xml: [], names: [] };
+      formChecks.set(formId, cur);
+      return cur;
+    };
 
     for (const [gk, group] of groups) {
       const first = group[0].item;
@@ -283,9 +357,21 @@ export const TranslationService = {
       try {
         onProgress?.(`Saving ${ctx}…`);
         if (gk.startsWith('form|')) {
-          const f = await client.get<any>(`systemforms(${first.formId})?$select=formxml`);
+          // Base the edit on the working copy so unpublished customizations are never discarded.
+          const f = await readFormXml(client, first.formId!);
           const xml = applyFormXmlLabels(f.formxml, group.map((c) => ({ elementId: c.item.key, languageCode: c.languageCode, label: c.after })));
           await client.patch(`systemforms(${first.formId})`, { formxml: xml }, { operation: 'Update form labels' });
+          check(first.formId!, first.entity).xml.push(...group.map((c) => ({ elementId: c.item.key, languageCode: c.languageCode, label: c.after, context: c.item.context })));
+        } else if (gk.startsWith('formname|')) {
+          const current = await readFormNameLabels(client, first.formId!, true);
+          const merged = { ...current };
+          for (const c of group) merged[c.languageCode] = c.after;
+          await client.action('SetLocLabels', {
+            EntityMoniker: { '@odata.type': 'Microsoft.Dynamics.CRM.systemform', formid: first.formId },
+            AttributeName: 'name',
+            Labels: Object.entries(merged).map(([lc, label]) => ({ '@odata.type': 'Microsoft.Dynamics.CRM.LocalizedLabel', Label: label, LanguageCode: Number(lc) })),
+          });
+          check(first.formId!, first.entity).names.push(...group.map((c) => ({ languageCode: c.languageCode, label: c.after })));
         } else if (gk.startsWith('entity|')) {
           const url = `EntityDefinitions(LogicalName=${odataString(first.entity)})`;
           const def = await client.get<any>(url);
@@ -317,12 +403,45 @@ export const TranslationService = {
       }
     }
 
+    let published = false;
     if (entities.size || optionSets.size) {
       onProgress?.('Publishing customizations…');
-      await MetadataService.publish(client, { entities: Array.from(entities), optionSets: Array.from(optionSets) });
+      try {
+        await MetadataService.publish(client, { entities: Array.from(entities), optionSets: Array.from(optionSets) });
+        published = true;
+      } catch (e) {
+        // Do not lose the per-item results: everything saved is still unpublished.
+        failed.push({ context: 'Publish customizations', error: `${(e as Error).message} — the saved labels are NOT visible to users until the table is published.` });
+      }
       MetadataService.clearCache(client.env.id);
     }
-    return { ok, failed };
+
+    // Verify against the published definition; never report "published" on trust.
+    let verified = 0;
+    const unverified: ApplyResult['unverified'] = [];
+    if (published) {
+      for (const [formId, chk] of formChecks) {
+        onProgress?.(`Verifying form ${formId}…`);
+        try {
+          if (chk.xml.length) {
+            const pub = await readFormXml(client, formId, { published: true });
+            const r = verifyFormXmlLabels(pub.formxml, chk.xml);
+            verified += r.verified;
+            unverified.push(...r.unverified);
+          }
+          if (chk.names.length) {
+            const pubNames = await readFormNameLabels(client, formId, false);
+            for (const n of chk.names) {
+              if (pubNames[n.languageCode] === n.label) verified++;
+              else unverified.push({ context: `Form display name [${n.languageCode}]`, expected: n.label, actual: pubNames[n.languageCode] });
+            }
+          }
+        } catch (e) {
+          unverified.push({ context: `Form ${formId}`, expected: 'readable published definition', actual: (e as Error).message });
+        }
+      }
+    }
+    return { ok, failed, published, verified, unverified };
   },
 };
 

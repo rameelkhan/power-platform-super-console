@@ -8,7 +8,11 @@ export interface ShortcutBinding {
   keys: string; // e.g. "mod+k"
 }
 
+import type { BannerSettings } from '../utils/banner';
+
 export interface PpscSettings {
+  /** In-page environment banner (name + type + colour) on Dataverse pages. */
+  banner: BannerSettings;
   theme: Theme;
   readOnlyMode: boolean;
   defaultApiVersion: string;
@@ -53,6 +57,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
 ];
 
 export const DEFAULT_SETTINGS: PpscSettings = {
+  banner: { enabled: true, position: 'top', style: 'bar' },
   theme: 'dark',
   readOnlyMode: false,
   defaultApiVersion: 'v9.2',

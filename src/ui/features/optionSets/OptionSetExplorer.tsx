@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { matchesQuery } from '../../../shared/utils/search';
 import { Check, ClipboardCopy, Download, ListTree } from 'lucide-react';
 import type { FeatureProps } from '../types';
 import { useAsync, useClient } from '../../hooks/useEnv';
@@ -98,7 +99,7 @@ export default function OptionSetExplorer({ params, compact }: FeatureProps) {
   const src = tab === 'global' ? globals : locals;
   const t = q.trim().toLowerCase();
   const sets = (src.data ?? [])
-    .filter((c) => !t || c.name.toLowerCase().includes(t) || c.displayName.toLowerCase().includes(t) || (c.attribute ?? '').toLowerCase().includes(t) || c.options.some((o) => o.label.toLowerCase().includes(t) || String(o.value) === t))
+    .filter((c) => !t || matchesQuery(t, c.name, c.displayName, c.attribute) || c.options.some((o) => o.label.toLowerCase().includes(t) || String(o.value) === t))
     .sort((a, b) => (a.displayName || a.name).localeCompare(b.displayName || b.name));
 
   const exportRows = (list: ChoiceSet[]) =>

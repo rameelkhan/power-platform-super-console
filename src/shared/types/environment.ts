@@ -1,9 +1,10 @@
-export type EnvironmentType = 'DEV' | 'TEST' | 'UAT' | 'PROD' | 'OTHER';
+export type EnvironmentType = 'DEV' | 'TEST' | 'UAT' | 'STG' | 'PROD' | 'OTHER';
 
 export const ENVIRONMENT_TYPE_COLORS: Record<EnvironmentType, string> = {
   DEV: '#22c55e',
   TEST: '#3b82f6',
   UAT: '#f97316',
+  STG: '#eab308',
   PROD: '#ef4444',
   OTHER: '#8b5cf6',
 };
@@ -30,6 +31,12 @@ export interface DataverseEnvironment {
   createdOn: string;
   lastUsedOn?: string;
   autoDetected?: boolean;
+  /** false hides the in-page environment banner for this environment (default: shown). */
+  /** Power Platform environment GUID (as in make.powerapps.com/environments/<id>/…). Lets the banner recognise this environment on maker / admin portals. */
+  powerPlatformEnvironmentId?: string;
+  showBanner?: boolean;
+  /** Custom banner text; default is "<TYPE> · <name>". */
+  bannerLabel?: string;
 }
 
 /** Live CRM page context, read from Xrm in the page (MAIN world) and the URL. */

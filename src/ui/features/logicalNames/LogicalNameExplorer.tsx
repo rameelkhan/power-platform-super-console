@@ -7,6 +7,7 @@ import { MetadataService } from '../../../shared/services/MetadataService';
 import { ChoiceService } from '../../../shared/services/ChoiceService';
 import { WebResourceService, WEB_RESOURCE_TYPES } from '../../../shared/services/WebResourceService';
 import { PageService } from '../../../shared/services/PageService';
+import { matchesQuery } from '../../../shared/utils/search';
 import { labelText } from '../../../shared/utils/format';
 import { Badge, Button, Tabs } from '../../components/ui/primitives';
 import { CopyButton, EmptyState, ErrorState, LoadingState, PanelHeader, SearchInput } from '../../components/common';
@@ -82,12 +83,11 @@ export default function LogicalNameExplorer({ compact }: FeatureProps) {
 
   if (!client) return <EmptyState title="No environment selected" />;
   const needsEntity = ['columns', 'relationships', 'forms'].includes(tab);
-  const t = q.trim().toLowerCase();
-  const rows = (data.data ?? []).filter((r) => !t || r.logical.toLowerCase().includes(t) || r.display.toLowerCase().includes(t) || (r.extra ?? '').toLowerCase().includes(t));
+  const rows = (data.data ?? []).filter((r) => matchesQuery(q, r.logical, r.display, r.extra, r.kind));
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {!compact && <PanelHeader icon={<Tags className="size-5" />} title="Logical Name Explorer" subtitle="Copy logical names for tables, columns, relationships, choices, forms, tabs, sections, grids, controls and web resources." actions={<Button size="sm" variant="outline" onClick={() => setLogicalFirst(!logicalFirst)}>{logicalFirst ? 'Show display names' : 'Show logical names'}</Button>} />}
+      {!compact && <PanelHeader icon={<Tags className="size-5" />} title="Logical Names Explorer" subtitle="Copy logical names for tables, columns, relationships, choices, forms, tabs, sections, grids, controls and web resources." actions={<Button size="sm" variant="outline" onClick={() => setLogicalFirst(!logicalFirst)}>{logicalFirst ? 'Show display names' : 'Show logical names'}</Button>} />}
       <div className={cn('flex flex-wrap items-center gap-2 border-b border-border', compact ? 'p-2' : 'px-4 py-2')}>
         <Tabs<Tab>
           value={tab}
@@ -106,7 +106,7 @@ export default function LogicalNameExplorer({ compact }: FeatureProps) {
               ]) as { value: Tab; label: string }[]}
         />
         {(needsEntity || tab === 'choices') && <div className="w-48"><EntityPicker value={entity} onChange={setEntity} placeholder={tab === 'choices' ? 'Table (empty = global)' : 'Table'} /></div>}
-        <SearchInput value={q} onChange={setQ} className="w-56" />
+        <SearchInput value={q} onChange={setQ} placeholder="Search display or logical name" className="w-64" />
         {compact && <Button size="xs" variant="ghost" onClick={() => setLogicalFirst(!logicalFirst)}>{logicalFirst ? 'Display names' : 'Logical names'}</Button>}
       </div>
       {data.loading ? <LoadingState /> : data.error ? <ErrorState error={data.error} onRetry={data.reload} /> : needsEntity && !entity ? <EmptyState title="Pick a table" /> : (
