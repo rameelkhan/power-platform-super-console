@@ -7,7 +7,7 @@ PPSC is a Manifest V3 extension for Chromium browsers (Google Chrome, Microsoft 
 | | |
 |---|---|
 | Stack | TypeScript · React 18 · Vite 5 · Tailwind 3 · shadcn-style components (Radix) · Lucide · Zustand · Monaco · Zod · Vitest + RTL |
-| Package | `release/ppsc-1.0.0.zip` · unpacked build in `dist/` |
+| Package | `release/ppsc-2026.12.18.zip` · unpacked build in `dist/` |
 | Tests | 241 automated tests (mocked Dataverse) — see [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md) |
 
 ## Tools
@@ -31,7 +31,7 @@ Global search: **Ctrl/⌘+K**. Browser shortcuts: Ctrl+Shift+P (console), Alt+Sh
 npm install
 npm run build        # icons + typecheck + vite builds → dist/
 npm test             # 241 tests
-npm run package      # build + release/ppsc-1.0.0.zip
+npm run package      # build + release/ppsc-2026.12.18.zip
 ```
 
 Install (end users): [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/power-platform-super-cons/gfekilnhcilmpcahkennjdnjlnmbpgmn). The Chrome Web Store listing is in review. For development builds only: load `dist/` unpacked from `chrome://extensions` / `edge://extensions`. Then open any Dynamics 365 / model-driven app page and click the PPSC icon. Details: [docs/INSTALLATION.md](docs/INSTALLATION.md).

@@ -30,7 +30,7 @@ Run: `npm test` (Vitest 2.1.9, jsdom). Date: 2026-12-03. Node 24.19.
       Tests  241 passed (241)
 ```
 
-Static checks: `npm run typecheck` (strict tsc) passes; `npm run lint` passes with 0 problems. `npm run build` and `npm run package` succeed (`release/ppsc-1.0.0.zip`, 152 files, zip integrity verified).
+Static checks: `npm run typecheck` (strict tsc) passes; `npm run lint` passes with 0 problems. `npm run build` and `npm run package` succeed (`release/ppsc-2026.12.18.zip`, 152 files, zip integrity verified).
 
 ## Coverage by spec area
 | Spec test area | Suite(s) |
