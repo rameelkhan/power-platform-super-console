@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, Copy, Database, Eraser, ExternalLink, Fingerprint, FileSearch, GripVertical, Hash, Languages, List, Maximize2, Moon, PictureInPicture2, RefreshCw, ScanSearch, Send, ShieldCheck, Star, Stethoscope, Sun, Tags, UserCheck, Variable, Bug, Wand2, Zap } from 'lucide-react';
+import { ArrowLeft, Check, CircleHelp, ChevronLeft, ChevronRight, Copy, Database, Eraser, ExternalLink, Fingerprint, FileSearch, GripVertical, Hash, Languages, List, Maximize2, Moon, PictureInPicture2, RefreshCw, ScanSearch, Send, ShieldCheck, Star, Stethoscope, Sun, Tags, UserCheck, Variable, Bug, Wand2, Zap } from 'lucide-react';
 import { useAppStore } from '../../ui/state/appStore';
 import { useActiveEnv, useActiveImpersonation } from '../../ui/hooks/useEnv';
 import { FEATURES, FEATURE_MAP } from '../../ui/features/registry';
@@ -11,6 +11,8 @@ import { ContextChip, EnvironmentSelector, EnvTypeBadge, ImpersonationBanner, Pr
 import { EmptyState, LoadingState } from '../../ui/components/common';
 import { useLogicalNameToggle } from '../../ui/features/logicalNames/LogicalNameDisplayMode';
 import { cn } from '../../ui/lib/cn';
+import { DEFAULT_POPUP_FAVORITES } from '../../shared/types/settings';
+import { HELP_GUIDE_URL } from '../../shared/utils/url';
 import { sendBackground } from '../../shared/dataverse/transport';
 import { resolveTargetTabId } from './target';
 
@@ -98,7 +100,8 @@ export function PopupApp({ detached = false }: { detached?: boolean }) {
     { id: 'toggle-ln', label: 'Logical Names (Toggle)', icon: Languages, run: () => ln.toggle(), needs: 'crm', active: !!ln.enabled, busy: ln.busy },
     { id: 'all-attributes', label: 'All Attributes', icon: Database, panel: 'all-attributes', needs: 'record' },
     { id: 'form-inspector', label: 'Form Inspector', icon: ScanSearch, panel: 'form-inspector', needs: 'crm' },
-    { id: 'god-mode', label: 'GOD Mode', icon: Zap, panel: 'god-mode', needs: 'crm', active: !!god.enabled },
+    // One click in the popup: all three options (show all, make optional, enable all). Click again to restore. The full console keeps the option panel.
+    { id: 'god-mode', label: 'GOD Mode', icon: Zap, run: () => god.apply(!god.enabled), needs: 'crm', active: !!god.enabled, busy: god.busy },
     { id: 'access-checker', label: 'Access Checker', icon: ShieldCheck, panel: 'access-checker', needs: 'env' },
     { id: 'env-vars', label: 'Environment Variables', icon: Variable, panel: 'env-vars', needs: 'env' },
     { id: 'plugin-traces', label: 'Plugin Trace Logs', icon: Bug, panel: 'plugin-traces', needs: 'env' },
@@ -124,7 +127,8 @@ export function PopupApp({ detached = false }: { detached?: boolean }) {
   const byId = new Map(actions.map((a) => [a.id, a]));
   const byLabel = (x: string, y: string) => byId.get(x)!.label.localeCompare(byId.get(y)!.label, undefined, { sensitivity: 'base' });
   // Alphabetical until the user customises them; afterwards their own order is kept.
-  const storedFavorites = settings.popupFavorites.filter((id) => byId.has(id));
+  // Until the user changes them, the favourites are the built-in set (alphabetical), whatever an older version stored.
+  const storedFavorites = (settings.popupFavoritesCustomized ? settings.popupFavorites : [...DEFAULT_POPUP_FAVORITES]).filter((id) => byId.has(id));
   const favorites = settings.popupFavoritesCustomized ? storedFavorites : [...storedFavorites].sort(byLabel);
   // "All tools" is always alphabetical.
   const others = actions.filter((a) => !favorites.includes(a.id)).sort((x, y) => byLabel(x.id, y.id));
@@ -222,6 +226,7 @@ export function PopupApp({ detached = false }: { detached?: boolean }) {
           <span className="truncate text-[12px] text-muted-foreground">Power Platform Super Console</span>
         </div>
         <div className="ml-auto flex items-center gap-1">
+          <Button size="iconSm" variant="ghost" title="Help guide (opens in a new tab)" aria-label="Help guide" onClick={() => void sendBackground({ type: 'navigate', url: HELP_GUIDE_URL, newTab: true })}><CircleHelp /></Button>
           <Button size="iconSm" variant="ghost" title="Refresh context and identity" onClick={() => void refreshAll()}><RefreshCw className={cn(loading && 'animate-spin')} /></Button>
           <Button size="iconSm" variant="ghost" title="Connection diagnostics" onClick={() => setPanel('diagnostics')}><Stethoscope /></Button>
           {!detached && <Button size="iconSm" variant="ghost" title="Pop out into a resizable window" onClick={() => void popOut()}><PictureInPicture2 /></Button>}

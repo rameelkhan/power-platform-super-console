@@ -1,5 +1,7 @@
 import * as React from 'react';
-import { Bell, ChevronsLeft, ChevronsRight, Home, Moon, RefreshCw, Search, Sun, UserCheck, X } from 'lucide-react';
+import { sendBackground } from '../../shared/dataverse/transport';
+import { HELP_GUIDE_URL } from '../../shared/utils/url';
+import { Bell, ChevronsLeft, CircleHelp, ChevronsRight, Home, Moon, RefreshCw, Search, Sun, UserCheck, X } from 'lucide-react';
 import { CATEGORIES, FEATURES, FEATURE_MAP } from '../features/registry';
 import { useAppStore } from '../state/appStore';
 import { useActiveEnv, useActiveImpersonation } from '../hooks/useEnv';
@@ -198,6 +200,7 @@ export function ConsoleShell() {
           {authName && <span className="hidden text-muted-foreground lg:inline" title="Authenticated Dataverse user">Signed in as <span className="font-medium text-foreground">{authName}</span></span>}
           {imp && <Badge variant="impersonation"><UserCheck className="size-3" /> as {imp.target.fullname}</Badge>}
           {settings.readOnlyMode && <Badge variant="outline">Read-only</Badge>}
+          <Button size="iconSm" variant="ghost" title="Help guide (opens in a new tab)" aria-label="Help guide" onClick={() => void sendBackground({ type: 'navigate', url: HELP_GUIDE_URL, newTab: true })}><CircleHelp /></Button>
           <Button size="iconSm" variant="ghost" title="Refresh CRM context" onClick={() => void refresh()}><RefreshCw /></Button>
           <Button size="iconSm" variant="ghost" title="Toggle theme" onClick={() => void updateSettings({ theme: settings.theme === 'dark' ? 'light' : 'dark' })}>{settings.theme === 'dark' ? <Sun /> : <Moon />}</Button>
           <div className="relative">

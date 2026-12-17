@@ -108,14 +108,18 @@ export const EnvironmentService = {
     const id = normalizeOrigin(origin);
     const existing = list.find((e) => e.id === id);
     if (existing) {
+      // Auto-detected environments were once named after the org's unique name (e.g. "unq479a…"): use the URL instead.
+      const hostName = id.replace('https://', '').split('.')[0];
+      const fixName = existing.autoDetected && existing.uniqueName && existing.name === existing.uniqueName ? hostName : existing.name;
       const updated: DataverseEnvironment = {
         ...existing,
+        name: fixName,
         organizationId: details.organizationId ?? existing.organizationId,
         uniqueName: details.uniqueName ?? existing.uniqueName,
         lastAppId: details.appId ?? existing.lastAppId,
       };
       // Avoid storage writes (and the change events they trigger) when nothing changed.
-      if (updated.organizationId === existing.organizationId && updated.uniqueName === existing.uniqueName && updated.lastAppId === existing.lastAppId) return existing;
+      if (updated.name === existing.name && updated.organizationId === existing.organizationId && updated.uniqueName === existing.uniqueName && updated.lastAppId === existing.lastAppId) return existing;
       await StorageService.set(StorageKeys.environments, list.map((e) => (e.id === id ? updated : e)));
       return updated;
     }

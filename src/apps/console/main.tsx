@@ -5,6 +5,7 @@ import { useAppStore } from '../../ui/state/appStore';
 import { useThemeClass } from '../../ui/hooks/useShortcuts';
 import { ConsoleShell } from '../../ui/layout/ConsoleShell';
 import { Toaster } from '../../ui/components/Toaster';
+import { ActivityBar } from '../../ui/components/ActivityBar';
 import { LoadingState } from '../../ui/components/common';
 
 function App() {
@@ -18,6 +19,7 @@ function App() {
   return (
     <>
       <ConsoleShell />
+      <ActivityBar />
       <Toaster />
     </>
   );

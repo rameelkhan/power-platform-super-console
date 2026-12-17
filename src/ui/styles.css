@@ -105,3 +105,8 @@ body {
 svg.lucide {
   stroke-width: 1.75;
 }
+
+@keyframes ppsc-slide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}

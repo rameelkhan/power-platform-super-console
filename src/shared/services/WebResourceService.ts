@@ -40,6 +40,27 @@ export interface CodeSnapshot {
   at: string;
 }
 
+/** Prefixes of web resources that Microsoft's solutions generate (the platform, Dynamics apps, Power Pages, controls). */
+const MICROSOFT_NAME = /^\/?(msdyn_|msdynce_|msdyncrm_|msdynmkt_|msdyusd_|msft_|mscrm_|microsoft[._]|ms_|msfp_|mspp_|mspcat_|adx_|cc_mscrmcontrols|mscrmcontrols|clientglobalcontext)/i;
+
+/**
+ * Why a web resource must not be edited, or undefined when it can be. Managed components (from a managed solution) and
+ * Microsoft-generated code are STRICTLY read-only: the editor is locked and the service refuses to write them.
+ */
+export function readOnlyReason(w: Pick<WebResourceSummary, 'name' | 'ismanaged' | 'iscustomizable'>): string | undefined {
+  if (w.ismanaged) return 'This is a managed component (it comes from a managed solution), so it cannot be edited here.';
+  if (MICROSOFT_NAME.test(w.name ?? '')) return 'This is Microsoft-generated code, so it cannot be edited here.';
+  if (w.iscustomizable && w.iscustomizable.Value === false) return 'This web resource is marked as not customizable, so it cannot be edited here.';
+  return undefined;
+}
+
+export class ReadOnlyWebResourceError extends Error {
+  constructor(reason: string) {
+    super(reason);
+    this.name = 'ReadOnlyWebResourceError';
+  }
+}
+
 export function hashContent(s: string): string {
   let h = 5381;
   for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
@@ -67,6 +88,8 @@ export const WebResourceService = {
   /** Save (not publish) new content. A version snapshot of the server content is taken first. */
   async save(client: DataverseClient, id: string, newContent: string, opts: { snapshotReason?: string } = {}): Promise<void> {
     const current = await WebResourceService.getContent(client, id);
+    const locked = readOnlyReason(current.summary);
+    if (locked) throw new ReadOnlyWebResourceError(locked);
     await WebResourceService.addSnapshot({
       id: newId(),
       webResourceId: normalizeGuid(id),
@@ -80,6 +103,11 @@ export const WebResourceService = {
   },
 
   async publish(client: DataverseClient, ids: string[]): Promise<void> {
+    for (const id of ids) {
+      const s = (await WebResourceService.getContent(client, id)).summary;
+      const locked = readOnlyReason(s);
+      if (locked) throw new ReadOnlyWebResourceError(locked);
+    }
     await MetadataService.publish(client, { webResourceIds: ids.map(normalizeGuid) });
   },
 

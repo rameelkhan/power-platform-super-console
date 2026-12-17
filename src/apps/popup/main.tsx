@@ -4,6 +4,7 @@ import '../../ui/styles.css';
 import { useAppStore } from '../../ui/state/appStore';
 import { useThemeClass } from '../../ui/hooks/useShortcuts';
 import { Toaster } from '../../ui/components/Toaster';
+import { ActivityBar } from '../../ui/components/ActivityBar';
 import { LoadingState } from '../../ui/components/common';
 import { SettingsService } from '../../shared/services/SettingsService';
 import { StorageKeys, StorageService } from '../../shared/storage/StorageService';
@@ -46,6 +47,7 @@ function App() {
   return (
     <>
       <PopupApp detached={IS_DETACHED} />
+      <ActivityBar compact />
       <Toaster compact />
     </>
   );

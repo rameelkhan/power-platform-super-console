@@ -71,6 +71,8 @@ export interface TransportRequest {
   binaryResponse?: boolean;
   /** Send from the service worker, never through a CRM tab (impersonation 'extension-worker'). */
   forceDirect?: boolean;
+  /** Never send cookies (temporary connections must not touch or use the browser's sessions). */
+  omitCredentials?: boolean;
 }
 
 export interface TransportResponse {
@@ -81,7 +83,7 @@ export interface TransportResponse {
   bodyBase64?: string;
   durationMs: number;
   /** How the request travelled: via a CRM tab (session cookies), direct, or bearer token. */
-  via: 'tab-proxy' | 'content-script' | 'direct' | 'entra-token';
+  via: 'tab-proxy' | 'content-script' | 'direct' | 'entra-token' | 'temp-token';
   /** Human-readable trail of transport attempts (path, tab, ms, outcome). */
   diagnostics?: string[];
   networkError?: string;

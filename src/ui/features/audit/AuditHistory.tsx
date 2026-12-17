@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { DatePicker } from '../../components/DatePicker';
 import { Download, History, Loader2 } from 'lucide-react';
 import type { FeatureProps } from '../types';
 import { useAsync, useClient } from '../../hooks/useEnv';
@@ -138,8 +139,8 @@ export default function AuditHistory({ params }: FeatureProps) {
         <Field label="Operation" className="w-32">
           <Select value={op} onChange={(e) => setOp(e.target.value)}><option value="">Any</option>{Object.entries(AUDIT_OPERATIONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
         </Field>
-        <Field label="From" className="w-44"><Input type="datetime-local" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
-        <Field label="To" className="w-44"><Input type="datetime-local" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+        <Field label="From" className="w-44"><DatePicker withTime value={from} onChange={setFrom} ariaLabel="From" className="w-full" /></Field>
+        <Field label="To" className="w-44"><DatePicker withTime value={to} onChange={setTo} ariaLabel="To" className="w-full" /></Field>
       </FilterPanel>
       {error ? <ErrorState error={error} /> : loading && !source.length ? <LoadingState label="Retrieving audit history…" /> : (
         <>

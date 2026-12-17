@@ -31,7 +31,7 @@ export async function proxyFetch(req: TransportRequest): Promise<any> {
       method: req.method,
       headers: req.headers,
       body: req.method === 'GET' ? undefined : body,
-      credentials: 'include',
+      credentials: req.omitCredentials ? 'omit' : 'include',
       signal: ctrl.signal,
       cache: 'no-store',
       redirect: 'follow',

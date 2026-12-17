@@ -1,3 +1,4 @@
+import { Activity } from '../activity';
 import type {
   DataverseRequest,
   DataverseResponse,
@@ -82,6 +83,15 @@ export class DataverseClient {
   }
 
   async request<T = unknown>(req: DataverseRequest, internals: RequestInternals = {}): Promise<DataverseResponse<T>> {
+    const end = Activity.begin(req.operation ?? `${req.method} ${req.path.split('?')[0]}`);
+    try {
+      return await this.requestCore<T>(req, internals);
+    } finally {
+      end();
+    }
+  }
+
+  private async requestCore<T = unknown>(req: DataverseRequest, internals: RequestInternals = {}): Promise<DataverseResponse<T>> {
     const settings = await this.deps.getSettings();
     const url = this.resolveUrl(req.path);
     const isWrite = req.isWrite ?? req.method !== 'GET';
@@ -184,7 +194,7 @@ export class DataverseClient {
   }
 
   private async sendWithAbort(tr: TransportRequest, signal?: AbortSignal): Promise<TransportResponse> {
-    const opts = { preferTabId: this.deps.preferTabId, authStrategy: this.env.authStrategy, envId: this.env.id };
+    const opts = { preferTabId: this.deps.preferTabId, authStrategy: this.env.authStrategy, envId: this.env.authStrategy === 'temp-connection' ? this.env.tempConnectionId ?? this.env.id : this.env.id };
     if (!signal) return this.deps.transport.send(this.env.url, tr, opts);
     return new Promise<TransportResponse>((resolve, reject) => {
       const onAbort = () => {

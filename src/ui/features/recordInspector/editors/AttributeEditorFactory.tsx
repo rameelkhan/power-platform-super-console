@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { DatePicker } from '../../../components/DatePicker';
 import { ChevronDown, FileUp, Image as ImageIcon, Loader2, Search, X } from 'lucide-react';
 import type { DataverseClient } from '../../../../shared/dataverse/DataverseClient';
 import type { EditorAttribute, EditorValue, FileValue, LookupValue } from '../../../../shared/services/recordEditor/types';
@@ -113,7 +114,7 @@ export function DateAttributeEditor({ attr, value, onChange, invalid, autoFocus 
   if (attr.kind === 'date') {
     return (
       <div className="flex items-center gap-1.5">
-        <Input type="date" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value || null)} className={cn('w-44', invalid && 'border-destructive')} autoFocus={autoFocus} aria-label={attr.logicalName} />
+        <DatePicker value={(value as string) ?? ''} onChange={(v) => onChange(v || null)} className={cn('w-44', invalid && '[&>button]:border-destructive')} autoFocus={autoFocus} ariaLabel={attr.logicalName} />
         <Badge variant="outline">{attr.dateTimeBehavior === 'DateOnly' ? 'Date only' : 'Date (user local)'}</Badge>
       </div>
     );
@@ -121,13 +122,13 @@ export function DateAttributeEditor({ attr, value, onChange, invalid, autoFocus 
   const tzi = attr.dateTimeBehavior === 'TimeZoneIndependent';
   return (
     <div className="flex items-center gap-1.5">
-      <Input
-        type="datetime-local"
+      <DatePicker
+        withTime
         value={tzi ? isoToWallClockInput(value as string | null) : isoToLocalInput(value as string | null)}
-        onChange={(e) => onChange(tzi ? wallClockInputToIso(e.target.value) : localInputToIso(e.target.value))}
-        className={cn('w-56', invalid && 'border-destructive')}
+        onChange={(v) => onChange(tzi ? wallClockInputToIso(v) : localInputToIso(v))}
+        className={cn('w-56', invalid && '[&>button]:border-destructive')}
         autoFocus={autoFocus}
-        aria-label={attr.logicalName}
+        ariaLabel={attr.logicalName}
       />
       <Badge variant="outline" title={tzi ? 'Stored without time-zone conversion' : 'Shown in your local time, stored as UTC'}>{tzi ? 'TZ independent' : `Local (${Intl.DateTimeFormat().resolvedOptions().timeZone})`}</Badge>
     </div>

@@ -3,7 +3,7 @@ import type { BackgroundMessage, MessageResult } from '../types/messages';
 
 export interface TransportOptions {
   preferTabId?: number;
-  authStrategy: 'browser-session' | 'entra-pkce';
+  authStrategy: 'browser-session' | 'entra-pkce' | 'temp-connection';
   envId: string;
 }
 

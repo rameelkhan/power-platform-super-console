@@ -4,7 +4,7 @@ export const ENVIRONMENT_TYPE_COLORS: Record<EnvironmentType, string> = {
   DEV: '#22c55e',
   TEST: '#3b82f6',
   UAT: '#f97316',
-  STG: '#eab308',
+  STG: '#d946ef',
   PROD: '#ef4444',
   OTHER: '#8b5cf6',
 };
@@ -23,7 +23,9 @@ export interface DataverseEnvironment {
   /** Last app id seen for this environment (used for navigation URLs). */
   lastAppId?: string;
   /** Auth strategy used for API calls. */
-  authStrategy: 'browser-session' | 'entra-pkce';
+  authStrategy: 'browser-session' | 'entra-pkce' | 'temp-connection';
+  /** temp-connection only: id of the in-memory connection held by the service worker (never persisted). */
+  tempConnectionId?: string;
   /** Optional Entra app registration (public client) for entra-pkce. Not a secret. */
   entraClientId?: string;
   entraTenantId?: string;

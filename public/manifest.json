@@ -53,6 +53,7 @@
     "https://*.appsplatform.us/*",
     "https://login.microsoftonline.com/*"
   ],
+  "optional_host_permissions": ["https://*/*"],
   "sandbox": {
     "pages": ["sandbox.html"]
   },

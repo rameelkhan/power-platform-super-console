@@ -33,7 +33,7 @@ function EnvForm({ initial, onDone }: { initial?: DataverseEnvironment; onDone: 
     type: initial?.type,
     color: initial?.color,
     apiVersion: initial?.apiVersion ?? 'v9.2',
-    authStrategy: initial?.authStrategy ?? 'browser-session',
+    authStrategy: (initial?.authStrategy === 'entra-pkce' ? 'entra-pkce' : 'browser-session'),
     entraClientId: initial?.entraClientId ?? '',
     entraTenantId: initial?.entraTenantId ?? '',
     readOnly: initial?.readOnly ?? false,

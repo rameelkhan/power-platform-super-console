@@ -10,6 +10,7 @@
  */
 import { proxyFetch, abortInWorld } from './proxyFetch';
 import { entraSignIn, entraSignOut, entraStatus, getAccessToken } from './entraAuth';
+import { TempAuth } from './tempAuth';
 import * as page from '../injected/pageFunctions';
 import { EnvironmentService } from '../shared/services/EnvironmentService';
 import { StorageKeys, StorageService } from '../shared/storage/StorageService';
@@ -72,6 +73,22 @@ async function dvFetch(msg: Extract<BackgroundMessage, { type: 'dv.fetch' }>): P
   const req: TransportRequest = msg.request;
   const reqOrigin = normalizeOrigin(req.url);
   if (reqOrigin !== normalizeOrigin(msg.envUrl)) throw new Error('Refusing to send a Dataverse request to a different origin than the environment.');
+
+  // Temporary connection (connection string): its own bearer token, sent from the worker with no cookies at all, so the
+  // browser's signed-in session is neither used nor changed. Never falls back to the browser session.
+  if (msg.authStrategy === 'temp-connection') {
+    const token = msg.envId ? await TempAuth.token(msg.envId) : null;
+    if (!token) {
+      return { status: 401, statusText: 'Temporary connection ended', headers: {}, bodyText: JSON.stringify({ error: { code: 'PPSC_TEMP_CONNECTION_ENDED', message: 'The temporary connection is no longer active. Connect again.' } }), durationMs: 0, via: 'temp-token' };
+    }
+    inflight.set(req.requestId, 'sw');
+    try {
+      const r = await proxyFetch({ ...req, omitCredentials: true, headers: { ...req.headers, Authorization: `Bearer ${token}` } });
+      return { ...r, via: 'temp-token' };
+    } finally {
+      inflight.delete(req.requestId);
+    }
+  }
 
   // Strategy: Entra token (if configured & signed in) → CRM tab proxy → direct.
   if (msg.authStrategy === 'entra-pkce' && msg.envId) {
@@ -183,7 +200,10 @@ async function clearImpersonationRule(envUrl?: string): Promise<void> {
 /** Last working path per tab (memory only; lost on worker restart, which is fine). */
 const tabTransport = new Map<number, { path: 'content' | 'inject'; at: number }>();
 const TRANSPORT_CACHE_MS = 60_000;
-chrome.tabs.onRemoved.addListener((id) => tabTransport.delete(id));
+chrome.tabs.onRemoved.addListener((id) => {
+  tabTransport.delete(id);
+  void TempAuth.clearForTab(id); // closing the tool tab ends its temporary connections
+});
 chrome.tabs.onUpdated.addListener((id, change) => { if (change.status === 'loading') tabTransport.delete(id); });
 
 /** Resolve within `ms` or reject with a timeout marker (stuck tabs must not block the chain). */
@@ -382,7 +402,6 @@ async function pageContext(tabId?: number): Promise<CrmPageContext> {
     await EnvironmentService.upsertDetected(base.origin, {
       organizationId: ctx.organizationId,
       uniqueName: ctx.organizationUniqueName,
-      name: ctx.organizationUniqueName,
       appId: ctx.appId,
     });
     return ctx;
@@ -593,6 +612,7 @@ chrome.runtime.onInstalled.addListener(() => {
   void injectIntoOpenTabs();
 });
 chrome.runtime.onStartup.addListener(() => {
+  void TempAuth.clear(); // temporary connections never outlive the browser session
   createMenus();
   void refreshAllBadges();
 });
@@ -655,6 +675,13 @@ async function handle(msg: BackgroundMessage, sender: chrome.runtime.MessageSend
       const env = (await EnvironmentService.list()).find((e) => e.id === msg.envId);
       return { strategy: env?.authStrategy ?? 'browser-session', ...(await entraStatus(msg.envId)) };
     }
+    case 'conn.start':
+      return TempAuth.start(msg.connectionString, { ownerTabId: msg.ownerTabId ?? sender.tab?.id, interactive: msg.interactive });
+    case 'conn.poll':
+      return TempAuth.poll(msg.id);
+    case 'conn.clear':
+      await TempAuth.clear(msg.id);
+      return true;
     case 'content.detected':
       if (sender.tab?.id !== undefined) await updateBadge(sender.tab.id, msg.url);
       return true;

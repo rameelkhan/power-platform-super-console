@@ -27,6 +27,8 @@ import { EnvTypeBadge } from '../../components/EnvironmentWidgets';
 import { DataTable } from '../../components/DataTable';
 import { useConfirm } from '../../components/Dialog';
 import { cn } from '../../lib/cn';
+import { TempConnectionPanel, type TempConnectionHandle } from '../../components/TempConnectionPanel';
+import { TempConnectionClient } from '../../../shared/services/connection/TempConnectionClient';
 import { AttributesStep, FiltersStep, IdentityStep, LookupsStep } from './TableSteps';
 
 type StepId = 'connections' | 'mode' | 'tables' | 'attributes' | 'filters' | 'lookups' | 'identity' | 'sequence' | 'preview' | 'execute' | 'results';
@@ -99,9 +101,19 @@ export default function DataMigrator(_: FeatureProps) {
   const [source, setSource] = React.useState<ConnectionInfo | null>(null);
   const [target, setTarget] = React.useState<ConnectionInfo | null>(null);
   const [targetUrl, setTargetUrl] = React.useState('');
+  // Temporary connection-string connections (memory only; see TempConnectionPanel).
+  const [sourceTemp, setSourceTemp] = React.useState<TempConnectionHandle | null>(null);
+  const [targetTemp, setTargetTemp] = React.useState<TempConnectionHandle | null>(null);
+  const [endTempAfter, setEndTempAfter] = React.useState(true);
   const [current, setCurrent] = React.useState<string>('');
   const [fileInfo, setFileInfo] = React.useState<{ name: string; validation: FileValidation } | null>(null);
   const [fileRecords, setFileRecords] = React.useState<Map<string, MigrationRecord[]> | null>(null);
+
+  React.useEffect(() => {
+    const drop = () => { for (const h of [sourceTemp, targetTemp]) if (h) void TempConnectionClient.clear(h.state.id); };
+    window.addEventListener('pagehide', drop);
+    return () => window.removeEventListener('pagehide', drop);
+  }, [sourceTemp, targetTemp]);
 
   const sourceClient = React.useMemo<DataverseClient | null>(() => (source ? TargetConnectionService.client(source.env) : null), [source]);
   const targetClient = React.useMemo<DataverseClient | null>(() => (target ? TargetConnectionService.client(target.env) : null), [target]);
@@ -127,6 +139,7 @@ export default function DataMigrator(_: FeatureProps) {
     setter(await TargetConnectionService.validate(env, temporary));
   }, []);
   React.useEffect(() => {
+    if (sourceTemp) return; // a connection-string source replaces the active environment
     if (activeEnv && (!source || source.env.id !== activeEnv.id)) void validateConn(activeEnv, false, setSource);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeEnv?.id]);
@@ -236,6 +249,12 @@ export default function DataMigrator(_: FeatureProps) {
       setRunning(false);
       setPhase('');
       controllerRef.current = null;
+      if (!opts.dryRun && endTempAfter && (sourceTemp || targetTemp)) {
+        for (const h of [sourceTemp, targetTemp]) if (h) await TempConnectionClient.clear(h.state.id);
+        if (targetTemp) { setTargetTemp(null); setTarget(null); }
+        if (sourceTemp) { setSourceTemp(null); setSource(null); }
+        notify({ tone: 'info', title: 'Temporary connection ended', message: 'Its sign-in was discarded after the migration.' });
+      }
     }
   };
 
@@ -299,11 +318,28 @@ export default function DataMigrator(_: FeatureProps) {
       case 'connections':
         return (
           <div className="grid gap-3 lg:grid-cols-2">
-            <ConnectionCard role="Source" info={source} onValidate={() => activeEnv && void validateConn(activeEnv, false, setSource)}>
-              <div className="text-xs text-muted-foreground">The source is the currently connected environment (change it with the environment selector in the header).</div>
+            <ConnectionCard role="Source" info={source} onValidate={() => source && void validateConn(source.env, source.temporary, setSource)}>
+              {sourceTemp ? (
+                <TempConnectionPanel label="Source" connected={sourceTemp} onConnected={() => undefined} onDisconnected={() => { setSourceTemp(null); if (activeEnv) void validateConn(activeEnv, false, setSource); }} />
+              ) : (
+                <div className="space-y-2">
+                  <div className="text-xs text-muted-foreground">The source is the currently connected environment (change it with the environment selector in the header), or sign in to another one with a connection string.</div>
+                  <details className="rounded-md border border-border p-2"><summary className="cursor-pointer text-xs font-medium">Use a connection string for the source</summary>
+                    <div className="pt-2"><TempConnectionPanel label="Source" connected={null} onConnected={(h) => { setSourceTemp(h); void validateConn(h.env, true, setSource); }} /></div>
+                  </details>
+                </div>
+              )}
             </ConnectionCard>
-            <ConnectionCard role="Target" info={target} onValidate={() => target && void connectTarget(target.env, target.temporary)} onDisconnect={() => setTarget(null)}>
+            <ConnectionCard role="Target" info={target} onValidate={() => target && void connectTarget(target.env, target.temporary)} onDisconnect={() => { if (targetTemp) void TempConnectionClient.clear(targetTemp.state.id); setTargetTemp(null); setTarget(null); }}>
               <div className="space-y-2 border-t border-border pt-2">
+                {targetTemp ? (
+                  <TempConnectionPanel label="Target" connected={targetTemp} onConnected={() => undefined} onDisconnected={() => { setTargetTemp(null); setTarget(null); }} />
+                ) : (
+                  <details className="rounded-md border border-border p-2"><summary className="cursor-pointer text-xs font-medium">Connect with a connection string (client id + secret, or user + password / MFA)</summary>
+                    <div className="pt-2"><TempConnectionPanel label="Target" connected={null} onConnected={(h) => { setTargetTemp(h); void connectTarget(h.env, true); }} /></div>
+                  </details>
+                )}
+                {(sourceTemp || targetTemp) && <Checkbox checked={endTempAfter} onChange={setEndTempAfter} label="End the temporary connection(s) when the migration finishes" />}
                 <Field label="Saved environment">
                   <Select value="" onChange={(e) => { const env = environments.find((x) => x.id === e.target.value); if (env) void connectTarget(env, false); }}>
                     <option value="">— choose a saved environment —</option>

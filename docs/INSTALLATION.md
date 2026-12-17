@@ -1,22 +1,21 @@
 # Installation
 
 ## Requirements
-- Google Chrome 116+ (or Microsoft Edge 116+, Chromium based).
+- Microsoft Edge 116+ or Google Chrome 116+ (Chromium based).
 - Access to a Dataverse / Dynamics 365 environment with a normal user account.
 
-## Install from the ZIP
-1. Extract `release/ppsc-1.0.0.zip` to a permanent folder (Chrome loads it from there).
-2. Open `chrome://extensions` (Edge: `edge://extensions`).
-3. Enable **Developer mode** (top right).
-4. Click **Load unpacked** and select the extracted folder (the one containing `manifest.json`).
-5. Pin **Power Platform Super Console** from the extensions menu.
+## Install
+**Microsoft Edge (available now):** open the [Power Platform Super Console page on the Microsoft Edge Add-ons store](https://microsoftedge.microsoft.com/addons/detail/power-platform-super-cons/gfekilnhcilmpcahkennjdnjlnmbpgmn), select **Get** and then **Add extension**, and pin the icon from the Extensions menu. Updates arrive automatically.
 
-## Install from source
+**Google Chrome:** the Chrome Web Store listing is in review. Until it is published, use Edge.
+
+## For developers (build and load from source)
+This is only for people building the extension themselves; end users do not need it.
 ```bash
 npm install
 npm run build
 ```
-Then **Load unpacked** → `dist/`. After rebuilding, click the reload icon on the PPSC card in `chrome://extensions`.
+Then open `chrome://extensions` (Edge: `edge://extensions`), enable **Developer mode**, choose **Load unpacked** and select `dist/`. After rebuilding, click the reload icon on the extension card.
 
 ## First run
 1. Open a model-driven app or Dynamics 365 page (e.g. `https://contoso-dev.crm.dynamics.com/main.aspx?...`) and sign in normally.

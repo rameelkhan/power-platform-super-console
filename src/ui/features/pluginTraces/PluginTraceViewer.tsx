@@ -1,14 +1,17 @@
 import * as React from 'react';
+import { DatePicker } from '../../components/DatePicker';
 import { Bug, Download, Loader2, RefreshCw } from 'lucide-react';
 import type { FeatureProps } from '../types';
 import { useAppStore } from '../../state/appStore';
 import { useAsync, useClient } from '../../hooks/useEnv';
-import { PluginTraceService, type PluginTrace, type TraceFilter } from '../../../shared/services/PluginTraceService';
+import { PluginTraceService, TRACE_LEVELS, type PluginTrace, type TraceFilter, type TraceLevel } from '../../../shared/services/PluginTraceService';
 import { ExportService } from '../../../shared/services/ExportService';
 import { formatDuration } from '../../../shared/utils/format';
-import { Badge, Button, Checkbox, Field, Input } from '../../components/ui/primitives';
+import { Badge, Button, Checkbox, Field, Input, Select } from '../../components/ui/primitives';
 import { CopyButton, EmptyState, ErrorState, FilterPanel, GuidText, KeyValueGrid, LoadingState, Notice, PanelHeader } from '../../components/common';
 import { DataTable } from '../../components/DataTable';
+import { useConfirm } from '../../components/Dialog';
+import { useActiveEnv } from '../../hooks/useEnv';
 import { cn } from '../../lib/cn';
 
 function TraceDetails({ t }: { t: PluginTrace }) {
@@ -48,6 +51,11 @@ function TraceDetails({ t }: { t: PluginTrace }) {
 export default function PluginTraceViewer({ compact }: FeatureProps) {
   const client = useClient();
   const notifyError = useAppStore((s) => s.notifyError);
+  const notify = useAppStore((s) => s.notify);
+  const env = useActiveEnv();
+  const { confirm, dialog } = useConfirm();
+  const [pendingLevel, setPendingLevel] = React.useState<TraceLevel | null>(null);
+  const [savingLevel, setSavingLevel] = React.useState(false);
   const [filter, setFilter] = React.useState<TraceFilter>({});
   const [applied, setApplied] = React.useState<TraceFilter>({});
   const [traces, setTraces] = React.useState<PluginTrace[]>([]);
@@ -56,6 +64,35 @@ export default function PluginTraceViewer({ compact }: FeatureProps) {
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<unknown>(null);
   const setting = useAsync(client && !compact ? () => PluginTraceService.settings(client) : null, [client]);
+
+  const applyLevel = async () => {
+    if (!client || pendingLevel === null) return;
+    const prod = env?.type === 'PROD';
+    const ok = await confirm({
+      title: `Set plug-in trace logging to ${TRACE_LEVELS[pendingLevel].label}?`,
+      confirmLabel: `Set to ${TRACE_LEVELS[pendingLevel].label}`,
+      typeToConfirm: prod && pendingLevel === 2 ? env!.name : undefined,
+      message: (
+        <div className="space-y-2 text-[13px]">
+          <p>This changes the setting for the <b>whole organization</b> ({env?.name}), for every user.</p>
+          <p>{TRACE_LEVELS[pendingLevel].hint}</p>
+          {prod && <p className="text-warning">This is a production environment. Prefer Exception, and set it back as soon as you have what you need.</p>}
+        </div>
+      ),
+    });
+    if (!ok) return;
+    setSavingLevel(true);
+    try {
+      const now = await PluginTraceService.setLevel(client, pendingLevel);
+      notify({ tone: now === pendingLevel ? 'success' : 'warning', title: now === pendingLevel ? `Trace logging is now ${TRACE_LEVELS[pendingLevel].label}` : 'The setting did not change', message: now === pendingLevel ? undefined : 'Dataverse kept the previous value. Check your privileges (System Administrator is needed).' });
+      setPendingLevel(null);
+      setting.reload();
+    } catch (e) {
+      notifyError('Could not change trace logging', e);
+    } finally {
+      setSavingLevel(false);
+    }
+  };
   const pageSize = compact ? 20 : 50;
 
   const load = React.useCallback(
@@ -116,15 +153,27 @@ export default function PluginTraceViewer({ compact }: FeatureProps) {
           }
         />
       )}
-      {setting.data?.level === 0 && <Notice tone="warning" className="mx-4 mt-2">Plug-in trace logging is <b>Off</b> for this organization. Enable it in System Settings → Customization to collect new traces.</Notice>}
+      {!compact && (
+        <div className="mx-4 mt-2 flex flex-wrap items-center gap-2 rounded-md border border-border p-2.5 text-[13px]" data-testid="trace-setting">
+          <span className="font-medium">Trace logging for this organization</span>
+          <Select value={String(pendingLevel ?? setting.data?.level ?? 0)} onChange={(e) => setPendingLevel(Number(e.target.value) as TraceLevel)} className="w-40" aria-label="Trace logging level" disabled={!setting.data || savingLevel}>
+            {([0, 1, 2] as TraceLevel[]).map((l) => <option key={l} value={l}>{TRACE_LEVELS[l].label}</option>)}
+          </Select>
+          <Button size="sm" disabled={!setting.data || pendingLevel === null || pendingLevel === setting.data.level || savingLevel} onClick={() => void applyLevel()}>{savingLevel && <Loader2 className="animate-spin" />} Apply</Button>
+          <span className="min-w-0 flex-1 text-xs text-muted-foreground">{TRACE_LEVELS[(pendingLevel ?? setting.data?.level ?? 0) as TraceLevel].hint}</span>
+        </div>
+      )}
+      {setting.data?.level === 0 && <Notice tone="warning" className="mx-4 mt-2">Plug-in trace logging is <b>Off</b> for this organization, so no new traces are collected. Choose <b>Exception</b> or <b>All</b> above.</Notice>}
+      {setting.data?.level === 2 && <Notice tone="info" className="mx-4 mt-2">Trace logging is set to <b>All</b>. Switch it back to <b>Exception</b> when you finish debugging.</Notice>}
+      {dialog}
       <FilterPanel onReset={() => { setFilter({}); setApplied({}); }} className={compact ? 'px-2' : undefined}>
         <Field label="Plugin type" className="w-56"><Input value={filter.typeName ?? ''} onChange={(e) => set({ typeName: e.target.value || undefined })} placeholder="contains…" /></Field>
         {!compact && <Field label="Message" className="w-28"><Input value={filter.messageName ?? ''} onChange={(e) => set({ messageName: e.target.value || undefined })} placeholder="Update" /></Field>}
         {!compact && <Field label="Entity" className="w-32"><Input value={filter.entity ?? ''} onChange={(e) => set({ entity: e.target.value || undefined })} placeholder="account" /></Field>}
         {!compact && <Field label="Correlation ID" className="w-72"><Input value={filter.correlationId ?? ''} onChange={(e) => set({ correlationId: e.target.value || undefined })} className="font-mono" /></Field>}
         {!compact && <Field label="Exception contains" className="w-48"><Input value={filter.exceptionText ?? ''} onChange={(e) => set({ exceptionText: e.target.value || undefined })} /></Field>}
-        {!compact && <Field label="From" className="w-44"><Input type="datetime-local" value={filter.from ?? ''} onChange={(e) => set({ from: e.target.value || undefined })} /></Field>}
-        {!compact && <Field label="To" className="w-44"><Input type="datetime-local" value={filter.to ?? ''} onChange={(e) => set({ to: e.target.value || undefined })} /></Field>}
+        {!compact && <Field label="From" className="w-44"><DatePicker withTime value={filter.from ?? ''} onChange={(v) => set({ from: v || undefined })} ariaLabel="From" className="w-full" /></Field>}
+        {!compact && <Field label="To" className="w-44"><DatePicker withTime value={filter.to ?? ''} onChange={(v) => set({ to: v || undefined })} ariaLabel="To" className="w-full" /></Field>}
         <div className="pb-1.5"><Checkbox checked={!!filter.onlyExceptions} onChange={(v) => set({ onlyExceptions: v || undefined })} label="Exceptions only" /></div>
         <Button size="sm" onClick={() => setApplied({ ...filter })}>Apply</Button>
       </FilterPanel>

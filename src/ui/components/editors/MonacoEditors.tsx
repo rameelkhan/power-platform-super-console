@@ -1,6 +1,7 @@
 import * as React from 'react';
 import Editor, { DiffEditor, type OnMount } from '@monaco-editor/react';
 import './monacoSetup';
+import { attachPortalModel } from './portalIntellisense';
 import { useAppStore } from '../../state/appStore';
 
 function useMonacoTheme() {
@@ -23,11 +24,13 @@ export interface CodeEditorHandle {
   format: () => Promise<void>;
 }
 
-export const CodeEditor = React.forwardRef<CodeEditorHandle, { value: string; onChange?: (v: string) => void; language?: string; readOnly?: boolean; height?: string | number; onSave?: () => void }>(
-  ({ value, onChange, language = 'javascript', readOnly, height = '100%', onSave }, ref) => {
+export const CodeEditor = React.forwardRef<CodeEditorHandle, { value: string; onChange?: (v: string) => void; language?: string; readOnly?: boolean; height?: string | number; onSave?: () => void; /** Power Pages IntelliSense (Liquid, FetchXML, /_api/ URLs, client API typings). */ portal?: boolean }>(
+  ({ value, onChange, language = 'javascript', readOnly, height = '100%', onSave, portal }, ref) => {
     const theme = useMonacoTheme();
     const editorRef = React.useRef<Parameters<OnMount>[0] | null>(null);
     const saveRef = React.useRef(onSave);
+    const detach = React.useRef<(() => void) | null>(null);
+    React.useEffect(() => () => { detach.current?.(); detach.current = null; }, []);
     saveRef.current = onSave;
     React.useImperativeHandle(ref, () => ({
       async format() {
@@ -44,6 +47,7 @@ export const CodeEditor = React.forwardRef<CodeEditorHandle, { value: string; on
         onMount={(ed, monaco) => {
           editorRef.current = ed;
           ed.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => saveRef.current?.());
+          if (portal) detach.current = attachPortalModel(ed.getModel(), language);
         }}
         options={{ ...baseOptions, readOnly }}
       />

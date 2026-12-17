@@ -34,6 +34,13 @@ export interface TraceFilter {
   onlyExceptions?: boolean;
 }
 
+export type TraceLevel = 0 | 1 | 2;
+export const TRACE_LEVELS: Record<TraceLevel, { label: string; hint: string }> = {
+  0: { label: 'Off', hint: 'Nothing is written. Existing logs stay until deleted.' },
+  1: { label: 'Exception', hint: 'Only runs that throw are logged. The normal setting for production.' },
+  2: { label: 'All', hint: 'Every plug-in and workflow-activity run is logged, including its trace text. For short debugging sessions: it fills storage quickly and slows busy environments.' },
+};
+
 export function buildTraceFilter(f: TraceFilter): string {
   const parts: string[] = [];
   if (f.typeName) parts.push(`contains(typename,${odataString(f.typeName)})`);
@@ -84,5 +91,14 @@ export const PluginTraceService = {
     const r = await client.get<{ value: any[] }>('organizations?$select=plugintracelogsetting');
     const level = r.value[0]?.plugintracelogsetting ?? 0;
     return { level, label: r.value[0]?.[`plugintracelogsetting${FORMATTED}`] ?? ['Off', 'Exception', 'All'][level] ?? String(level) };
+  },
+
+  /** Turn organization-wide plug-in trace logging Off (0), to Exception (1) or All (2). Returns the value read back. */
+  async setLevel(client: DataverseClient, level: TraceLevel): Promise<number> {
+    const r = await client.get<{ value: { organizationid: string }[] }>('organizations?$select=organizationid');
+    const id = r.value[0]?.organizationid;
+    if (!id) throw new Error('The organization record could not be found.');
+    await client.patch(`organizations(${normalizeGuid(id)})`, { plugintracelogsetting: level }, { operation: `Set plug-in trace logging to ${TRACE_LEVELS[level].label}`, headers: { 'If-Match': '*' } });
+    return (await PluginTraceService.settings(client)).level;
   },
 };

@@ -30,6 +30,10 @@ export const StorageKeys = {
   impersonationActive: 'ppsc.impersonation.active',
   secretVariables: 'ppsc.secretVariables',
   authTokens: 'ppsc.auth.tokens',
+  /** Code Studio IntelliSense: pasted typings and the type-check switch. */
+  portalIntellisense: 'ppsc.portal.intellisense',
+  /** session area: temporary connection-string connections (Power Pages Site Transfer, Data Migrator). Memory only. */
+  tempConnections: 'ppsc.temp.connections',
   logicalNamesEnabled: 'ppsc.logicalNamesEnabled',
   /** Record Inspector update history (attribute names + execution flags only, no values). */
   updateHistory: 'ppsc.updateHistory',

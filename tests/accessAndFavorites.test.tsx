@@ -123,13 +123,13 @@ describe('Popup favourites', () => {
   });
 
   it('persists favourites in settings with defaults', async () => {
-    expect(DEFAULT_SETTINGS.popupFavorites).toContain('clear-site-data');
+    expect(DEFAULT_SETTINGS.popupFavorites).toEqual(['audit-history', 'record-editor', 'fetchxml-builder', 'form-filler', 'god-mode', 'javascript', 'toggle-ln', 'option-sets', 'plugin-traces', 'portal-editor', 'record-cloner', 'table-automation', 'translations', 'user-settings']);
     await SettingsService.update({ popupFavorites: ['playground', 'copy-id'] });
     expect((await SettingsService.get()).popupFavorites).toEqual(['playground', 'copy-id']);
     expect(mergeSettings({ popupFavorites: 'nope' }).popupFavorites).toEqual(DEFAULT_SETTINGS.popupFavorites);
   });
 
-  it('shows favourites first, toggles stars in customize mode, and tiles are never disabled', async () => {
+  it('starts with the built-in favourites (alphabetical), then lets the user change them', async () => {
     (chrome.runtime.sendMessage as any).mockImplementation(async (msg: any) => {
       if (msg.type === 'page.context') return { ok: true, data: { tabId: 3, url: 'https://example.com', origin: 'https://example.com', isCrmPage: false, hasXrm: false } };
       if (msg.type === 'dv.fetch') return { ok: true, data: { status: 200, statusText: 'OK', headers: { 'content-type': 'application/json' }, bodyText: '{"UserId":"u","BusinessUnitId":"b","OrganizationId":"o"}', durationMs: 1, via: 'content-script' } };
@@ -137,30 +137,29 @@ describe('Popup favourites', () => {
     });
     await StorageService.set(StorageKeys.environments, [env]);
     await StorageService.set(StorageKeys.activeEnvironmentId, env.id);
+    // an older version stored a different, never-customised list: the built-in set still wins
     await SettingsService.update({ popupFavorites: ['playground', 'copy-id'] });
     await act(async () => { await useAppStore.getState().init('popup'); });
     render(<PopupApp />);
-    const all = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label')).filter(Boolean);
-    // not customised yet → favourites are alphabetical, then "All tools" (also alphabetical)
-    expect(all.indexOf('Copy Record ID')).toBeLessThan(all.indexOf('Web API Quick Request'));
-    expect(all.indexOf('Web API Quick Request')).toBeLessThan(all.indexOf('GOD Mode'));
-    const others = all.slice(all.indexOf('Web API Quick Request') + 1).filter((l) => !/^(Add|Remove|Move) /.test(l!));
-    expect(others).toEqual([...others].sort((a, b) => a!.localeCompare(b!, undefined, { sensitivity: 'base' })));
-    // record tools are clickable even without a CRM tab and explain what is missing
+    const names = () => screen.getAllByRole('button').map((b) => b.getAttribute('aria-label')).filter((l): l is string => !!l && !/^(Add|Remove|Move) /.test(l));
+    const all = names();
+    const favs = ['Audit History', 'Create / Update Record', 'FetchXML Builder', 'Form Data Filler', 'GOD Mode', 'JavaScript Manager', 'Logical Names (Toggle)', 'Option Set Explorer', 'Plugin Trace Logs', 'Power Pages Code Studio', 'Record Clone', 'Table Automation Explorer', 'Translation Manager', 'User Settings'];
+    const start = all.indexOf('Audit History');
+    expect(all.slice(start, start + favs.length)).toEqual(favs);
+    const others = all.slice(start + favs.length).filter((l) => !/^(Customize|Open full console|Refresh|Connection|Pop out|Toggle)/.test(l));
+    expect(others).toEqual([...others].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })));
+    // tiles are clickable even without a record and explain what is missing
     const copyBtn = screen.getByRole('button', { name: 'Copy Record ID' });
     expect(copyBtn).toBeEnabled();
     await act(async () => { fireEvent.click(copyBtn); });
     await waitFor(() => expect(useAppStore.getState().notifications.some((n) => /Open a record/.test(n.message ?? ''))).toBe(true));
-    // customize: add GOD Mode to favourites
+    // customise: add Access Checker; the first change saves the order the user was looking at and marks it customised
     fireEvent.click(screen.getByRole('button', { name: /Customize/ }));
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Add GOD Mode to favourites' })); });
-    // the first change saves the order the user was looking at (alphabetical) and marks it customised
-    await waitFor(async () => expect((await SettingsService.get()).popupFavorites).toEqual(['copy-id', 'playground', 'god-mode']));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Add Access Checker to favourites' })); });
+    await waitFor(async () => expect((await SettingsService.get()).popupFavorites).toEqual(['audit-history', 'record-editor', 'fetchxml-builder', 'form-filler', 'god-mode', 'javascript', 'toggle-ln', 'option-sets', 'plugin-traces', 'portal-editor', 'record-cloner', 'table-automation', 'translations', 'user-settings', 'access-checker']));
     expect((await SettingsService.get()).popupFavoritesCustomized).toBe(true);
     // from now on the user's own order is kept
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Move Web API Quick Request left' })); });
-    await waitFor(async () => expect((await SettingsService.get()).popupFavorites).toEqual(['playground', 'copy-id', 'god-mode']));
-    const after = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label')).filter(Boolean);
-    expect(after.indexOf('Web API Quick Request')).toBeLessThan(after.indexOf('Copy Record ID'));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Move User Settings left' })); });
+    await waitFor(async () => expect((await SettingsService.get()).popupFavorites.slice(12, 14)).toEqual(['user-settings', 'translations']));
   });
 });

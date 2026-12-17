@@ -15,7 +15,7 @@ export type PageOperation =
   | 'godModeState';
 
 export type BackgroundMessage =
-  | { type: 'dv.fetch'; envUrl: string; request: TransportRequest; preferTabId?: number; authStrategy?: 'browser-session' | 'entra-pkce'; envId?: string }
+  | { type: 'dv.fetch'; envUrl: string; request: TransportRequest; preferTabId?: number; authStrategy?: 'browser-session' | 'entra-pkce' | 'temp-connection'; envId?: string }
   | { type: 'dv.abort'; requestId: string }
   | { type: 'imp.rule.set'; envUrl: string; header: 'CallerObjectId' | 'MSCRMCallerID'; value: string }
   | { type: 'imp.rule.clear'; envUrl?: string }
@@ -31,6 +31,9 @@ export type BackgroundMessage =
   | { type: 'auth.signIn'; envId: string }
   | { type: 'auth.signOut'; envId: string }
   | { type: 'auth.status'; envId: string }
+  | { type: 'conn.start'; connectionString: string; interactive?: boolean; ownerTabId?: number }
+  | { type: 'conn.poll'; id: string }
+  | { type: 'conn.clear'; id?: string }
   | { type: 'content.detected'; url: string }
   | { type: 'ping' };
 

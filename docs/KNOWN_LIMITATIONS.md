@@ -44,6 +44,30 @@
 - Secure plug-in configuration is never retrieved; only its presence is shown.
 - Related-table flows are resolved from the already-loaded flow list; plug-ins and processes of related tables are not expanded.
 
+- Every component has an **Open in** column with the places it can be opened: the CRM record, the classic editor (workflows, business rules, actions, form editor), make.powerapps.com (table), make.powerautomate.com (flow, run history) and the admin center. make.powerapps.com / make.powerautomate.com / admin links need the Power Platform environment ID (detected from the organization, or set in Environments); without it only CRM / classic links are shown. Plug-in steps, types and assemblies have no maker page, so they open as CRM records.
+
+## Security role tools
+- Role assignment works on roles assigned **directly** to a user or team; roles a user inherits through teams are not copied. Teams that can hold roles are owner teams and Entra security / Microsoft 365 group teams (access teams cannot).
+- A role is only assigned from the target's own business unit. If that business unit has no copy of the role the item is reported as *No match in BU* and never assigned.
+- Table privileges are recognised from privilege names (`prv<Verb><table>`); privileges that do not belong to a table are listed under *Other privileges*. If the role-privilege table cannot be queried directly, *Table Permissions by Role* scans roles one by one (slower).
+
+## FetchXML ⇄ OData Converter
+- Inner joins become `$expand`, which behaves like an outer join; N:N links, conditions on joined tables, `distinct`, `page` and `$skip` have no direct equivalent and are reported as notes. Filtering through a navigation path (`parentaccountid/name eq 'x'`) is not converted to FetchXML.
+
+## Power Pages Site Transfer and connection strings
+- Source and target must use the same data model (adx_ or mspp_). Moving between models is not supported.
+- Only the tables listed in the tool are moved (not blogs, forums, ideas or polls). Many-to-many links are re-created only between moved tables.
+- Password sign-in uses the public Microsoft client id unless `AppId=` is given; the tenant must allow it. Accounts with MFA use the code sign-in (open the page in a private window). Sovereign clouds other than Dynamics US/China hosts are untested.
+- Client id + secret needs an application user in the target environment with a security role that can write the portal tables.
+- A temporary connection cannot be reused after the tool tab is closed or the extension reloads: connect again.
+- The mover handles the `adx_` and `mspp_` models; the enhanced (`powerpagecomponent`) model is not moved yet.
+- The enhanced model is supported in the code studio for web files only (list, edit css/js/txt, upload, replace, download). Creating an enhanced web file writes `partialurl`, parent page and publishing state into the component content; check the result in the design studio.
+- File column uploads use a single request, so a file larger than the column's maximum size fails and is reported.
+
+## Power Pages Code Studio
+- Content lives in Dataverse; the portal caches it. Changes appear after the portal refreshes its cache, which *Purge cache* triggers. Purge needs a portal administrator signed in to the same browser profile and the browser's permission to contact the portal site (requested on first use). If the portal's about page differs from the supported layout, PPSC says so and offers to open it.
+- Only `.css`, `.js` and `.txt` web files are shown in the editor; every other file type is listed (with replace / download) but never rendered. Web page content is edited per language record (each language page is its own row).
+
 ## FetchXML Builder
 - Paging attributes are managed by the tester (page/count/paging-cookie in the XML are replaced). Aggregate queries are not paged (50,000 record Dataverse limit). The visual builder pauses when the XML has parts it cannot represent, so nothing is dropped.
 - Linked tables nest only one level in the visual builder; deeper nesting is preserved and edited in the XML tab.

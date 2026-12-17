@@ -1,10 +1,11 @@
 import * as React from 'react';
-import { Copy, Download, Loader2, Minus, Plus, Search, Table2, Braces } from 'lucide-react';
+import { Copy, Download, ExternalLink, Loader2, Minus, Plus, Search, Table2, Braces } from 'lucide-react';
 import type { DataverseClient } from '../../../shared/dataverse/DataverseClient';
 import type { AutomationDiscovery } from '../../../shared/services/automation/AutomationDiscoveryService';
 import { FieldDependencyService, type FieldDependencyResult } from '../../../shared/services/automation/FieldDependencyService';
 import { layoutGraph, pathIds } from '../../../shared/services/automation/GraphLayout';
-import type { DepGraph, NodeType } from '../../../shared/services/automation/DependencyIntelligenceService';
+import type { DepGraph, DepNode, NodeType } from '../../../shared/services/automation/DependencyIntelligenceService';
+import { componentLinks, TARGET_LABEL, type ComponentLink, type ComponentRef, type LinkContext } from '../../../shared/services/automation/ComponentLinks';
 import { ExportService } from '../../../shared/services/ExportService';
 import { MetadataService } from '../../../shared/services/MetadataService';
 import { labelText } from '../../../shared/utils/format';
@@ -46,6 +47,50 @@ export function Chip({ color, children, title }: { color?: string; children: Rea
 }
 export const KindChip = ({ kind }: { kind: string }) => <Chip color={KIND_COLOR[kind]}>{KIND_LABEL[kind] ?? kind}</Chip>;
 export const ToneChip = ({ value, label }: { value: string; label?: string }) => <Chip color={toneColor(value)}>{label ?? value}</Chip>;
+
+// ---------------- open-in links ----------------
+
+const TARGET_COLOR: Record<ComponentLink['target'], string> = { crm: '#3b82f6', classic: '#94a3b8', maker: '#a855f7', flow: '#06b6d4', admin: '#f59e0b', editor: '#ec4899' };
+
+/** Lets link buttons open a tool (the JavaScript editor) in the console without threading a prop through every table. */
+export const OpenToolContext = React.createContext<((id: string, params?: Record<string, string>) => void) | undefined>(undefined);
+
+/** One small link per place a component can be opened (CRM, classic editor, make.powerapps.com, make.powerautomate.com…). */
+export function LinkButtons({ links, className }: { links: ComponentLink[]; className?: string }) {
+  const openTool = React.useContext(OpenToolContext);
+  // The same destination is never offered twice.
+  const seen = new Set<string>();
+  links = links.filter((l) => { const k = l.tool ? `tool:${l.tool.id}:${JSON.stringify(l.tool.params)}` : l.url; if (seen.has(k)) return false; seen.add(k); return true; });
+  if (!links.length) return <span className="text-[11px] text-muted-foreground">—</span>;
+  return (
+    <span className={cn('inline-flex flex-wrap items-center gap-1', className)}>
+      {links.map((l) => l.tool ? (
+        <button key={`tool:${l.tool.id}:${JSON.stringify(l.tool.params)}`} type="button" disabled={!openTool} title={l.label} aria-label={l.label} onClick={(e) => { e.stopPropagation(); openTool?.(l.tool!.id, l.tool!.params); }}
+          className="inline-flex items-center gap-0.5 rounded-full border px-1.5 py-px text-[11px] font-medium leading-4 hover:underline" style={{ color: TARGET_COLOR[l.target], borderColor: `${TARGET_COLOR[l.target]}88`, background: `${TARGET_COLOR[l.target]}14` }}>
+          {l.label}<ExternalLink className="size-2.5" />
+        </button>
+      ) : (
+        <a key={l.url} href={l.url} target="_blank" rel="noreferrer noopener" title={`${l.label}\n${l.url}`} aria-label={`${l.label} (${TARGET_LABEL[l.target]})`} onClick={(e) => e.stopPropagation()}
+          className="inline-flex items-center gap-0.5 rounded-full border px-1.5 py-px text-[11px] font-medium leading-4 hover:underline" style={{ color: TARGET_COLOR[l.target], borderColor: `${TARGET_COLOR[l.target]}88`, background: `${TARGET_COLOR[l.target]}14` }}>
+          {l.label}<ExternalLink className="size-2.5" />
+        </a>
+      ))}
+    </span>
+  );
+}
+
+/** What a dependency-graph node is, in terms the link builder understands. */
+export function refFromNode(n: DepNode): ComponentRef {
+  const raw = n.id.split(':').slice(1).join(':');
+  const meta = (n.meta ?? {}) as Record<string, unknown>;
+  switch (n.type) {
+    case 'table': return { kind: 'table', entity: n.label };
+    case 'webresource': return { kind: 'webresource', id: String(meta.webResourceId ?? ''), name: n.label };
+    case 'process': return { kind: 'process', id: raw, category: typeof meta.categoryCode === 'number' ? meta.categoryCode : undefined };
+    case 'component': return { kind: 'component' };
+    default: return { kind: n.type, id: raw };
+  }
+}
 
 // ---------------- JSON viewer ----------------
 
@@ -190,22 +235,28 @@ export function FieldDependenciesView({ client, d }: { client: DataverseClient; 
 
 // ---------------- all components (unified table / JSON) ----------------
 
-export interface ComponentRow { kind: string; name: string; id: string; detail: string; state: string; mode: string; confidence: string; source: string }
+export interface ComponentRow { kind: string; name: string; id: string; detail: string; state: string; mode: string; confidence: string; source: string; ref?: ComponentRef }
 
 /** Every discovered component in one flat, colour-codable list. Pure. */
+/** The link reference stays off the enumerable keys so CSV / JSON exports keep only the plain columns. */
+function withRef(row: ComponentRow, ref: ComponentRef): ComponentRow {
+  Object.defineProperty(row, 'ref', { value: ref, enumerable: false });
+  return row;
+}
+
 export function componentRows(d: AutomationDiscovery): ComponentRow[] {
   const out: ComponentRow[] = [];
-  for (const s of d.steps.items) out.push({ kind: 'step', name: s.name, id: s.id, detail: `${s.message} · ${s.stage}${s.filteringAttributes.length ? ` · ${s.filteringAttributes.join(',')}` : ''}`, state: s.state, mode: s.mode, confidence: 'confirmed', source: 'sdkmessageprocessingstep' });
-  for (const p of d.processes.items) out.push({ kind: 'process', name: p.name, id: p.id, detail: `${p.category} · ${p.scope}`, state: p.state === 'Activated' ? 'Enabled' : p.state, mode: p.mode, confidence: 'confirmed', source: 'workflow' });
-  for (const f of d.flows.items) out.push({ kind: 'flow', name: f.name, id: f.id, detail: `${f.relation}${f.triggerMessage ? ` · ${f.triggerMessage}` : ''}`, state: f.state, mode: '', confidence: f.confidence, source: 'workflow.clientdata' });
-  for (const l of d.formLibraries.items) out.push({ kind: 'webresource', name: l.name, id: l.formId, detail: `library on form "${l.form}"`, state: 'Enabled', mode: '', confidence: 'confirmed', source: 'systemform.formxml' });
-  for (const h of d.formHandlers.items) out.push({ kind: 'handler', name: `${h.functionName} (${h.library})`, id: `${h.formId}:${h.event}:${h.order}`, detail: `${h.event}${h.attribute ? ` · ${h.attribute}` : ''} on "${h.form}"`, state: h.enabled ? 'Enabled' : 'Disabled', mode: '', confidence: 'confirmed', source: 'systemform.formxml' });
-  for (const a of d.customApis.items) out.push({ kind: 'customapi', name: a.uniqueName, id: a.id, detail: `${a.isFunction ? 'Function' : 'Action'} · ${a.binding}${a.relation === 'parameter' ? ' · table in parameter' : ''}`, state: a.state, mode: '', confidence: 'confirmed', source: 'customapi' });
-  for (const r of d.relationships.items) out.push({ kind: 'relationship', name: r.schemaName, id: r.schemaName, detail: `${r.kind} → ${r.relatedEntity}`, state: '', mode: '', confidence: 'confirmed', source: 'EntityDefinitions' });
+  for (const s of d.steps.items) out.push(withRef({ kind: 'step', name: s.name, id: s.id, detail: `${s.message} · ${s.stage}${s.filteringAttributes.length ? ` · ${s.filteringAttributes.join(',')}` : ''}`, state: s.state, mode: s.mode, confidence: 'confirmed', source: 'sdkmessageprocessingstep' }, { kind: 'step', id: s.id }));
+  for (const p of d.processes.items) out.push(withRef({ kind: 'process', name: p.name, id: p.id, detail: `${p.category} · ${p.scope}`, state: p.state === 'Activated' ? 'Enabled' : p.state, mode: p.mode, confidence: 'confirmed', source: 'workflow' }, { kind: 'process', id: p.id, category: p.categoryCode }));
+  for (const f of d.flows.items) out.push(withRef({ kind: 'flow', name: f.name, id: f.id, detail: `${f.relation}${f.triggerMessage ? ` · ${f.triggerMessage}` : ''}`, state: f.state, mode: '', confidence: f.confidence, source: 'workflow.clientdata' }, { kind: 'flow', id: f.id }));
+  for (const l of d.formLibraries.items) out.push(withRef({ kind: 'webresource', name: l.name, id: l.formId, detail: `library on form "${l.form}"`, state: 'Enabled', mode: '', confidence: 'confirmed', source: 'systemform.formxml' }, { kind: 'webresource', id: l.webResourceId, name: l.name }));
+  for (const h of d.formHandlers.items) out.push(withRef({ kind: 'handler', name: `${h.functionName} (${h.library})`, id: `${h.formId}:${h.event}:${h.order}`, detail: `${h.event}${h.attribute ? ` · ${h.attribute}` : ''} on "${h.form}"`, state: h.enabled ? 'Enabled' : 'Disabled', mode: '', confidence: 'confirmed', source: 'systemform.formxml' }, { kind: 'handler', id: h.formId, entity: d.entity, name: h.library }));
+  for (const a of d.customApis.items) out.push(withRef({ kind: 'customapi', name: a.uniqueName, id: a.id, detail: `${a.isFunction ? 'Function' : 'Action'} · ${a.binding}${a.relation === 'parameter' ? ' · table in parameter' : ''}`, state: a.state, mode: '', confidence: 'confirmed', source: 'customapi' }, { kind: 'customapi', id: a.id }));
+  for (const r of d.relationships.items) out.push(withRef({ kind: 'relationship', name: r.schemaName, id: r.schemaName, detail: `${r.kind} → ${r.relatedEntity}`, state: '', mode: '', confidence: 'confirmed', source: 'EntityDefinitions' }, { kind: 'relationship', entity: r.relatedEntity }));
   return out;
 }
 
-export function AllComponentsView({ d }: { d: AutomationDiscovery }) {
+export function AllComponentsView({ d, linkCtx }: { d: AutomationDiscovery; linkCtx?: LinkContext }) {
   const rows = React.useMemo(() => componentRows(d), [d]);
   const [kind, setKind] = React.useState('');
   const kinds = Array.from(new Set(rows.map((r) => r.kind)));
@@ -228,6 +279,7 @@ export function AllComponentsView({ d }: { d: AutomationDiscovery }) {
           { key: 'mode', header: 'Mode', render: (r) => (r.mode && r.mode !== '—' ? <ToneChip value={r.mode} /> : null) },
           { key: 'confidence', header: 'Confidence', render: (r) => <ToneChip value={r.confidence} /> },
           { key: 'id', header: 'Id', render: (r) => <span className="font-mono text-[10px] text-muted-foreground">{r.id}</span> },
+          ...(linkCtx ? [{ key: 'open', header: 'Open in', render: (r: ComponentRow) => <LinkButtons links={r.ref ? componentLinks(linkCtx, r.ref) : []} />, text: () => '' }] : []),
         ]}
       />
     </div>
@@ -236,7 +288,7 @@ export function AllComponentsView({ d }: { d: AutomationDiscovery }) {
 
 // ---------------- graph ----------------
 
-export function GraphView({ graph, entity }: { graph: DepGraph; entity: string }) {
+export function GraphView({ graph, entity, linkCtx }: { graph: DepGraph; entity: string; linkCtx?: LinkContext }) {
   const [types, setTypes] = React.useState<NodeType[]>([]);
   const [maxDepth, setMaxDepth] = React.useState(3);
   const [zoom, setZoom] = React.useState(1);
@@ -291,7 +343,7 @@ export function GraphView({ graph, entity }: { graph: DepGraph; entity: string }
       </Card>
       {selected && (
         <Card className="space-y-1 p-3 text-[12px]">
-          <div className="flex items-center gap-2"><KindChip kind={selected.type} /><b>{selected.label}</b>{selected.detail && <span className="text-muted-foreground">{selected.detail}</span>}</div>
+          <div className="flex flex-wrap items-center gap-2"><KindChip kind={selected.type} /><b>{selected.label}</b>{selected.detail && <span className="text-muted-foreground">{selected.detail}</span>}{linkCtx && <LinkButtons links={componentLinks(linkCtx, refFromNode(selected))} className="ml-auto" />}</div>
           <div className="text-muted-foreground">Chain: {Array.from(chain).map((id) => graph.nodes.get(id)?.label ?? id).join(' → ')}</div>
           <JsonView value={{ ...selected, meta: selected.meta }} className="max-h-48" />
         </Card>

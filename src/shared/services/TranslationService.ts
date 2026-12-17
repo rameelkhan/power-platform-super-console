@@ -69,6 +69,12 @@ export function itemId(kind: TranslationKind, entity: string, key: string, formI
 
 // ---------------- Form XML ----------------
 
+/** Form element ids are GUIDs that appear with or without braces and in either case. */
+const idKey = (v: string | null | undefined) => (v ?? '').replace(/[{}]/g, '').trim().toLowerCase();
+/** A tab / section / cell is addressed by its id, or by its name when the XML has no id. */
+const elementKey = (e: Element) => e.getAttribute('id') || e.getAttribute('name') || '';
+const isFormElement = (e: Element) => e.tagName === 'tab' || e.tagName === 'section' || e.tagName === 'cell';
+
 /** Extract tab / section / cell labels from a systemform formxml. */
 export function parseFormXmlLabels(formXml: string, entity: string, formId: string, formName: string): TranslationItem[] {
   const doc = new DOMParser().parseFromString(formXml, 'text/xml');
@@ -88,12 +94,12 @@ export function parseFormXmlLabels(formXml: string, entity: string, formId: stri
     return false;
   };
   for (const tab of Array.from(doc.getElementsByTagName('tab'))) {
-    const id = tab.getAttribute('id') ?? '';
+    const id = tab.getAttribute('id') || tab.getAttribute('name') || '';
     if (!id) continue;
     items.push({ id: itemId('form-tab', entity, id, formId), kind: 'form-tab', entity, key: id, formId, context: `${formName} › tab ${tab.getAttribute('name') ?? id}`, labels: readLabels(tab), editable: true });
   }
   for (const sec of Array.from(doc.getElementsByTagName('section'))) {
-    const id = sec.getAttribute('id') ?? '';
+    const id = sec.getAttribute('id') || sec.getAttribute('name') || '';
     if (!id) continue;
     items.push({ id: itemId('form-section', entity, id, formId), kind: 'form-section', entity, key: id, formId, context: `${formName} › section ${sec.getAttribute('name') ?? id}`, labels: readLabels(sec), editable: true });
   }
@@ -116,7 +122,7 @@ export function applyFormXmlLabels(formXml: string, changes: { elementId: string
   const doc = new DOMParser().parseFromString(formXml, 'text/xml');
   const all = Array.from(doc.getElementsByTagName('*'));
   for (const ch of changes) {
-    const el = all.find((e) => (e.tagName === 'tab' || e.tagName === 'section' || e.tagName === 'cell') && e.getAttribute('id') === ch.elementId);
+    const el = all.find((e) => isFormElement(e) && idKey(elementKey(e)) === idKey(ch.elementId));
     if (!el) throw new Error(`Form element ${ch.elementId} not found in form XML.`);
     let labelsEl = Array.from(el.children).find((c) => c.tagName === 'labels');
     if (!labelsEl) {
@@ -149,10 +155,12 @@ export async function readFormXml(client: DataverseClient, formId: string, opts:
   const id = normalizeGuid(formId);
   if (opts.published) return client.get<{ formxml: string; name: string }>(`systemforms(${id})?$select=formxml,name`);
   try {
-    return await client.get<{ formxml: string; name: string }>(`systemforms(${id})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml,name`);
+    const working = await client.get<{ formxml?: string; name?: string }>(`systemforms(${id})/Microsoft.Dynamics.CRM.RetrieveUnpublished()?$select=formxml,name`);
+    if (working?.formxml) return { formxml: working.formxml, name: working.name ?? '' };
   } catch {
-    return client.get<{ formxml: string; name: string }>(`systemforms(${id})?$select=formxml,name`);
+    /* fall through to the published copy */
   }
+  return client.get<{ formxml: string; name: string }>(`systemforms(${id})?$select=formxml,name`);
 }
 
 /** Localized form display name (not stored in formxml). */
@@ -174,16 +182,18 @@ export interface ApplyResult {
   verified: number;
   /** Saved but not visible in the published definition. */
   unverified: { context: string; expected: string; actual?: string }[];
+  /** The table publish did not make the labels visible, so everything was published (PublishAllXml). */
+  republishedAll?: boolean;
 }
 
 /** Compare expected form labels with a published form XML (pure). */
 export function verifyFormXmlLabels(publishedXml: string, expected: { elementId: string; languageCode: number; label: string; context: string }[]): { verified: number; unverified: ApplyResult['unverified'] } {
   const doc = new DOMParser().parseFromString(publishedXml, 'text/xml');
-  const els = Array.from(doc.getElementsByTagName('*')).filter((e) => e.tagName === 'tab' || e.tagName === 'section' || e.tagName === 'cell');
+  const els = Array.from(doc.getElementsByTagName('*')).filter(isFormElement);
   let verified = 0;
   const unverified: ApplyResult['unverified'] = [];
   for (const ex of expected) {
-    const el = els.find((e) => e.getAttribute('id') === ex.elementId);
+    const el = els.find((e) => idKey(elementKey(e)) === idKey(ex.elementId));
     const labelsEl = el && Array.from(el.children).find((c) => c.tagName === 'labels');
     const lbl = labelsEl && Array.from(labelsEl.getElementsByTagName('label')).find((l) => Number(l.getAttribute('languagecode')) === ex.languageCode);
     const actual = lbl?.getAttribute('description') ?? undefined;
@@ -417,31 +427,52 @@ export const TranslationService = {
     }
 
     // Verify against the published definition; never report "published" on trust.
-    let verified = 0;
-    const unverified: ApplyResult['unverified'] = [];
-    if (published) {
+    const verifyAll = async () => {
+      let okCount = 0;
+      const bad: ApplyResult['unverified'] = [];
       for (const [formId, chk] of formChecks) {
         onProgress?.(`Verifying form ${formId}…`);
         try {
           if (chk.xml.length) {
             const pub = await readFormXml(client, formId, { published: true });
             const r = verifyFormXmlLabels(pub.formxml, chk.xml);
-            verified += r.verified;
-            unverified.push(...r.unverified);
+            okCount += r.verified;
+            bad.push(...r.unverified);
           }
           if (chk.names.length) {
             const pubNames = await readFormNameLabels(client, formId, false);
             for (const n of chk.names) {
-              if (pubNames[n.languageCode] === n.label) verified++;
-              else unverified.push({ context: `Form display name [${n.languageCode}]`, expected: n.label, actual: pubNames[n.languageCode] });
+              if (pubNames[n.languageCode] === n.label) okCount++;
+              else bad.push({ context: `Form display name [${n.languageCode}]`, expected: n.label, actual: pubNames[n.languageCode] });
             }
           }
         } catch (e) {
-          unverified.push({ context: `Form ${formId}`, expected: 'readable published definition', actual: (e as Error).message });
+          bad.push({ context: `Form ${formId}`, expected: 'readable published definition', actual: (e as Error).message });
         }
       }
+      return { okCount, bad };
+    };
+    let verified = 0;
+    let unverified: ApplyResult['unverified'] = [];
+    let republishedAll = false;
+    if (published) {
+      let v = await verifyAll();
+      // A table publish should include its forms. When the published copy still lacks the labels,
+      // publish everything once and check again before reporting a problem.
+      if (v.bad.length && formChecks.size) {
+        onProgress?.('Labels not visible yet — publishing all customizations…');
+        try {
+          await client.action('PublishAllXml', {}, { operation: 'PublishAllXml', timeoutMs: 600_000 });
+          republishedAll = true;
+          v = await verifyAll();
+        } catch (e) {
+          failed.push({ context: 'Publish all customizations', error: (e as Error).message });
+        }
+      }
+      verified = v.okCount;
+      unverified = v.bad;
     }
-    return { ok, failed, published, verified, unverified };
+    return { ok, failed, published, verified, unverified, republishedAll };
   },
 };
 

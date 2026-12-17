@@ -1,9 +1,9 @@
 import * as React from 'react';
-import { CloudUpload, FileCode2, FlaskConical, GitCompare, History, Loader2, Play, Save, Wand2 } from 'lucide-react';
+import { CloudUpload, FileCode2, FlaskConical, GitCompare, History, Loader2, Lock, Play, Save, Wand2 } from 'lucide-react';
 import type { FeatureProps } from '../types';
 import { useAppStore } from '../../state/appStore';
 import { useActiveEnv, useAsync, useClient } from '../../hooks/useEnv';
-import { WebResourceService, WEB_RESOURCE_TYPES, TEXT_TYPES, hashContent, type CodeSnapshot, type WebResourceSummary } from '../../../shared/services/WebResourceService';
+import { WebResourceService, WEB_RESOURCE_TYPES, TEXT_TYPES, hashContent, readOnlyReason, type CodeSnapshot, type WebResourceSummary } from '../../../shared/services/WebResourceService';
 import { Badge, Button, Card, Field, Input, Select, Tabs, Textarea } from '../../components/ui/primitives';
 import { EmptyState, ErrorState, LoadingState, Notice, PanelHeader, SearchInput } from '../../components/common';
 import { CodeEditor, DiffViewer, type CodeEditorHandle } from '../../components/editors';
@@ -83,34 +83,37 @@ function Editor({ res, onClosed }: { res: WebResourceSummary; onClosed: () => vo
   const [snapshots, setSnapshots] = React.useState<CodeSnapshot[]>([]);
   const editorRef = React.useRef<CodeEditorHandle>(null);
   const lang = LANG[res.webresourcetype] ?? 'plaintext';
+  const lockedReason = readOnlyReason({ name: res.name, ismanaged: server.data?.summary.ismanaged ?? res.ismanaged, iscustomizable: server.data?.summary.iscustomizable ?? res.iscustomizable });
+  const locked = !!lockedReason;
   const serverContent = server.data?.content ?? '';
 
   React.useEffect(() => {
     if (!server.data) return;
     void WebResourceService.getDraft(env.id, res.webresourceid).then((d) => {
-      if (d && d.content !== server.data!.content) {
+      if (!locked && d && d.content !== server.data!.content) {
         setCode(d.content);
         setDraftInfo(d.baseHash !== hashContent(server.data!.content) ? `Restored local draft from ${new Date(d.savedAt).toLocaleString()} — the server version changed since; review the diff.` : `Restored local draft from ${new Date(d.savedAt).toLocaleString()}.`);
       } else setCode(server.data!.content);
     });
     void WebResourceService.snapshots(env.id, res.webresourceid).then(setSnapshots);
-  }, [server.data, env.id, res.webresourceid]);
+  }, [server.data, env.id, res.webresourceid, locked]);
 
   // Autosave local draft (debounced).
   React.useEffect(() => {
-    if (code === null || !server.data) return;
+    if (code === null || !server.data || locked) return; // read-only resources never get a draft
     const t = setTimeout(() => {
       if (code === serverContent) void WebResourceService.deleteDraft(env.id, res.webresourceid);
       else void WebResourceService.saveDraft({ webResourceId: res.webresourceid, name: res.name, environmentId: env.id, content: code, baseHash: hashContent(serverContent), savedAt: new Date().toISOString() });
     }, 800);
     return () => clearTimeout(t);
-  }, [code, serverContent, server.data, env.id, res.webresourceid, res.name]);
+  }, [code, serverContent, server.data, env.id, res.webresourceid, res.name, locked]);
 
   if (server.loading || code === null) return server.error ? <ErrorState error={server.error} /> : <LoadingState label="Loading web resource…" />;
   const dirty = code !== serverContent;
   const managed = !!server.data?.summary.ismanaged;
 
   const save = async (andPublish: boolean) => {
+    if (locked) return; // strictly read-only
     const ok = await confirm({
       title: andPublish ? 'Save and publish web resource?' : 'Save web resource?',
       message: (
@@ -149,19 +152,21 @@ function Editor({ res, onClosed }: { res: WebResourceSummary; onClosed: () => vo
         <code className="font-mono text-[13px]">{res.name}</code>
         <Badge variant="outline">{WEB_RESOURCE_TYPES[res.webresourcetype]}</Badge>
         {managed && <Badge variant="secondary">managed</Badge>}
-        {dirty ? <Badge variant="warning">modified · draft saved locally</Badge> : <Badge variant="success">in sync with server</Badge>}
+        {locked && <Badge variant="outline" className="gap-1"><Lock className="size-3" /> read-only</Badge>}
+        {locked ? null : dirty ? <Badge variant="warning">modified · draft saved locally</Badge> : <Badge variant="success">in sync with server</Badge>}
         <Tabs value={view} onChange={setView} className="ml-3 border-0" items={[{ value: 'edit', label: 'Edit' }, { value: 'diff', label: <span className="flex items-center gap-1"><GitCompare className="size-3.5" /> Diff</span> }, ...(res.webresourcetype === 3 ? [{ value: 'preview' as const, label: <span className="flex items-center gap-1"><FlaskConical className="size-3.5" /> Preview</span> }] : []), { value: 'snapshots', label: <span className="flex items-center gap-1"><History className="size-3.5" /> Snapshots ({snapshots.length})</span> }]} />
         <div className="ml-auto flex gap-1.5">
-          {view === 'edit' && <Button size="sm" variant="outline" onClick={() => void editorRef.current?.format()}><Wand2 /> Format</Button>}
-          <Button size="sm" variant="outline" disabled={!dirty} onClick={() => setCode(serverContent)}>Revert</Button>
-          <Button size="sm" variant="secondary" disabled={!dirty || !!busy} onClick={() => void save(false)}>{busy === 'save' ? <Loader2 className="animate-spin" /> : <Save />} Save</Button>
-          <Button size="sm" disabled={!!busy} onClick={() => void save(true)}>{busy === 'publish' ? <Loader2 className="animate-spin" /> : <CloudUpload />} {dirty ? 'Save & publish' : 'Publish'}</Button>
+          {!locked && view === 'edit' && <Button size="sm" variant="outline" onClick={() => void editorRef.current?.format()}><Wand2 /> Format</Button>}
+          {!locked && <Button size="sm" variant="outline" disabled={!dirty} onClick={() => setCode(serverContent)}>Revert</Button>}
+          {!locked && <Button size="sm" variant="secondary" disabled={!dirty || !!busy} onClick={() => void save(false)}>{busy === 'save' ? <Loader2 className="animate-spin" /> : <Save />} Save</Button>}
+          {!locked && <Button size="sm" disabled={!!busy} onClick={() => void save(true)}>{busy === 'publish' ? <Loader2 className="animate-spin" /> : <CloudUpload />} {dirty ? 'Save & publish' : 'Publish'}</Button>}
           <Button size="sm" variant="ghost" onClick={onClosed}>Close</Button>
         </div>
       </div>
-      {draftInfo && <Notice tone="info" className="mx-3 mt-2">{draftInfo}</Notice>}
+      {locked && <Notice tone="warning" className="mx-3 mt-2" title="Read-only">{lockedReason} You can read, search and copy the code; nothing can be changed or published.</Notice>}
+      {!locked && draftInfo && <Notice tone="info" className="mx-3 mt-2">{draftInfo}</Notice>}
       <div className="min-h-0 flex-1">
-        {view === 'edit' && <CodeEditor ref={editorRef} value={code} onChange={setCode} language={lang} onSave={() => dirty && void save(false)} />}
+        {view === 'edit' && <CodeEditor ref={editorRef} value={code} onChange={locked ? undefined : setCode} language={lang} readOnly={locked} onSave={() => !locked && dirty && void save(false)} />}
         {view === 'diff' && <DiffViewer original={serverContent} modified={code} language={lang} />}
         {view === 'preview' && <PreviewPanel code={code} />}
         {view === 'snapshots' && (
@@ -172,7 +177,7 @@ function Editor({ res, onClosed }: { res: WebResourceSummary; onClosed: () => vo
                 <span>{new Date(s.at).toLocaleString()}</span>
                 <Badge variant="secondary">{s.reason}</Badge>
                 <span className="text-xs text-muted-foreground">{s.content.length} chars</span>
-                <Button size="xs" variant="outline" className="ml-auto" onClick={() => { setCode(s.content); setView('diff'); }}>Load into editor</Button>
+                <Button size="xs" variant="outline" className="ml-auto" disabled={locked} onClick={() => { setCode(s.content); setView('diff'); }}>Load into editor</Button>
               </Card>
             ))}
           </div>
@@ -221,6 +226,7 @@ export default function JavaScriptManager({ params }: FeatureProps) {
                 <div className="flex items-center gap-1">
                   <code className="truncate font-mono text-[12px]">{w.name}</code>
                   {draftIds.has(w.webresourceid) && <Badge variant="warning">draft</Badge>}
+                  {readOnlyReason(w) && <Lock className="size-3 shrink-0 text-muted-foreground" aria-label="read-only" />}
                 </div>
                 <div className="text-[11px] text-muted-foreground">{w.displayname} · {w.modifiedon ? new Date(w.modifiedon).toLocaleDateString() : ''}</div>
               </button>

@@ -56,6 +56,16 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
   { id: 'close-tab', label: 'Close workspace tab', keys: 'alt+w' },
 ];
 
+/**
+ * Favourite tools shown until the user changes them (shown alphabetically): Audit History, Create / Update Record,
+ * FetchXML Builder, Form Data Filler, GOD Mode, JavaScript Manager, Logical Names (Toggle), Option Set Explorer,
+ * Plugin Trace Logs, Power Pages Code Studio, Record Clone, Table Automation Explorer, Translation Manager, User Settings.
+ */
+export const DEFAULT_POPUP_FAVORITES = [
+  'audit-history', 'record-editor', 'fetchxml-builder', 'form-filler', 'god-mode', 'javascript', 'toggle-ln',
+  'option-sets', 'plugin-traces', 'portal-editor', 'record-cloner', 'table-automation', 'translations', 'user-settings',
+] as const;
+
 export const DEFAULT_SETTINGS: PpscSettings = {
   banner: { enabled: true, position: 'top', style: 'bar' },
   theme: 'dark',
@@ -76,7 +86,7 @@ export const DEFAULT_SETTINGS: PpscSettings = {
   operationLogLimit: 500,
   shortcuts: DEFAULT_SHORTCUTS,
   popup: { mode: 'auto', width: 520, height: 600 },
-  popupFavorites: ['copy-id', 'all-attributes', 'impersonation', 'access-checker', 'playground', 'clear-site-data'],
+  popupFavorites: [...DEFAULT_POPUP_FAVORITES],
 };
 
 export interface OperationLogEntry {

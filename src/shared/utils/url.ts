@@ -63,9 +63,9 @@ export function guessEnvironmentType(origin: string): 'DEV' | 'TEST' | 'UAT' | '
   const host = origin.replace(/^https?:\/\//, '').split('.')[0].toLowerCase();
   if (/(^|[-_])(dev|develop|development|sandbox|sbx)/.test(host)) return 'DEV';
   if (/(^|[-_])(uat)/.test(host)) return 'UAT';
-  if (/(^|[-_])(preprod|staging|stage|stg)/.test(host)) return 'STG';
+  if (/(preprod|staging|stage|stg)/.test(host)) return 'STG';
   if (/(^|[-_])(test|tst|qa|sit)/.test(host)) return 'TEST';
-  if (/(^|[-_])(prod|prd|live)/.test(host)) return 'PROD';
+  if (/(prod|prd)/.test(host) || /(^|[-_])live/.test(host)) return 'PROD';
   return 'OTHER';
 }
 
@@ -111,3 +111,6 @@ export function redactPath(pathOrUrl: string): string {
   const keys = query.split('&').map((kv) => kv.split('=')[0]).filter(Boolean);
   return `${base}?${keys.map((k) => `${k}=…`).join('&')}`;
 }
+
+/** The PPSC user guide. */
+export const HELP_GUIDE_URL = 'https://rameelkhan.hashnode.dev/ppsc-user-guide';

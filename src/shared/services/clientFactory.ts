@@ -19,7 +19,8 @@ export function setTransport(t: DataverseTransport) {
 export function createClient(env: DataverseEnvironment, opts: { preferTabId?: number } = {}): DataverseClient {
   return new DataverseClient(env, {
     transport,
-    getImpersonation: (id) => ImpersonationService.getActive(id),
+    // A temporary connection is a different identity: an impersonation chosen for the browser session must never leak into it.
+    getImpersonation: (id) => (env.authStrategy === 'temp-connection' ? Promise.resolve(null) : ImpersonationService.getActive(id)),
     getSettings: () => SettingsService.get(),
     log: (e) => OperationLogService.log(e),
     preferTabId: opts.preferTabId,

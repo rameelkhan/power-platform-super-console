@@ -15,6 +15,9 @@ import { cn } from '../../lib/cn';
 import { timestampForFile } from '../../../shared/utils/browser';
 import type { RunResult } from '../../../shared/services/AutoTranslateService';
 import { AutoTranslateDialog } from './AutoTranslateDialog';
+import { lcidToBcp47 } from '../../../shared/services/AutoTranslateService';
+
+const lcidLang = (l: number) => lcidToBcp47(l);
 
 type Pending = Record<string, Record<number, string>>; // itemId -> lang -> new label
 
@@ -53,13 +56,13 @@ export default function TranslationManager(_: FeatureProps) {
   const allLangs = langs.data?.provisioned ?? [base];
   const shownLangs = compareA && compareB ? [compareA, compareB] : allLangs;
 
-  const load = async () => {
+  const load = async (keepResult = false) => {
     setLoading(true);
     setError(null);
     setPending({});
     setAutoCells(new Set());
     setSelected(new Set());
-    setResult(null);
+    if (!keepResult) setResult(null);
     try {
       setItems(await TranslationService.loadEntity(client, entity, { includeChoices, formIds: Array.from(formIds) }));
     } catch (e) {
@@ -147,7 +150,8 @@ export default function TranslationManager(_: FeatureProps) {
       setPreview(null);
       const clean = !r.failed.length && r.published && !r.unverified.length;
       notify({ tone: clean ? 'success' : 'warning', title: clean ? `Translations saved, published and verified: ${r.ok.length}` : `Translations: ${r.ok.length} saved, ${r.failed.length} failed, ${r.unverified.length} not confirmed in the published form` });
-      await load();
+      // Reload so the grid shows what is really stored — but keep the save/verify report visible.
+      await load(true);
     } catch (e) {
       notifyError('Saving translations failed', e);
     } finally {
@@ -228,6 +232,7 @@ export default function TranslationManager(_: FeatureProps) {
           <Notice tone={result.failed.length || result.unverified.length ? 'warning' : 'success'} title={`${result.ok.length} label(s) saved${result.published ? ' and published' : ' but NOT published'}${result.verified ? `, ${result.verified} confirmed in the published form` : ''}${result.failed.length ? `, ${result.failed.length} failed` : ''}`}>
             {result.failed.map((f) => <div key={f.context} className="text-xs"><b>{f.context}</b>: {f.error}</div>)}
             {result.unverified.map((u) => <div key={u.context} className="text-xs"><b>{u.context}</b>: saved, but the published form shows {u.actual === undefined ? 'no label' : `“${u.actual}”`} instead of “{u.expected}”. Publish the form again, then reload it.</div>)}
+            {result.republishedAll && <div className="text-xs text-muted-foreground">The table publish did not make every label visible, so all customizations were published once.</div>}
             {result.published && !result.unverified.length && !result.failed.length && <div className="text-xs text-muted-foreground">Open apps cache form definitions in the browser. If a label still looks old, use <b>Clear Cookies &amp; Cache</b> and reload the app.</div>}
           </Notice>
         </div>
@@ -259,7 +264,7 @@ export default function TranslationManager(_: FeatureProps) {
                         <td key={l} className="px-2 py-1">
                           {it.editable ? (
                             <div className="relative">
-                              <Input value={v} onChange={(e) => edit(it, l, e.target.value)} title={auto ? 'Machine translated. Review before saving' : undefined} className={cn('h-7', changed && 'border-primary bg-primary/5', auto && 'pr-12', !v && 'border-warning/50', differ && 'border-cyan/40')} aria-label={`${it.context} ${l}`} />
+                              <Input dir="auto" lang={lcidLang(l)} value={v} onChange={(e) => edit(it, l, e.target.value)} title={auto ? 'Machine translated. Review before saving' : undefined} className={cn('h-7', changed && 'border-primary bg-primary/5', auto && 'pr-12', !v && 'border-warning/50', differ && 'border-cyan/40')} aria-label={`${it.context} ${l}`} />
                               {auto && <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 font-mono text-[10px] text-primary">auto</span>}
                             </div>
                           ) : <span className="text-xs text-muted-foreground">—</span>}
@@ -316,8 +321,8 @@ export default function TranslationManager(_: FeatureProps) {
                     <tr key={i} className="border-t border-border/50">
                       <td className="px-2 py-1"><Badge variant="outline">{KIND_LABELS[c.item.kind]}</Badge> <code className="font-mono">{c.item.context}</code></td>
                       <td className="px-2">{c.languageCode}</td>
-                      <td className="px-2 text-destructive/80 line-through">{c.before || '∅'}</td>
-                      <td className="px-2 text-success">{c.after || '∅'}</td>
+                      <td dir="auto" className="px-2 text-destructive/80 line-through">{c.before || '∅'}</td>
+                      <td dir="auto" className="px-2 text-success">{c.after || '∅'}</td>
                     </tr>
                   ))}
                 </tbody>
