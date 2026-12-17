@@ -38,6 +38,8 @@ export interface PpscSettings {
   popupFavorites: string[];
   /** Set once the user adds, removes or reorders favourites; until then they are shown alphabetically. */
   popupFavoritesCustomized?: boolean;
+  /** Built-in favourites already offered to this user, so a tool they removed later is never added back. */
+  popupFavoritesSeen?: string[];
   popup: {
     /** auto = sized from screen resolution; custom = fixed size; window = always open as resizable window. */
     mode: 'auto' | 'custom' | 'window';
@@ -59,12 +61,19 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
 /**
  * Favourite tools shown until the user changes them (shown alphabetically): Audit History, Create / Update Record,
  * FetchXML Builder, Form Data Filler, GOD Mode, JavaScript Manager, Logical Names (Toggle), Option Set Explorer,
- * Plugin Trace Logs, Power Pages Code Studio, Record Clone, Table Automation Explorer, Translation Manager, User Settings.
+ * Plugin Trace Logs, Power Pages Code Studio, Record Clone, Table Automation Explorer, Translation Manager, User Settings,
+ * and the Custom Action & Custom API Tester (listed first, alphabetically: "Custom…" sorts after "Create…" in the popup).
  */
 export const DEFAULT_POPUP_FAVORITES = [
-  'audit-history', 'record-editor', 'fetchxml-builder', 'form-filler', 'god-mode', 'javascript', 'toggle-ln',
+  'action-tester', 'audit-history', 'record-editor', 'fetchxml-builder', 'form-filler', 'god-mode', 'javascript', 'toggle-ln',
   'option-sets', 'plugin-traces', 'portal-editor', 'record-cloner', 'table-automation', 'translations', 'user-settings',
 ] as const;
+
+/**
+ * Tools that became default favourites after the first release. People who already customised their favourites get each of
+ * them added once (at the end); if they remove it afterwards it stays removed.
+ */
+export const LATER_DEFAULT_FAVORITES = ['action-tester'] as const;
 
 export const DEFAULT_SETTINGS: PpscSettings = {
   banner: { enabled: true, position: 'top', style: 'bar' },

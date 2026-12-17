@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { ArrowLeft, Check, CircleHelp, ChevronLeft, ChevronRight, Copy, Database, Eraser, ExternalLink, Fingerprint, FileSearch, GripVertical, Hash, Languages, List, Maximize2, Moon, PictureInPicture2, RefreshCw, ScanSearch, Send, ShieldCheck, Star, Stethoscope, Sun, Tags, UserCheck, Variable, Bug, Wand2, Zap } from 'lucide-react';
+import { ArrowLeft, Check, CircleHelp, Copy, Database, Eraser, ExternalLink, Fingerprint, FileSearch, Hash, Languages, List, Maximize2, Moon, PictureInPicture2, RefreshCw, ScanSearch, Send, ShieldCheck, Star, Stethoscope, Sun, Tags, UserCheck, Variable, Bug, Wand2, Zap } from 'lucide-react';
 import { useAppStore } from '../../ui/state/appStore';
 import { useActiveEnv, useActiveImpersonation } from '../../ui/hooks/useEnv';
 import { FEATURES, FEATURE_MAP } from '../../ui/features/registry';
@@ -60,7 +60,6 @@ export function PopupApp({ detached = false }: { detached?: boolean }) {
   const loadIdentity = useAppStore((s) => s.loadIdentity);
   const [panel, setPanel] = React.useState<string | null>(null);
   const [customize, setCustomize] = React.useState(false);
-  const [dragId, setDragId] = React.useState<string | null>(null);
   const ln = useLogicalNameToggle();
   const god = useGodMode();
 
@@ -126,12 +125,13 @@ export function PopupApp({ detached = false }: { detached?: boolean }) {
   }
   const byId = new Map(actions.map((a) => [a.id, a]));
   const byLabel = (x: string, y: string) => byId.get(x)!.label.localeCompare(byId.get(y)!.label, undefined, { sensitivity: 'base' });
-  // Alphabetical until the user customises them; afterwards their own order is kept.
   // Until the user changes them, the favourites are the built-in set (alphabetical), whatever an older version stored.
   const storedFavorites = (settings.popupFavoritesCustomized ? settings.popupFavorites : [...DEFAULT_POPUP_FAVORITES]).filter((id) => byId.has(id));
-  const favorites = settings.popupFavoritesCustomized ? storedFavorites : [...storedFavorites].sort(byLabel);
+  // Always alphabetical, like "All tools"; the user chooses WHICH tools are favourites, not their order.
+  const favorites = [...storedFavorites].sort(byLabel);
   // "All tools" is always alphabetical.
-  const others = actions.filter((a) => !favorites.includes(a.id)).sort((x, y) => byLabel(x.id, y.id));
+  // "All tools (including Favourites)": every tool, alphabetically; favourites also stay in their own section above.
+  const others = [...actions].sort((x, y) => byLabel(x.id, y.id));
   const saveFavorites = (list: string[]) => void updateSettings({ popupFavorites: list, popupFavoritesCustomized: true });
 
   const met = (need: Need | undefined, c = ctx) => {
@@ -152,24 +152,13 @@ export function PopupApp({ detached = false }: { detached?: boolean }) {
     else await a.run?.();
   };
 
-  const renderTile = (a: QuickAction, fav: boolean, index?: number) => {
+  const renderTile = (a: QuickAction) => {
     const ok = met(a.needs);
+    const isFav = favorites.includes(a.id);
     return (
       <div
         key={a.id}
-        draggable={customize}
-        onDragStart={(e) => { e.dataTransfer.setData('text/plain', a.id); e.dataTransfer.effectAllowed = 'move'; setDragId(a.id); }}
-        onDragEnd={() => setDragId(null)}
-        onDragOver={(e) => { if (customize && fav) e.preventDefault(); }}
-        onDrop={(e) => {
-          if (!customize || !fav) return;
-          e.preventDefault();
-          e.stopPropagation();
-          const id = e.dataTransfer.getData('text/plain') || dragId;
-          if (id && id !== a.id) saveFavorites(reorder(favorites, id, a.id));
-          setDragId(null);
-        }}
-        className={cn('group relative', customize && 'cursor-grab active:cursor-grabbing', dragId === a.id && 'opacity-40')}
+        className="group relative"
       >
         <button
           onClick={() => void activate(a)}
@@ -191,21 +180,15 @@ export function PopupApp({ detached = false }: { detached?: boolean }) {
         {customize && (
           <div className="absolute inset-0 flex flex-col justify-between rounded-md p-1">
             <div className="flex items-center justify-between">
-              {fav ? <GripVertical className="m-1 size-3.5 text-muted-foreground" aria-hidden /> : <span />}
+              <span />
               <button
-                className={cn('rounded p-1 hover:bg-secondary', fav ? 'text-primary' : 'text-muted-foreground')}
-                aria-label={fav ? `Remove ${a.label} from favourites` : `Add ${a.label} to favourites`}
-                onClick={() => saveFavorites(fav ? favorites.filter((x) => x !== a.id) : [...favorites, a.id])}
+                className={cn('rounded p-1 hover:bg-secondary', isFav ? 'text-primary' : 'text-muted-foreground')}
+                aria-label={isFav ? `Remove ${a.label} from favourites` : `Add ${a.label} to favourites`}
+                onClick={() => saveFavorites(isFav ? favorites.filter((x) => x !== a.id) : [...favorites, a.id])}
               >
-                <Star className={cn('size-3.5', fav && 'fill-current')} />
+                <Star className={cn('size-3.5', isFav && 'fill-current')} />
               </button>
             </div>
-            {fav && index !== undefined && (
-              <div className="flex justify-between">
-                <button className="rounded p-1 hover:bg-secondary disabled:opacity-30" disabled={index === 0} aria-label={`Move ${a.label} left`} onClick={() => saveFavorites(reorder(favorites, a.id, favorites[index - 1]))}><ChevronLeft className="size-3.5" /></button>
-                <button className="rounded p-1 hover:bg-secondary disabled:opacity-30" disabled={index === favorites.length - 1} aria-label={`Move ${a.label} right`} onClick={() => saveFavorites(reorder(favorites, a.id, favorites[index + 2] ?? null))}><ChevronRight className="size-3.5" /></button>
-              </div>
-            )}
           </div>
         )}
       </div>
@@ -297,27 +280,19 @@ export function PopupApp({ detached = false }: { detached?: boolean }) {
               <span className={sectionLabel}>Favourites</span>
               <Button size="xs" variant={customize ? 'default' : 'ghost'} onClick={() => setCustomize(!customize)}>{customize ? <><Check /> Done</> : <><Star /> Customize</>}</Button>
             </div>
-            {customize && <div className="text-[12px] text-muted-foreground">Click the star to add or remove favourites. Drag favourites, or use the arrows, to change their order.</div>}
+            {customize && <div className="text-[12px] text-muted-foreground">Click the star to add or remove favourites. Favourites are always listed alphabetically.</div>}
             <div
               className={cn('grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-2', customize && 'min-h-[88px] rounded-lg border border-dashed border-input p-2')}
-              onDragOver={(e) => { if (customize) e.preventDefault(); }}
-              onDrop={(e) => {
-                if (!customize) return;
-                e.preventDefault();
-                const id = e.dataTransfer.getData('text/plain') || dragId;
-                if (id) saveFavorites(reorder(favorites, id, null));
-                setDragId(null);
-              }}
             >
-              {favorites.map((id, i) => renderTile(byId.get(id)!, true, i))}
+              {favorites.map((id) => renderTile(byId.get(id)!))}
               {!favorites.length && <div className="col-span-full p-2 text-center text-[12px] text-muted-foreground">No favourites yet. Use Customize to star tools.</div>}
             </div>
           </section>
 
           <section className="space-y-2">
-            <div className={cn('flex h-6 items-center', sectionLabel)}>All tools</div>
+            <div className={cn('flex h-6 items-center', sectionLabel)}>All tools (including Favourites)</div>
             <div className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-2">
-              {others.map((a) => renderTile(a, false))}
+              {others.map((a) => renderTile(a))}
             </div>
           </section>
 

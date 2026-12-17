@@ -71,7 +71,7 @@ describe('Form Data Filler in the popup', () => {
   it('has a popup tile that opens inline (not in the console)', async () => {
     await setup();
     render(<PopupApp />);
-    const tile = screen.getByRole('button', { name: 'Form Data Filler' });
+    const tile = screen.getAllByRole('button', { name: 'Form Data Filler' })[0];
     expect(tile.querySelector('[aria-label="opens in console"]')).toBeNull();
   });
 

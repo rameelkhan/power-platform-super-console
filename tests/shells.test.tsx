@@ -34,7 +34,7 @@ describe('UI shells (jsdom, mocked)', () => {
     render(<PopupApp />);
     expect(screen.getByRole('button', { name: /Open full console/ })).toBeInTheDocument();
     for (const label of ['Copy Record ID', 'Copy Logical Name', 'Open Record by ID', 'Open List', 'All Attributes', 'GOD Mode', 'Environment Variables', 'Plugin Trace Logs', 'Web API Quick Request', 'Record Clone', 'Impersonation Manager']) {
-      expect(screen.getByRole('button', { name: new RegExp(label) })).toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: new RegExp(label) }).length).toBeGreaterThan(0); // favourites also appear under "All tools (including Favourites)"
     }
     await waitFor(() => expect(screen.getByText('John Administrator')).toBeInTheDocument());
     expect(screen.getByText('Context')).toBeInTheDocument();

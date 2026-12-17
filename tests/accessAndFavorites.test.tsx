@@ -123,13 +123,13 @@ describe('Popup favourites', () => {
   });
 
   it('persists favourites in settings with defaults', async () => {
-    expect(DEFAULT_SETTINGS.popupFavorites).toEqual(['audit-history', 'record-editor', 'fetchxml-builder', 'form-filler', 'god-mode', 'javascript', 'toggle-ln', 'option-sets', 'plugin-traces', 'portal-editor', 'record-cloner', 'table-automation', 'translations', 'user-settings']);
+    expect(DEFAULT_SETTINGS.popupFavorites).toEqual(['action-tester', 'audit-history', 'record-editor', 'fetchxml-builder', 'form-filler', 'god-mode', 'javascript', 'toggle-ln', 'option-sets', 'plugin-traces', 'portal-editor', 'record-cloner', 'table-automation', 'translations', 'user-settings']);
     await SettingsService.update({ popupFavorites: ['playground', 'copy-id'] });
     expect((await SettingsService.get()).popupFavorites).toEqual(['playground', 'copy-id']);
     expect(mergeSettings({ popupFavorites: 'nope' }).popupFavorites).toEqual(DEFAULT_SETTINGS.popupFavorites);
   });
 
-  it('starts with the built-in favourites (alphabetical), then lets the user change them', async () => {
+  it('starts with the built-in favourites (alphabetical), then lets the user choose them (always alphabetical)', async () => {
     (chrome.runtime.sendMessage as any).mockImplementation(async (msg: any) => {
       if (msg.type === 'page.context') return { ok: true, data: { tabId: 3, url: 'https://example.com', origin: 'https://example.com', isCrmPage: false, hasXrm: false } };
       if (msg.type === 'dv.fetch') return { ok: true, data: { status: 200, statusText: 'OK', headers: { 'content-type': 'application/json' }, bodyText: '{"UserId":"u","BusinessUnitId":"b","OrganizationId":"o"}', durationMs: 1, via: 'content-script' } };
@@ -143,11 +143,14 @@ describe('Popup favourites', () => {
     render(<PopupApp />);
     const names = () => screen.getAllByRole('button').map((b) => b.getAttribute('aria-label')).filter((l): l is string => !!l && !/^(Add|Remove|Move) /.test(l));
     const all = names();
-    const favs = ['Audit History', 'Create / Update Record', 'FetchXML Builder', 'Form Data Filler', 'GOD Mode', 'JavaScript Manager', 'Logical Names (Toggle)', 'Option Set Explorer', 'Plugin Trace Logs', 'Power Pages Code Studio', 'Record Clone', 'Table Automation Explorer', 'Translation Manager', 'User Settings'];
+    const favs = ['Audit History', 'Create / Update Record', 'Custom Action & Custom API Tester', 'FetchXML Builder', 'Form Data Filler', 'GOD Mode', 'JavaScript Manager', 'Logical Names (Toggle)', 'Option Set Explorer', 'Plugin Trace Logs', 'Power Pages Code Studio', 'Record Clone', 'Table Automation Explorer', 'Translation Manager', 'User Settings'];
     const start = all.indexOf('Audit History');
     expect(all.slice(start, start + favs.length)).toEqual(favs);
-    const others = all.slice(start + favs.length).filter((l) => !/^(Customize|Open full console|Refresh|Connection|Pop out|Toggle)/.test(l));
-    expect(others).toEqual([...others].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })));
+    // "All tools (including Favourites)" lists every tool, favourites included, alphabetically
+    const allTools = all.slice(start + favs.length).filter((l) => !/^(Customize|Open full console|Refresh|Connection|Pop out|Toggle|Help)/.test(l));
+    expect(allTools).toEqual([...allTools].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })));
+    for (const f of favs) expect(allTools).toContain(f);
+    expect(screen.getByText('All tools (including Favourites)')).toBeInTheDocument();
     // tiles are clickable even without a record and explain what is missing
     const copyBtn = screen.getByRole('button', { name: 'Copy Record ID' });
     expect(copyBtn).toBeEnabled();
@@ -156,10 +159,28 @@ describe('Popup favourites', () => {
     // customise: add Access Checker; the first change saves the order the user was looking at and marks it customised
     fireEvent.click(screen.getByRole('button', { name: /Customize/ }));
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Add Access Checker to favourites' })); });
-    await waitFor(async () => expect((await SettingsService.get()).popupFavorites).toEqual(['audit-history', 'record-editor', 'fetchxml-builder', 'form-filler', 'god-mode', 'javascript', 'toggle-ln', 'option-sets', 'plugin-traces', 'portal-editor', 'record-cloner', 'table-automation', 'translations', 'user-settings', 'access-checker']));
+    await waitFor(async () => expect((await SettingsService.get()).popupFavorites).toEqual(['audit-history', 'record-editor', 'action-tester', 'fetchxml-builder', 'form-filler', 'god-mode', 'javascript', 'toggle-ln', 'option-sets', 'plugin-traces', 'portal-editor', 'record-cloner', 'table-automation', 'translations', 'user-settings', 'access-checker']));
     expect((await SettingsService.get()).popupFavoritesCustomized).toBe(true);
-    // from now on the user's own order is kept
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Move User Settings left' })); });
-    await waitFor(async () => expect((await SettingsService.get()).popupFavorites.slice(12, 14)).toEqual(['user-settings', 'translations']));
+    // favourites stay alphabetical whatever order they were saved in: Access Checker now leads the list
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Done/ })); });
+    const after = names();
+    expect(after.slice(after.indexOf('Access Checker'), after.indexOf('Access Checker') + 3)).toEqual(['Access Checker', 'Audit History', 'Create / Update Record']);
+  });
+});
+
+describe('Custom Action & Custom API Tester as a default favourite', () => {
+  it('is in the built-in favourites', () => {
+    expect(DEFAULT_SETTINGS.popupFavorites).toContain('action-tester');
+  });
+
+  it('is added once for people who already customised their favourites, and stays removed if they remove it', async () => {
+    const merged = mergeSettings({ popupFavorites: ['playground', 'copy-id'], popupFavoritesCustomized: true });
+    expect(merged.popupFavorites).toEqual(['playground', 'copy-id', 'action-tester']);
+    expect(merged.popupFavoritesSeen).toEqual(['action-tester']);
+    // the user removes it: the saved list and the "already offered" record travel together
+    await SettingsService.update({ popupFavorites: ['playground', 'copy-id'], popupFavoritesCustomized: true, popupFavoritesSeen: ['action-tester'] });
+    expect((await SettingsService.get()).popupFavorites).toEqual(['playground', 'copy-id']);
+    // people who never customised simply get the built-in list
+    expect(mergeSettings({}).popupFavorites).toContain('action-tester');
   });
 });

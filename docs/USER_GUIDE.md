@@ -116,9 +116,9 @@ Whenever PPSC is talking to Dataverse, a thin animated bar appears at the top of
 
 The popup opens with your **Favourites**. Until you change them, they are (alphabetically):
 
-> Audit History, Create / Update Record, FetchXML Builder, Form Data Filler, GOD Mode, JavaScript Manager, Logical Names (Toggle), Option Set Explorer, Plugin Trace Logs, Power Pages Code Studio, Record Clone, Table Automation Explorer, Translation Manager, User Settings.
+> Audit History, Create / Update Record, Custom Action & Custom API Tester, FetchXML Builder, Form Data Filler, GOD Mode, JavaScript Manager, Logical Names (Toggle), Option Set Explorer, Plugin Trace Logs, Power Pages Code Studio, Record Clone, Table Automation Explorer, Translation Manager, User Settings.
 
-To change them press **Customize**, click the star on a tile to add or remove it, and drag a favourite (or use the arrows) to reorder. After your first change your own order is kept. **All tools** below the favourites lists everything else, alphabetically.
+To change them press **Customize** and click the star on a tile to add or remove it. Favourites are always shown alphabetically. **All tools (including Favourites)** below lists every tool, alphabetically. Your favourites stay in both places; the star in Customize mode shows and changes a tool's favourite status from either list.
 
 ## 2.6 Dates, calendars and editors
 
@@ -341,6 +341,18 @@ Generate JavaScript or C# constants for tables, columns, choices and relationshi
 Removes cookies and cached data for chosen Dynamics environments (and optionally reloads the tabs) so form and metadata changes appear immediately. Use it after translation or form changes.
 
 ## API tools
+
+### Custom Action & Custom API Tester
+One tool to try out any **custom API** or **custom process action** in the environment.
+
+1. Pick an operation from the list (search by name or table; filter *APIs only* or *actions only*). Each entry shows whether it is a function (GET) or an action (POST), whether it is global or bound to a table, and its inputs and outputs.
+2. Fill in the parameters. Fields are typed: true/false, whole numbers, decimals, dates, GUIDs, comma-separated string arrays, **table:guid** for record references, and JSON for whole records or collections. A parameter marked **\*** is required; leave an optional one empty to omit it.
+3. For an operation **bound to a table**, enter the record id it runs on.
+4. The **Request preview** shows the exact URL and body as you type, and lists anything that is still invalid. **Copy** puts it on the clipboard.
+5. **Run**. Actions that change data, and anything on a PROD environment, ask for confirmation first (typing the environment name for PROD actions). The result shows the HTTP status, time and the response as a tree, or the full error text if the call fails.
+
+Notes: custom API parameters come from the API's definition. For custom actions they are read from the process definition, which does not record which ones are optional, so all are treated as optional. Plug-ins and steps behind the operation run exactly as for any caller, and read-only mode blocks actions.
+
 
 ### Web API Playground ⚡
 A request builder for the Dataverse Web API: methods, headers, body, saved collections and environment variables (with secret values kept out of exports). The response bar shows status, time and how the request travelled.

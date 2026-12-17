@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { StorageKeys, StorageService } from '../storage/StorageService';
-import { DEFAULT_SETTINGS, type PpscSettings } from '../types/settings';
+import { DEFAULT_SETTINGS, LATER_DEFAULT_FAVORITES, type PpscSettings } from '../types/settings';
 
 const SettingsSchema = z
   .object({
@@ -23,6 +23,7 @@ const SettingsSchema = z
     shortcuts: z.array(z.object({ id: z.string(), label: z.string(), keys: z.string() })),
     popupFavorites: z.array(z.string()).max(50),
     popupFavoritesCustomized: z.boolean().optional(),
+    popupFavoritesSeen: z.array(z.string()).max(100).optional(),
     banner: z.object({ enabled: z.boolean(), position: z.enum(['top', 'bottom']), style: z.enum(['bar', 'line']) }),
     popup: z.object({ mode: z.enum(['auto', 'custom', 'window']), width: z.number().int().min(320).max(800), height: z.number().int().min(300).max(600) }),
   })
@@ -32,9 +33,21 @@ export function mergeSettings(raw: unknown): PpscSettings {
   const parsed = SettingsSchema.safeParse(raw ?? {});
   const value = parsed.success ? parsed.data : {};
   const shortcuts = DEFAULT_SETTINGS.shortcuts.map((d) => value.shortcuts?.find((s) => s.id === d.id) ?? d);
+  // Someone who customised their favourites before a tool became a default gets it added once.
+  let favorites = value.popupFavorites;
+  let seen = value.popupFavoritesSeen;
+  if (value.popupFavoritesCustomized && favorites) {
+    const fresh = LATER_DEFAULT_FAVORITES.filter((id) => !(seen ?? []).includes(id));
+    if (fresh.length) {
+      favorites = [...favorites, ...fresh.filter((id) => !favorites!.includes(id))];
+      seen = [...(seen ?? []), ...fresh];
+    }
+  }
   return {
     ...DEFAULT_SETTINGS,
     ...value,
+    ...(favorites ? { popupFavorites: favorites } : {}),
+    ...(seen ? { popupFavoritesSeen: seen } : {}),
     impersonation: { ...DEFAULT_SETTINGS.impersonation, ...(value.impersonation ?? {}) },
     popup: { ...DEFAULT_SETTINGS.popup, ...(value.popup ?? {}) },
     banner: { ...DEFAULT_SETTINGS.banner, ...(value.banner ?? {}) },
