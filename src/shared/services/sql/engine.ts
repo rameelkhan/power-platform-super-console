@@ -4,6 +4,8 @@
  */
 import type { DataverseClient } from '../../dataverse/DataverseClient';
 import { DataverseError, describeError } from '../../dataverse/errors';
+import { buildExecutionHeaders } from '../../dataverse/executionHeaders';
+import type { DataverseUpdateExecutionOptions, HttpMethod } from '../../types/dataverse';
 import { labelText } from '../../utils/format';
 import { fetchXmlToOData, loadODataContext } from '../fetchxml/FetchXmlODataConverter';
 import { FetchXmlQueryService, type FxCell, type FxRow } from '../fetchxml/FetchXmlQueryService';
@@ -69,18 +71,20 @@ export async function runSelect(client: DataverseClient, plan: SelectPlan, opts:
 }
 
 /** The Web API requests a plan stands for, for the viewer. */
-export async function describeWebApi(client: DataverseClient, plan: SqlPlan): Promise<string> {
+export async function describeWebApi(client: DataverseClient, plan: SqlPlan, execution?: DataverseUpdateExecutionOptions): Promise<string> {
   const api = client.apiRoot;
+  /** Suppression headers a write will carry, one per line. */
+  const extra = (method: HttpMethod) => Object.entries(buildExecutionHeaders(method, execution)).map(([k, v]) => `\n${k}: ${v}`).join('');
   if (plan.kind === 'metadata') return plan.requests.map((r) => r.replace('GET ', `GET ${api}`)).join('\n');
   if (plan.kind === 'insert') {
-    return plan.records.map((r) => `POST ${api}${plan.entitySet}\n${JSON.stringify(r.payload, null, 2)}`).join('\n\n');
+    return plan.records.map((r) => `POST ${api}${plan.entitySet}${extra('POST')}\n${JSON.stringify(r.payload, null, 2)}`).join('\n\n');
   }
   if (plan.kind === 'update') {
     const body = JSON.stringify(recordPayload(plan.assignments, plan.entitySets), null, 2);
-    return `# 1. Find the matching records\nGET ${api}${plan.entitySet}?fetchXml=…  (see Generated FetchXML)\n\n# 2. Once per matching record\nPATCH ${api}${plan.entitySet}(<${plan.primaryId}>)\nIf-Match: *\n${body}`;
+    return `# 1. Find the matching records\nGET ${api}${plan.entitySet}?fetchXml=…  (see Generated FetchXML)\n\n# 2. Once per matching record\nPATCH ${api}${plan.entitySet}(<${plan.primaryId}>)\nIf-Match: *${extra('PATCH')}\n${body}`;
   }
   if (plan.kind === 'delete') {
-    return `# 1. Find the matching records\nGET ${api}${plan.entitySet}?fetchXml=…  (see Generated FetchXML)\n\n# 2. Once per matching record\nDELETE ${api}${plan.entitySet}(<${plan.primaryId}>)`;
+    return `# 1. Find the matching records\nGET ${api}${plan.entitySet}?fetchXml=…  (see Generated FetchXML)\n\n# 2. Once per matching record\nDELETE ${api}${plan.entitySet}(<${plan.primaryId}>)${extra('DELETE')}`;
   }
   const request = `# Request PPSC sends (URL-encoded)\nGET ${api}${plan.entitySet}?fetchXml=${plan.fetchXml.replace(/\n\s*/g, '')}\nPrefer: odata.include-annotations="*"`;
   try {
@@ -253,15 +257,16 @@ export function assertFitsTransaction(count: number) {
   }
 }
 
-async function runTransaction(client: DataverseClient, preview: DmlPreview, out: DmlOutcome, operation: string): Promise<void> {
+async function runTransaction(client: DataverseClient, preview: DmlPreview, out: DmlOutcome, operation: string, execution?: DataverseUpdateExecutionOptions): Promise<void> {
   const { plan } = preview;
   assertFitsTransaction(preview.count);
   const requests: ChangeRequest[] = Array.from({ length: preview.count }, (_, i) => {
-    if (plan.kind === 'insert') return { method: 'POST', url: `${client.apiRoot}${plan.entitySet}`, body: plan.records[i].payload };
+    // Like impersonation, suppression headers must be on each request inside the batch.
+    if (plan.kind === 'insert') return { method: 'POST', url: `${client.apiRoot}${plan.entitySet}`, headers: buildExecutionHeaders('POST', execution), body: plan.records[i].payload };
     const url = `${client.apiRoot}${plan.entitySet}(${preview.targets[i].id})`;
     return plan.kind === 'update'
-      ? { method: 'PATCH', url, headers: { 'If-Match': '*' }, body: recordPayload(plan.assignments, plan.entitySets, preview.targets[i].lookups) }
-      : { method: 'DELETE', url };
+      ? { method: 'PATCH', url, headers: { 'If-Match': '*', ...buildExecutionHeaders('PATCH', execution) }, body: recordPayload(plan.assignments, plan.entitySets, preview.targets[i].lookups) }
+      : { method: 'DELETE', url, headers: buildExecutionHeaders('DELETE', execution) };
   });
   const label = (i: number) => (plan.kind === 'insert' ? `row ${i + 1}` : `${preview.targets[i].name || plan.table} (${preview.targets[i].id})`);
   const rolledBack = (record: string, error: string) => {
@@ -309,9 +314,10 @@ async function runTransaction(client: DataverseClient, preview: DmlPreview, out:
  * Apply a previewed change. By default one request per record, each committed on
  * its own; with `transactional`, one all-or-nothing $batch change set.
  */
-export async function runDml(client: DataverseClient, preview: DmlPreview, opts: { transactional?: boolean; stopOnError?: boolean; signal?: AbortSignal; onProgress?: (done: number, total: number) => void } = {}): Promise<DmlOutcome> {
+export async function runDml(client: DataverseClient, preview: DmlPreview, opts: { transactional?: boolean; stopOnError?: boolean; execution?: DataverseUpdateExecutionOptions; signal?: AbortSignal; onProgress?: (done: number, total: number) => void } = {}): Promise<DmlOutcome> {
   const started = performance.now();
   const { plan } = preview;
+  const { execution } = opts;
   const out: DmlOutcome = { operation: plan.kind, total: preview.count, succeeded: 0, failed: [], createdIds: [], notAttempted: 0, durationMs: 0 };
   const operation = `SQL ${plan.kind.toUpperCase()} ${plan.table}`;
   if (opts.transactional && preview.count > 0) {
@@ -319,7 +325,7 @@ export async function runDml(client: DataverseClient, preview: DmlPreview, opts:
     if (opts.signal?.aborted) {
       out.notAttempted = preview.count;
       out.stoppedReason = 'Cancelled by you.';
-    } else await runTransaction(client, preview, out, operation);
+    } else await runTransaction(client, preview, out, operation, execution);
     out.durationMs = Math.round(performance.now() - started);
     return out;
   }
@@ -333,9 +339,9 @@ export async function runDml(client: DataverseClient, preview: DmlPreview, opts:
     const label = plan.kind === 'insert' ? `row ${i + 1}` : `${target.name || plan.table} (${target.id})`;
     try {
       // The signal is deliberately not passed to writes: aborting one in flight would leave its outcome unknown.
-      if (plan.kind === 'insert') out.createdIds.push(await client.create(plan.entitySet, plan.records[i].payload, { operation }));
-      else if (plan.kind === 'update') await client.updateRecord(plan.entitySet, target.id, recordPayload(plan.assignments, plan.entitySets, target.lookups), undefined, { operation });
-      else await client.delete(`${plan.entitySet}(${target.id})`, { operation });
+      if (plan.kind === 'insert') out.createdIds.push(await client.create(plan.entitySet, plan.records[i].payload, { operation, execution }));
+      else if (plan.kind === 'update') await client.updateRecord(plan.entitySet, target.id, recordPayload(plan.assignments, plan.entitySets, target.lookups), execution, { operation });
+      else await client.delete(`${plan.entitySet}(${target.id})`, { operation, execution });
       out.succeeded++;
     } catch (e) {
       const d = describeError(e);

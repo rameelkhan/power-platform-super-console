@@ -35,7 +35,6 @@
 | browsingData | Clear Cookies & Cache: removes site data for selected Dataverse origins only (and the global HTTP cache only on explicit request) |
 | Host: Dynamics domains | Content script + requests to orgs |
 | Host: login.microsoftonline.com | Token exchange for Entra sign-in only |
-| Optional host: any https site | Power Pages Code Studio → **Purge cache** only. Not granted at install: the browser asks, per portal site, the first time you press *Purge cache*, and PPSC only contacts that portal's `/_services/about` page. You can revoke it at any time in the extension's site access settings. |
 
 ## GOD Mode
 GOD Mode only uses the documented Client API (`setVisible`, `setDisabled`, `setRequiredLevel`) on the form in your browser. It is temporary and restorable, and is never saved to the form definition. It does not bypass Dataverse security: columns without update privilege (field-level security) are left read-only, and the server still applies security roles, field security, business rules, plug-ins and validation when the record is saved.

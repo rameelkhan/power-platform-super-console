@@ -2,6 +2,7 @@ import * as React from 'react';
 import { AlignLeft, DatabaseZap, Download, Eraser, FileCode2, Loader2, Play, Square } from 'lucide-react';
 import type { FeatureProps } from '../types';
 import { useAppStore } from '../../state/appStore';
+import type { DataverseUpdateExecutionOptions } from '../../../shared/types/dataverse';
 import { useActiveEnv, useActiveImpersonation, useClient } from '../../hooks/useEnv';
 import { describeError, ReadOnlyModeError } from '../../../shared/dataverse/errors';
 import { parseSql } from '../../../shared/services/sql/parser';
@@ -82,6 +83,14 @@ export default function SqlQuery({ params }: FeatureProps) {
   const [allowNoWhere, setAllowNoWhere] = React.useState(false);
   const [stopOnError, setStopOnError] = React.useState(true);
   const [transactional, setTransactional] = React.useState(false);
+  // Never remembered: every visit and every environment starts with normal execution.
+  const [bypassLogic, setBypassLogic] = React.useState(false);
+  const [suppressFlows, setSuppressFlows] = React.useState(false);
+  const execution: DataverseUpdateExecutionOptions = {
+    bypassBusinessLogicExecution: { customSync: bypassLogic, customAsync: bypassLogic },
+    suppressCallbackRegistrationExpanderJob: suppressFlows,
+  };
+  const skipped = [bypassLogic && 'custom plug-ins and workflows', suppressFlows && 'Power Automate flows'].filter(Boolean).join(' and ');
   const abort = React.useRef<AbortController | null>(null);
   const running = React.useRef(false);
 
@@ -91,7 +100,7 @@ export default function SqlQuery({ params }: FeatureProps) {
   contextRef.current = context;
 
   const reset = () => { setPlan(null); setWebApi(''); setResult(null); setOutcome(null); setError(null); setDuration(null); setProgress(''); setStatus('idle'); };
-  React.useEffect(() => { abort.current?.abort(); reset(); }, [context]);
+  React.useEffect(() => { abort.current?.abort(); reset(); setBypassLogic(false); setSuppressFlows(false); }, [context]);
   // Closing the tool stops a running statement (a data change stops between records).
   React.useEffect(() => () => abort.current?.abort(), []);
 
@@ -116,7 +125,7 @@ export default function SqlQuery({ params }: FeatureProps) {
   const build = async (): Promise<SqlPlan> => {
     const p = await translate(parseSql(sql), dataverseSchema(client!));
     setPlan(p);
-    setWebApi(await describeWebApi(client!, p));
+    setWebApi(await describeWebApi(client!, p, execution));
     for (const w of p.warnings) log('warning', w);
     return p;
   };
@@ -151,22 +160,23 @@ export default function SqlQuery({ params }: FeatureProps) {
     const names = preview.targets.slice(0, 5).map((t) => t.name || t.id);
     const ok = await confirm({
       title: `${verb} ${preview.count} record(s) in ${p.table}?`,
-      destructive: p.kind !== 'insert',
-      confirmLabel: `${verb} ${preview.count}`,
-      typeToConfirm: broad && env?.type !== 'PROD' ? `${verb} ${preview.count}` : undefined,
+      destructive: p.kind !== 'insert' || !!skipped,
+      confirmLabel: p.kind === 'insert' ? 'CREATE' : verb,
+      typeToConfirm: (broad || skipped) && env?.type !== 'PROD' ? (p.kind === 'insert' ? 'CREATE' : verb) : undefined,
       message: (
         <>
           Environment <b>{env?.name}</b>. {preview.count} record(s) will be {p.kind === 'insert' ? 'created' : p.kind === 'update' ? 'updated' : 'permanently deleted'}.
           {transactional
             ? <> They run as <b>one transaction</b>: if any record fails, none is changed.</>
             : <> This is <b>not transactional</b>: if something fails, records already processed stay changed.</>}
+          {skipped && <Notice tone="danger" className="mt-2" title="Business logic will be skipped">Dataverse will not run {skipped} for these records.</Notice>}
           {p.kind !== 'insert' && !p.hasWhere && <Notice tone="danger" className="mt-2" title="No WHERE clause">Every record of {p.table} that you can see is affected.</Notice>}
         </>
       ),
       details: (
         <div className="space-y-2">
           {names.length > 0 && <div className="text-xs text-muted-foreground">For example: {names.join(', ')}{preview.count > names.length ? ', …' : ''}</div>}
-          <pre className="max-h-48 overflow-auto rounded border border-border bg-background p-2 font-mono text-[11px]">{await describeWebApi(client!, p)}</pre>
+          <pre className="max-h-48 overflow-auto rounded border border-border bg-background p-2 font-mono text-[11px]">{await describeWebApi(client!, p, execution)}</pre>
         </div>
       ),
     });
@@ -206,11 +216,11 @@ export default function SqlQuery({ params }: FeatureProps) {
     }
     if (contextRef.current !== startedIn) throw new SqlError('The environment or impersonation changed while waiting for confirmation. Nothing was changed; run the statement again.');
     const runStarted = performance.now();
-    const o = await runDml(client!, preview, { transactional, stopOnError, signal, onProgress: (done, total) => setProgress(`${done} of ${total}`) });
+    const o = await runDml(client!, preview, { transactional, stopOnError, execution, signal, onProgress: (done, total) => setProgress(`${done} of ${total}`) });
     setOutcome(o);
     setDuration(Math.round(performance.now() - runStarted));
     setStatus(o.failed.length ? 'failed' : o.notAttempted ? 'cancelled' : 'succeeded');
-    log(o.failed.length ? 'error' : 'info', `${p.kind.toUpperCase()} ${p.table}${o.transactional ? ' (transaction)' : ''}: ${o.unknown ? o.stoppedReason : `${o.succeeded} of ${o.total} succeeded, ${o.failed.length} failed, ${o.notAttempted} not attempted.`}`);
+    log(o.failed.length ? 'error' : 'info', `${p.kind.toUpperCase()} ${p.table}${o.transactional ? ' (transaction)' : ''}${skipped ? ` (skipped: ${skipped})` : ''}: ${o.unknown ? o.stoppedReason : `${o.succeeded} of ${o.total} succeeded, ${o.failed.length} failed, ${o.notAttempted} not attempted.`}`);
     setView('results');
   });
 
@@ -266,6 +276,8 @@ export default function SqlQuery({ params }: FeatureProps) {
         <Checkbox checked={transactional} onChange={setTransactional} label="One transaction (all or nothing, up to 1000)" />
         <Checkbox checked={stopOnError} onChange={setStopOnError} disabled={transactional} label="Stop on first error" />
         <Checkbox checked={allowNoWhere} onChange={setAllowNoWhere} label="Allow UPDATE / DELETE without WHERE" />
+        <Checkbox checked={bypassLogic} onChange={setBypassLogic} disabled={busy} label="Bypass custom business logic" />
+        <Checkbox checked={suppressFlows} onChange={setSuppressFlows} disabled={busy} label="Suppress Power Automate flows" />
       </div>
       <Tabs
         value={view}

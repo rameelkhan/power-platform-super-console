@@ -284,6 +284,38 @@ describe('execution', () => {
     expect(writes).toEqual([]);
   });
 
+  describe('skipping business logic', () => {
+    const execution = { bypassBusinessLogicExecution: { customSync: true, customAsync: true }, suppressCallbackRegistrationExpanderJob: true };
+    const BYPASS = 'MSCRM.BypassBusinessLogicExecution';
+    const FLOWS = 'MSCRM.SuppressCallbackRegistrationExpanderJob';
+    const statements = ["INSERT INTO account (name) VALUES ('x')", "UPDATE account SET telephone1 = '9' WHERE statecode = 0", 'DELETE FROM account WHERE statecode = 0'];
+
+    const run = async (sql: string, options: Parameters<typeof runDml>[2]) => {
+      const made = client((path, method) => {
+        if (method === 'GET') return json({ value: [{ accountid: G, name: 'A' }] });
+        if (path === '$batch') return { status: 200, bodyText: '' };
+        return { status: 204, headers: { 'odata-entityid': `https://x/api/data/v9.2/accounts(${G})` } };
+      });
+      await runDml(made.c, await previewDml(made.c, await plan<InsertPlan>(sql)), options);
+      return made.transport.last;
+    };
+
+    it.each(statements)('sends the headers only when asked: %s', async (sql) => {
+      const on = await run(sql, { execution });
+      expect(on.headers[BYPASS]).toBe('CustomSync,CustomAsync');
+      expect(on.headers[FLOWS]).toBe('true');
+      const off = await run(sql, {});
+      expect(off.headers[BYPASS]).toBeUndefined();
+      expect(off.headers[FLOWS]).toBeUndefined();
+    });
+
+    it.each(statements)('puts them on the requests inside a transaction: %s', async (sql) => {
+      const sent = await run(sql, { execution, transactional: true });
+      expect(sent.bodyText).toContain(`${BYPASS}: CustomSync,CustomAsync`);
+      expect(sent.bodyText).toContain(`${FLOWS}: true`);
+    });
+  });
+
   describe('one transaction', () => {
     const ids = ['a', 'b'].map((x) => `${x.repeat(8)}-0000-0000-0000-000000000000`);
     const multipart = (...parts: string[]) => ({

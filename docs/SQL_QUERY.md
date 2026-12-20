@@ -63,6 +63,7 @@ Values never reach the query as text: they are validated against the column type
 | DELETE FROM (≤ 5,000 records) | Supported | Web API `DELETE` |
 | `metadata.entity`, `metadata.attribute`, `metadata.relationship` | Partially supported (WHERE, ORDER BY, TOP) | Metadata API |
 | Column-to-column comparison in WHERE | Planned | FetchXML `valueof` (usable in FetchXML Builder today) |
+| Bypass custom business logic / suppress Power Automate flows | Supported (checkboxes) | Web API headers |
 | INSERT / UPDATE / DELETE as one transaction | Partially supported (one statement, ≤ 1,000 records; no BEGIN / COMMIT) | Web API `$batch` change set |
 | HAVING, OFFSET, UNION / EXCEPT / INTERSECT | Not supported | — |
 | Subqueries, EXISTS, CTEs, CASE, functions, arithmetic | Not supported | — |
@@ -110,14 +111,25 @@ Also applies to joined columns and grouped columns. Activity party columns (To, 
 
 1. The statement is translated and the request shown.
 2. UPDATE / DELETE first **query the matching record ids**; nothing is written.
-3. A confirmation shows the environment and the record count. More than 50 records or no WHERE needs a typed confirmation; Production follows the app's typed-confirmation rule for destructive actions.
+3. A confirmation shows the environment and the record count. More than 50 records or no WHERE needs you to type `UPDATE`, `DELETE` or `CREATE`; Production follows the app's typed-confirmation rule for destructive actions.
 4. Exactly the previewed ids are changed, one request each, with `If-Match: *` on updates (never an accidental create).
 
 - WHERE is required unless "Allow UPDATE / DELETE without WHERE" is ticked.
 - More than 5,000 matching records: nothing is changed.
 - **By default not transactional.** The result lists succeeded, failed and not-attempted counts. A request with no HTTP answer is reported as "outcome unknown".
 - Stop, or closing the tool, stops between records.
-- Read-only mode blocks all data changes. Business-logic suppression is not offered here.
+- Read-only mode blocks all data changes.
+
+### Skipping business logic
+
+Two checkboxes, both off by default and switched off again when the environment or impersonated user changes. They apply to INSERT, UPDATE and DELETE, including every request inside a transaction.
+
+| Checkbox | Header sent | Effect |
+|---|---|---|
+| Bypass custom business logic | `MSCRM.BypassBusinessLogicExecution: CustomSync,CustomAsync` | Custom plug-ins and workflows do not run. Needs `prvBypassCustomBusinessLogic`. Cloud flows still run. |
+| Suppress Power Automate flows | `MSCRM.SuppressCallbackRegistrationExpanderJob: true` | Dataverse-triggered cloud flows are not queued. |
+
+With either one ticked, the confirmation warns about it and always needs a typed confirmation. Microsoft's own logic, security and validation still apply.
 
 ### One transaction
 

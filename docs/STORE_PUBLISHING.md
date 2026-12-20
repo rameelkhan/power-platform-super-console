@@ -23,7 +23,7 @@ Screenshots to take: console home, Record Inspector with preview dialog, Imperso
 
 ## 2. Chrome Web Store
 1. Register at **https://chrome.google.com/webstore/devconsole**. There is a one-time US$5 fee, plus identity/2-step verification.
-2. **New item** → upload `release/ppsc-2026.12.20.2.zip`.
+2. **New item** → upload `release/ppsc-2026.12.20.4.zip`.
 3. **Store listing**: paste the texts from §4, choose category *Developer Tools*, language, and upload screenshots and the promo tile.
 4. **Privacy practices** tab:
    - Single purpose: see §4.
@@ -79,6 +79,7 @@ PPSC helps developers and administrators inspect, test and troubleshoot their ow
 | contextMenus | Adds "Copy record ID / logical name / URL", "Toggle logical names" and "Toggle GOD Mode" on Dynamics 365 pages. |
 | clipboardWrite | Copy buttons for IDs, logical names and JSON. |
 | identity | Optional Microsoft Entra ID sign-in (OAuth PKCE) with the user's own app registration. |
+| declarativeNetRequestWithHostAccess | Impersonation only: while the user impersonates someone, adds the Dataverse CallerObjectId header to requests to that environment's own /api/ address. The rule lasts for the session and is removed on Stop. |
 | browsingData | "Clear Cookies & Cache" tool: removes cookies and cached data only for Dataverse environments the user selects and confirms. |
 | Host permissions (*.dynamics.com, *.dynamics.cn, *.microsoftdynamics.us, *.appsplatform.us) | Dataverse / Dynamics 365 environments the extension works with. |
 | Host permission login.microsoftonline.com | Token exchange for the optional Entra sign-in only. |

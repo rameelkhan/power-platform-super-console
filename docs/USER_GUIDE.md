@@ -1,6 +1,6 @@
 # Power Platform Super Console (PPSC): User Guide
 
-PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.20.2**. PPSC puts the tools you normally reach through several portals, the Web API and scripts behind one popup and one workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
+PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.20.4**. PPSC puts the tools you normally reach through several portals, the Web API and scripts behind one popup and one workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
 
 > **How to read this guide**
 > Part 1 gets you running in five minutes. Part 2 explains how the screens and safety features work. Part 3 is a tool-by-tool reference. Part 4 covers deployment tools (Site Transfer, Data Migrator) and connection strings. Part 5 is troubleshooting and FAQ.
@@ -589,7 +589,9 @@ ORDER BY a.name
 - **Values:** choices and Yes/No accept the number or the exact label; lookups use GUIDs. For a lookup with several target tables add `<column>type`, for example `parentcustomeridtype`.
 - **Tabs:** Execution Results (with **Export CSV**), Generated FetchXML, Web API Operation, Messages, Compatibility. **Max rows** limits how many rows are read, and **Stop** cancels.
 
-**Changing data.** PPSC first finds the matching records, then asks you to confirm the count (more than 50 records, or no WHERE, needs a typed confirmation). UPDATE and DELETE without WHERE are refused unless you tick **Allow UPDATE / DELETE without WHERE**. By default records are changed one by one and are **not rolled back** if something fails. Tick **One transaction** (up to 1,000 records) to apply all or nothing. Read-only mode blocks every change.
+**Changing data.** PPSC first finds the matching records, then asks you to confirm the count (more than 50 records, or no WHERE, needs you to type `UPDATE`, `DELETE` or, for an insert, `CREATE`). UPDATE and DELETE without WHERE are refused unless you tick **Allow UPDATE / DELETE without WHERE**. By default records are changed one by one and are **not rolled back** if something fails. Tick **One transaction** (up to 1,000 records) to apply all or nothing. Read-only mode blocks every change.
+
+**Skipping business logic.** Tick **Bypass custom business logic** to stop custom plug-ins and workflows running (needs the *Bypass Custom Business Logic* privilege), and **Suppress Power Automate flows** to stop Dataverse-triggered cloud flows. They are separate: bypass alone does not stop cloud flows. Both apply to INSERT, UPDATE and DELETE and are off every time you open the tool or change environment or impersonation. With either one ticked, the confirmation shows a warning and always needs the typed word; on Production the usual production confirmation applies.
 
 ### FetchXML Builder
 Build a query visually (columns, filter groups and conditions, ordering, linked tables, aggregates and grouping, `distinct`, `top`, `no-lock`) or edit the XML directly, then validate and run it.
@@ -821,7 +823,7 @@ All console shortcuts can be changed in **Settings**.
 | Feature | Privilege or role |
 |---|---|
 | Impersonation | Act on Behalf of Another User (Delegate role) |
-| Bypass plug-ins / suppress flows | Bypass Custom Business Logic |
+| Bypass plug-ins / suppress flows (Record Workbench, SQL Query, JSON, Data Migrator) | Bypass Custom Business Logic |
 | Trace logging setting | System Administrator |
 | Publishing web resources and metadata | System Customizer or System Administrator |
 | Security role assignment | Assign role privileges in the target business unit |

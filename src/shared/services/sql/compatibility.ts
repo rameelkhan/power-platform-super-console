@@ -21,6 +21,7 @@ export const SQL_COMPATIBILITY: CompatibilityRow[] = [
   { feature: 'Metadata: metadata.entity / attribute / relationship', level: 'Partially supported', via: 'Metadata API', notes: 'WHERE, ORDER BY, TOP only; attribute and relationship need entitylogicalname = …' },
   { feature: 'Choice labels and Yes/No labels as values', level: 'Supported', via: 'Client side' },
   { feature: 'Column-to-column comparison in WHERE', level: 'Planned', via: 'FetchXML', notes: 'FetchXML valueof (same row) is available in FetchXML Builder.' },
+  { feature: 'Bypass custom business logic / suppress Power Automate flows (checkboxes)', level: 'Supported', via: 'Web API', notes: 'INSERT, UPDATE and DELETE. Bypass needs the prvBypassCustomBusinessLogic privilege.' },
   { feature: 'Transactional INSERT / UPDATE / DELETE ("One transaction")', level: 'Partially supported', via: 'Web API', notes: '$batch change set: all or nothing, up to 1,000 records, one statement. No BEGIN / COMMIT.' },
   { feature: 'HAVING, OFFSET, UNION / EXCEPT / INTERSECT', level: 'Not supported', via: '—' },
   { feature: 'Subqueries, EXISTS, CTEs, CASE, functions, arithmetic', level: 'Not supported', via: '—' },
