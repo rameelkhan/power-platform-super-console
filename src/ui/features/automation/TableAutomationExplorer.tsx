@@ -5,6 +5,7 @@ import { useAppStore } from '../../state/appStore';
 import { useActiveEnv, useClient } from '../../hooks/useEnv';
 import { AutomationDiscoveryService, mergeSource, sourceError, SOURCE_IDS, SOURCE_LABEL, type AutomationDiscovery, type SourceId, type Sourced } from '../../../shared/services/automation/AutomationDiscoveryService';
 import { DependencyIntelligenceService, buildDependencyGraph, buildTree, chainTo, exportDependencies, type DepGraph, type NodeType, type TreeNode } from '../../../shared/services/automation/DependencyIntelligenceService';
+import { orderKeys } from '../../../shared/utils/csv';
 import { ExportService } from '../../../shared/services/ExportService';
 import { PlatformEnvironmentService } from '../../../shared/services/PlatformEnvironmentService';
 import { componentLinks, environmentLinks, type ComponentLink, type LinkContext } from '../../../shared/services/automation/ComponentLinks';
@@ -25,6 +26,9 @@ function SourceNotice({ s }: { s: Sourced<unknown> }) {
   return null;
 }
 
+/** Each name is followed by its GUID, then the table. */
+const EXPORT_ORDER = ['name', 'uniqueName', 'id', 'primaryEntity', 'triggerEntity', 'boundEntity', 'pluginType', 'pluginTypeId', 'assembly', 'assemblyId', 'form', 'formId', 'displayName', 'webResourceId'];
+
 function DataSection({ headers, rows, search, empty, csvName, csvRows }: { headers: string[]; rows: Row[]; search: string; empty: string; csvName: string; csvRows?: Record<string, unknown>[] }) {
   const [open, setOpen] = React.useState<Set<string>>(new Set());
   const [view, setView] = React.useState<'table' | 'json'>('table');
@@ -44,7 +48,7 @@ function DataSection({ headers, rows, search, empty, csvName, csvRows }: { heade
         {shown.length} of {rows.length}
         <span className="ml-2 flex rounded-md bg-secondary p-0.5"><Button size="xs" variant={view === 'table' ? 'default' : 'ghost'} onClick={() => setView('table')}>Table</Button><Button size="xs" variant={view === 'json' ? 'default' : 'ghost'} onClick={() => setView('json')}>JSON</Button></span>
         <Button size="xs" variant="outline" className="ml-auto" onClick={() => (view === 'table' ? copyTable() : void copy(JSON.stringify(shown.map((r) => r.detail), (k, v) => (k === 'text' ? undefined : v), 2), 'JSON'))}>Copy {view === 'table' ? 'table' : 'JSON'}</Button>
-        {csvRows && <Button size="xs" variant="outline" onClick={() => ExportService.csv(csvName, csvRows)}><Download /> CSV</Button>}
+        {csvRows && <Button size="xs" variant="outline" onClick={() => ExportService.csv(csvName, csvRows.map((r) => orderKeys(r, EXPORT_ORDER)))}><Download /> CSV</Button>}
         {csvRows && <Button size="xs" variant="outline" onClick={() => ExportService.json(csvName, csvRows)}><Download /> JSON</Button>}
       </div>
       {view === 'json' ? <div className="px-2 pb-2"><JsonView value={shown.map((r) => r.detail)} /></div> : (
@@ -226,7 +230,7 @@ export default function TableAutomationExplorer({ params, compact, openTool }: F
         rows={d.formLibraries.items.map((l, i) => ({ key: `${l.formId}${l.name}${i}`, text: `${l.form} ${l.name} ${l.displayName ?? ''}`, detail: l, cells: [l.form, <span key="n" className="inline-flex items-center gap-1"><LogicalNameBadge name={l.name} /></span>, l.displayName ?? '—'], links: L({ kind: 'webresource', id: l.webResourceId, name: l.name }) }))} />
         <div className="px-2 pt-2 text-xs font-semibold text-muted-foreground">Event handlers ({d.formHandlers.items.length})</div><DataSection search={search} csvName={`${d.entity}-form-handlers`} csvRows={d.formHandlers.items.map((h) => ({ ...h }))} empty="No event handlers." headers={['Form', 'Event', 'Handler', 'Library', 'Order', 'Enabled', 'Pass context']}
           rows={d.formHandlers.items.map((h, i) => ({ key: `${h.formId}${h.event}${h.functionName}${i}`, text: JSON.stringify(h), detail: h, cells: [h.form, <span key="e">{h.event}{h.attribute ? <> · <code className="font-mono">{h.attribute}</code></> : ''}</span>, <code key="f" className="font-mono">{h.functionName}</code>, h.library, h.order, h.enabled ? 'yes' : <Badge key="d" variant="secondary">disabled</Badge>, h.passExecutionContext ? 'yes' : 'no'], links: L({ kind: 'handler', id: h.formId, entity: d.entity, name: h.library }) }))} /></>);
-      case 'apis': return (<><SourceNotice s={d.customApis} /><DataSection search={search} csvName={`${d.entity}-custom-apis`} csvRows={d.customApis.items.map((a) => ({ uniqueName: a.uniqueName, binding: a.binding, relation: a.relation, isFunction: a.isFunction, pluginType: a.pluginType, request: a.requestParameters.map((p) => `${p.name}:${p.type}`).join(';'), response: a.responseProperties.map((p) => `${p.name}:${p.type}`).join(';') }))} empty="No Custom APIs are bound to, or take, this table." headers={['Unique name', 'Kind', 'Binding', 'Relation', 'Plug-in type', 'Request → Response']}
+      case 'apis': return (<><SourceNotice s={d.customApis} /><DataSection search={search} csvName={`${d.entity}-custom-apis`} csvRows={d.customApis.items.map((a) => ({ uniqueName: a.uniqueName, id: a.id, boundEntity: a.boundEntity ?? '', binding: a.binding, relation: a.relation, isFunction: a.isFunction, pluginType: a.pluginType, request: a.requestParameters.map((p) => `${p.name}:${p.type}`).join(';'), response: a.responseProperties.map((p) => `${p.name}:${p.type}`).join(';') }))} empty="No Custom APIs are bound to, or take, this table." headers={['Unique name', 'Kind', 'Binding', 'Relation', 'Plug-in type', 'Request → Response']}
         rows={d.customApis.items.map((a) => ({ key: a.id, text: JSON.stringify(a), detail: a, cells: [<code key="u" className="font-mono">{a.uniqueName}</code>, a.isFunction ? 'Function' : 'Action', a.binding, a.relation === 'bound' ? 'bound to table' : 'uses table in a parameter', a.pluginType ?? '—', `${a.requestParameters.map((p) => `${p.name}: ${p.type}${p.entity ? `<${p.entity}>` : ''}`).join(', ') || '—'} → ${a.responseProperties.map((p) => `${p.name}: ${p.type}`).join(', ') || '—'}`], links: L({ kind: 'customapi', id: a.id }) }))} /><div className="px-2 py-1 text-xs text-muted-foreground">Custom process actions (workflow category “Action”) are listed under Workflows &amp; processes.</div></>);
       case 'relationships': return (<><SourceNotice s={d.relationships} /><DataSection search={search} csvName={`${d.entity}-relationships`} csvRows={d.relationships.items as unknown as Record<string, unknown>[]} empty="No relationships." headers={['Kind', 'Schema name', 'Related table', 'Column / intersect']}
         rows={d.relationships.items.map((r) => ({ key: r.kind + r.schemaName, text: JSON.stringify(r), detail: r, cells: [<Badge key="k" variant="outline">{r.kind}</Badge>, <LogicalNameBadge key="s" name={r.schemaName} />, <button key="t" className="text-primary hover:underline" onClick={() => { setEntity(r.relatedEntity); }}>{r.relatedEntity}</button>, r.attribute ?? r.intersect ?? '—'], links: L({ kind: 'relationship', entity: r.relatedEntity }) }))} /></>);

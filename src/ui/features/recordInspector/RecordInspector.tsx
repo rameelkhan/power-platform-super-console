@@ -246,11 +246,11 @@ export default function RecordInspector(props: FeatureProps) {
 
   const exportRows = () =>
     attrs.map((a) => ({
-      logicalName: a.logicalName,
       displayName: a.displayName,
+      logicalName: a.logicalName,
       type: a.typeName,
-      rawValue: rawText(serverRaw(a, rec)),
       formattedValue: serverFormatted(a, rec) ?? '',
+      rawValue: rawText(serverRaw(a, rec)),
       lookupEntity: rec[`_${a.logicalName}_value@Microsoft.Dynamics.CRM.lookuplogicalname`] ?? '',
       editable: a.editable,
       requiredLevel: a.requiredLevel,

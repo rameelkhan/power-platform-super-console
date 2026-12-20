@@ -6,6 +6,7 @@ import { FieldDependencyService, type FieldDependencyResult } from '../../../sha
 import { layoutGraph, pathIds } from '../../../shared/services/automation/GraphLayout';
 import type { DepGraph, DepNode, NodeType } from '../../../shared/services/automation/DependencyIntelligenceService';
 import { componentLinks, TARGET_LABEL, type ComponentLink, type ComponentRef, type LinkContext } from '../../../shared/services/automation/ComponentLinks';
+import { orderKeys } from '../../../shared/utils/csv';
 import { ExportService } from '../../../shared/services/ExportService';
 import { MetadataService } from '../../../shared/services/MetadataService';
 import { labelText } from '../../../shared/utils/format';
@@ -148,7 +149,7 @@ export function ResultPanel<T extends object>({ title, rows, columns, json, file
         {searchable && <SearchInput value={q} onChange={setQ} placeholder="Filter rows" className="w-48" />}
         <span className="ml-auto flex gap-1">
           <Button size="xs" variant="outline" onClick={() => (view === 'table' ? copyTable() : void copy(JSON.stringify(jsonValue, null, 2), 'JSON'))}><Copy /> Copy {view === 'table' ? 'table' : 'JSON'}</Button>
-          <Button size="xs" variant="outline" onClick={() => ExportService.csv(fileName, shown as unknown as Record<string, unknown>[])}><Download /> CSV</Button>
+          <Button size="xs" variant="outline" onClick={() => ExportService.csv(fileName, shown.map((r) => orderKeys(r as object, ['name', 'id'])))}><Download /> CSV</Button>
           <Button size="xs" variant="outline" onClick={() => downloadText(`${fileName}-${timestampForFile()}.json`, JSON.stringify(jsonValue, null, 2), 'application/json')}><Download /> JSON</Button>
         </span>
       </div>

@@ -1,6 +1,7 @@
 import * as React from 'react';
 import Editor, { DiffEditor, type OnMount } from '@monaco-editor/react';
 import './monacoSetup';
+import './sqlIntellisense';
 import { attachPortalModel } from './portalIntellisense';
 import { useAppStore } from '../../state/appStore';
 
@@ -24,14 +25,16 @@ export interface CodeEditorHandle {
   format: () => Promise<void>;
 }
 
-export const CodeEditor = React.forwardRef<CodeEditorHandle, { value: string; onChange?: (v: string) => void; language?: string; readOnly?: boolean; height?: string | number; onSave?: () => void; /** Power Pages IntelliSense (Liquid, FetchXML, /_api/ URLs, client API typings). */ portal?: boolean }>(
-  ({ value, onChange, language = 'javascript', readOnly, height = '100%', onSave, portal }, ref) => {
+export const CodeEditor = React.forwardRef<CodeEditorHandle, { value: string; onChange?: (v: string) => void; language?: string; readOnly?: boolean; height?: string | number; onSave?: () => void; /** Ctrl/⌘+Enter. */ onRun?: () => void; /** Power Pages IntelliSense (Liquid, FetchXML, /_api/ URLs, client API typings). */ portal?: boolean }>(
+  ({ value, onChange, language = 'javascript', readOnly, height = '100%', onSave, onRun, portal }, ref) => {
     const theme = useMonacoTheme();
     const editorRef = React.useRef<Parameters<OnMount>[0] | null>(null);
     const saveRef = React.useRef(onSave);
     const detach = React.useRef<(() => void) | null>(null);
     React.useEffect(() => () => { detach.current?.(); detach.current = null; }, []);
     saveRef.current = onSave;
+    const runRef = React.useRef(onRun);
+    runRef.current = onRun;
     React.useImperativeHandle(ref, () => ({
       async format() {
         await editorRef.current?.getAction('editor.action.formatDocument')?.run();
@@ -47,6 +50,8 @@ export const CodeEditor = React.forwardRef<CodeEditorHandle, { value: string; on
         onMount={(ed, monaco) => {
           editorRef.current = ed;
           ed.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => saveRef.current?.());
+          // addAction (unlike addCommand) binds the key to this editor only.
+          if (runRef.current) ed.addAction({ id: 'ppsc.run', label: 'Run', keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter], run: () => runRef.current?.() });
           if (portal) detach.current = attachPortalModel(ed.getModel(), language);
         }}
         options={{ ...baseOptions, readOnly }}

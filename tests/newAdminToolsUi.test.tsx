@@ -162,7 +162,7 @@ describe('Security Role Assignment', () => {
   });
 });
 
-describe('FetchXML ⇄ OData converter UI', () => {
+describe('Query Converter UI', () => {
   it('converts the sample FetchXML to OData and back to FetchXML', async () => {
     await setup([
       (u) => u.includes("LogicalName='account')/Attributes?") ? { value: [{ MetadataId: 'a1', LogicalName: 'name', AttributeType: 'String' }, { MetadataId: 'a2', LogicalName: 'primarycontactid', AttributeType: 'Lookup' }, { MetadataId: 'a3', LogicalName: 'statecode', AttributeType: 'State' }] } : undefined,
@@ -174,7 +174,7 @@ describe('FetchXML ⇄ OData converter UI', () => {
     expect((out as HTMLTextAreaElement).value).toContain("contains(name,'Contoso')");
     expect((out as HTMLTextAreaElement).value).toContain('$orderby=name asc&$top=10');
     // switch direction: the OData result becomes the input
-    fireEvent.click(screen.getByRole('tab', { name: 'OData → FetchXML' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Swap formats' }));
     expect((screen.getByLabelText('editor') as HTMLTextAreaElement).value).toContain('accounts?$select=name');
     fireEvent.click(screen.getByRole('button', { name: /^Convert/ }));
     await waitFor(() => expect((screen.getByLabelText('output') as HTMLTextAreaElement).value).toContain('<entity name="account">'));

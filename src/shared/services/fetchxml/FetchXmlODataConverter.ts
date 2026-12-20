@@ -68,7 +68,7 @@ function literal(ctx: ODataContext, entity: string, attr: string, v: string): st
 
 const PASCAL = (op: string) => op.split('-').map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join('');
 /** FetchXML operator → Web API query function name (Microsoft.Dynamics.CRM.<name>). */
-const FN_RENAMES: Record<string, string> = { 'eq-userid': 'EqualUserId', 'ne-userid': 'NotEqualUserId', 'eq-businessid': 'EqualBusinessId', 'ne-businessid': 'NotEqualBusinessId', 'eq-userteams': 'EqualUserTeams', 'eq-useroruserteams': 'EqualUserOrUserTeams', 'eq-useroruserhierarchy': 'EqualUserOrUserHierarchy', 'eq-or-under': 'UnderOrEqual', 'eq-or-above': 'AboveOrEqual', 'last-seven-days': 'Last7Days', 'next-seven-days': 'Next7Days', 'contain-values': 'ContainValues', 'not-contain-values': 'DoesNotContainValues' };
+const FN_RENAMES: Record<string, string> = { 'eq-userid': 'EqualUserId', 'ne-userid': 'NotEqualUserId', 'eq-businessid': 'EqualBusinessId', 'ne-businessid': 'NotEqualBusinessId', 'eq-userteams': 'EqualUserTeams', 'eq-useroruserteams': 'EqualUserOrUserTeams', 'eq-useroruserhierarchy': 'EqualUserOrUserHierarchy', 'eq-or-under': 'UnderOrEqual', 'eq-or-above': 'AboveOrEqual', 'last-seven-days': 'Last7Days', 'next-seven-days': 'Next7Days', 'contain-values': 'ContainValues', 'not-contain-values': 'DoesNotContainValues', 'olderthan-x-minutes': 'OlderThanXMinutes', 'olderthan-x-hours': 'OlderThanXHours', 'olderthan-x-days': 'OlderThanXDays', 'olderthan-x-weeks': 'OlderThanXWeeks', 'olderthan-x-months': 'OlderThanXMonths', 'olderthan-x-years': 'OlderThanXYears' };
 const fnName = (op: string) => FN_RENAMES[op] ?? PASCAL(op);
 const CMP: Record<string, string> = { eq: 'eq', ne: 'ne', neq: 'ne', gt: 'gt', ge: 'ge', lt: 'lt', le: 'le' };
 const NO_VALUE_FN = new Set(['today', 'yesterday', 'tomorrow', 'this-week', 'last-week', 'next-week', 'this-month', 'last-month', 'next-month', 'this-year', 'last-year', 'next-year', 'last-seven-days', 'next-seven-days', 'this-fiscal-year', 'last-fiscal-year', 'next-fiscal-year', 'this-fiscal-period', 'last-fiscal-period', 'next-fiscal-period', 'eq-userid', 'ne-userid', 'eq-businessid', 'ne-businessid', 'eq-userteams', 'eq-useroruserteams', 'eq-useroruserhierarchy']);
@@ -117,7 +117,7 @@ function conditionToOData(ctx: ODataContext, entity: string, c: FxCondition, war
   }
   if (NO_VALUE_FN.has(op)) return `Microsoft.Dynamics.CRM.${fnName(op)}(PropertyName=${q(prop)})`;
   if (c.value !== undefined) {
-    const numeric = /^(last|next)-x-|^older-than-x-|-x-/.test(op) || NUMBER.test(c.value);
+    const numeric = /-x-/.test(op) || NUMBER.test(c.value);
     return `Microsoft.Dynamics.CRM.${fnName(op)}(PropertyName=${q(prop)},PropertyValue=${numeric ? c.value : q(c.value)})`;
   }
   if (vals.length) return `Microsoft.Dynamics.CRM.${fnName(op)}(PropertyName=${q(prop)},PropertyValues=[${vals.map((v) => JSON.stringify(v)).join(',')}])`;
@@ -207,7 +207,9 @@ export function fetchXmlToOData(xml: string, ctx: ODataContext): Conversion {
     const f = filterToOData(ctx, m.entity, m.filter, warnings);
     if (f) opts.push(`$filter=${f}`);
   }
-  if (m.orders.length) opts.push(`$orderby=${orderToOData(ctx, m.entity, m.orders)}`);
+  const orders = m.orders.filter((o) => !o.entityname);
+  if (orders.length < m.orders.length) warnings.push('Ordering by a joined (link-entity) column has no OData equivalent and was left out of $orderby.');
+  if (orders.length) opts.push(`$orderby=${orderToOData(ctx, m.entity, orders)}`);
   if (m.top) opts.push(`$top=${m.top}`);
   if (m.returnTotal && !m.aggregate) opts.push('$count=true');
   if (m.links.length) {
@@ -351,7 +353,7 @@ class FilterParser {
 
 const fetchValue = (l: Lit): string => (l.kind === 'bool' ? (l.v === 'true' ? '1' : '0') : l.v);
 const kebab = (name: string) => name.replace(/[A-Z]/g, (c, i) => (i ? '-' : '') + c.toLowerCase());
-const CRM_FN_TO_OP: Record<string, string> = { EqualUserId: 'eq-userid', NotEqualUserId: 'ne-userid', EqualBusinessId: 'eq-businessid', NotEqualBusinessId: 'ne-businessid', EqualUserTeams: 'eq-userteams', EqualUserOrUserTeams: 'eq-useroruserteams', EqualUserOrUserHierarchy: 'eq-useroruserhierarchy', UnderOrEqual: 'eq-or-under', AboveOrEqual: 'eq-or-above', Last7Days: 'last-seven-days', Next7Days: 'next-seven-days', DoesNotContainValues: 'not-contain-values' };
+const CRM_FN_TO_OP: Record<string, string> = { EqualUserId: 'eq-userid', NotEqualUserId: 'ne-userid', EqualBusinessId: 'eq-businessid', NotEqualBusinessId: 'ne-businessid', EqualUserTeams: 'eq-userteams', EqualUserOrUserTeams: 'eq-useroruserteams', EqualUserOrUserHierarchy: 'eq-useroruserhierarchy', UnderOrEqual: 'eq-or-under', AboveOrEqual: 'eq-or-above', Last7Days: 'last-seven-days', OlderThanXMinutes: 'olderthan-x-minutes', OlderThanXHours: 'olderthan-x-hours', OlderThanXDays: 'olderthan-x-days', OlderThanXWeeks: 'olderthan-x-weeks', OlderThanXMonths: 'olderthan-x-months', OlderThanXYears: 'olderthan-x-years', Next7Days: 'next-seven-days', DoesNotContainValues: 'not-contain-values' };
 const NEGATE: Record<string, string> = { eq: 'ne', ne: 'eq', gt: 'le', le: 'gt', ge: 'lt', lt: 'ge', null: 'not-null', 'not-null': 'null', like: 'not-like', 'not-like': 'like', in: 'not-in', 'not-in': 'in', between: 'not-between', 'not-between': 'between', 'begins-with': 'not-begin-with', 'not-begin-with': 'begins-with', 'ends-with': 'not-end-with', 'not-end-with': 'ends-with', 'contain-values': 'not-contain-values', 'not-contain-values': 'contain-values', 'eq-userid': 'ne-userid', 'ne-userid': 'eq-userid', 'eq-businessid': 'ne-businessid', 'ne-businessid': 'eq-businessid' };
 const likeEscape = (v: string) => v.replace(/[%_[]/g, (c) => `[${c}]`);
 

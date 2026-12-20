@@ -5,6 +5,7 @@ import type { FeatureProps } from '../types';
 import { useAppStore } from '../../state/appStore';
 import { useAsync, useClient } from '../../hooks/useEnv';
 import { PluginTraceService, TRACE_LEVELS, type PluginTrace, type TraceFilter, type TraceLevel } from '../../../shared/services/PluginTraceService';
+import { orderKeys } from '../../../shared/utils/csv';
 import { ExportService } from '../../../shared/services/ExportService';
 import { formatDuration } from '../../../shared/utils/format';
 import { Badge, Button, Checkbox, Field, Input, Select } from '../../components/ui/primitives';
@@ -146,7 +147,7 @@ export default function PluginTraceViewer({ compact }: FeatureProps) {
           subtitle={setting.data ? `Organization trace setting: ${setting.data.label}` : 'plugintracelog'}
           actions={
             <>
-              <Button size="sm" variant="outline" onClick={() => ExportService.csv('plugin-traces', traces.map(({ messageBlock, exception, profile: _profile, ...r }) => ({ ...r, exception: exception?.slice(0, 2000), messageBlock: messageBlock?.slice(0, 2000) })))}><Download /> CSV (loaded)</Button>
+              <Button size="sm" variant="outline" onClick={() => ExportService.csv('plugin-traces', traces.map(({ messageBlock, exception, profile: _profile, ...r }) => orderKeys({ ...r, exception: exception?.slice(0, 2000), messageBlock: messageBlock?.slice(0, 2000) }, ['typeName', 'id'])))}><Download /> CSV (loaded)</Button>
               <Button size="sm" variant="outline" onClick={() => void loadAll()}><Download /> JSON (up to 5,000)</Button>
               <Button size="sm" variant="outline" onClick={() => void load(false)}><RefreshCw /> Refresh</Button>
             </>

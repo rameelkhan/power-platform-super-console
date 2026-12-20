@@ -20,7 +20,7 @@ export const OPERATORS: { op: string; label: string; arity: 'none' | 'one' | 'ma
   { op: 'last-x-weeks', label: 'last X weeks', arity: 'one' }, { op: 'next-x-weeks', label: 'next X weeks', arity: 'one' },
   { op: 'last-x-months', label: 'last X months', arity: 'one' }, { op: 'next-x-months', label: 'next X months', arity: 'one' },
   { op: 'last-x-years', label: 'last X years', arity: 'one' }, { op: 'next-x-years', label: 'next X years', arity: 'one' },
-  { op: 'older-than-x-days', label: 'older than X days', arity: 'one' }, { op: 'older-than-x-months', label: 'older than X months', arity: 'one' },
+  { op: 'olderthan-x-days', label: 'older than X days', arity: 'one' }, { op: 'olderthan-x-months', label: 'older than X months', arity: 'one' },
   { op: 'on', label: 'on', arity: 'one' }, { op: 'on-or-before', label: 'on or before', arity: 'one' }, { op: 'on-or-after', label: 'on or after', arity: 'one' },
   { op: 'eq-userid', label: 'equals current user', arity: 'none' }, { op: 'ne-userid', label: 'not current user', arity: 'none' },
   { op: 'eq-businessid', label: 'equals current business unit', arity: 'none' },
@@ -33,7 +33,7 @@ export const DATE_GROUPINGS = ['day', 'week', 'month', 'quarter', 'year', 'fisca
 export interface FxCondition { attribute: string; operator: string; value?: string; values?: string[]; entityname?: string }
 export interface FxFilter { type: 'and' | 'or'; conditions: FxCondition[]; filters: FxFilter[] }
 export interface FxAttribute { name: string; alias?: string; aggregate?: string; groupby?: boolean; dategrouping?: string; distinct?: boolean }
-export interface FxOrder { attribute?: string; alias?: string; descending: boolean }
+export interface FxOrder { attribute?: string; alias?: string; descending: boolean; /** Link-entity alias, to order by a joined column. */ entityname?: string }
 export interface FxLink { name: string; from: string; to: string; alias?: string; linkType: 'inner' | 'outer'; allAttributes: boolean; attributes: FxAttribute[]; filter: FxFilter; orders: FxOrder[]; links: FxLink[] }
 export interface FxModel {
   entity: string; distinct: boolean; aggregate: boolean; noLock: boolean; returnTotal: boolean;
@@ -56,7 +56,9 @@ function attrXml(a: FxAttribute, pad: string): string {
   return `${pad}<attribute ${p.join(' ')} />`;
 }
 function orderXml(o: FxOrder, pad: string): string {
-  return o.alias ? `${pad}<order alias="${esc(o.alias)}" descending="${o.descending}" />` : `${pad}<order attribute="${esc(o.attribute ?? '')}" descending="${o.descending}" />`;
+  if (o.alias) return `${pad}<order alias="${esc(o.alias)}" descending="${o.descending}" />`;
+  const link = o.entityname ? `entityname="${esc(o.entityname)}" ` : '';
+  return `${pad}<order ${link}attribute="${esc(o.attribute ?? '')}" descending="${o.descending}" />`;
 }
 function filterXml(f: FxFilter, pad: string): string[] {
   if (!f.conditions.length && !f.filters.length) return [];
@@ -64,7 +66,7 @@ function filterXml(f: FxFilter, pad: string): string[] {
   for (const c of f.conditions) {
     const base = `attribute="${esc(c.attribute)}" operator="${esc(c.operator)}"${c.entityname ? ` entityname="${esc(c.entityname)}"` : ''}`;
     const ar = OP_MAP.get(c.operator)?.arity;
-    if (c.values?.length && (ar === 'many' || ar === 'two')) out.push(`${pad}  <condition ${base}>`, ...c.values.map((v) => `${pad}    <value>${esc(v)}</value>`), `${pad}  </condition>`);
+    if (c.values?.length && ar !== 'none') out.push(`${pad}  <condition ${base}>`, ...c.values.map((v) => `${pad}    <value>${esc(v)}</value>`), `${pad}  </condition>`);
     else if (c.value !== undefined && ar !== 'none') out.push(`${pad}  <condition ${base} value="${esc(c.value)}" />`);
     else out.push(`${pad}  <condition ${base} />`);
   }
@@ -133,7 +135,7 @@ function parseAttr(a: Element): FxAttribute {
   if (a.getAttribute('distinct') === 'true') r.distinct = true;
   return r;
 }
-function parseOrder(o: Element): FxOrder { return { attribute: o.getAttribute('attribute') ?? undefined, alias: o.getAttribute('alias') ?? undefined, descending: o.getAttribute('descending') === 'true' }; }
+function parseOrder(o: Element): FxOrder { return { attribute: o.getAttribute('attribute') ?? undefined, alias: o.getAttribute('alias') ?? undefined, descending: o.getAttribute('descending') === 'true', ...(o.getAttribute('entityname') ? { entityname: o.getAttribute('entityname')! } : {}) }; }
 function parseLink(el: Element, unsupported: string[]): FxLink {
   const name = el.getAttribute('name') ?? '';
   for (const a of Array.from(el.attributes)) if (!KNOWN_LINK.has(a.name)) unsupported.push(`link-entity "${name}" attribute "${a.name}"`);
@@ -200,7 +202,7 @@ export function validateModel(m: FxModel): Issue[] {
     if (m.returnTotal) warn('returntotalrecordcount has no effect on aggregate queries.');
     if (m.page || m.count) warn('Aggregate queries do not support paging; results are limited to 50,000 aggregated records.');
   } else if (m.attributes.some((a) => a.aggregate || a.groupby || a.dategrouping)) err('aggregate/groupby/dategrouping require the query to be an aggregate query.');
-  if (m.distinct && m.orders.length && m.orders.some((o) => o.attribute && !m.attributes.some((a) => a.name === o.attribute))) warn('With `distinct`, ordering by a column that is not selected can make Dataverse reject the query.');
+  if (m.distinct && m.orders.length && m.orders.some((o) => o.attribute && !o.entityname && !m.attributes.some((a) => a.name === o.attribute))) warn('With `distinct`, ordering by a column that is not selected can make Dataverse reject the query.');
   const checkFilter = (f: FxFilter, where: string) => {
     for (const c of f.conditions) {
       const op = OP_MAP.get(c.operator);
@@ -209,7 +211,7 @@ export function validateModel(m: FxModel): Issue[] {
       if (op.arity === 'one' && (c.value === undefined || c.value === '')) err(`${where}: "${c.attribute} ${c.operator}" needs a value.`);
       if (op.arity === 'many' && !c.values?.length) err(`${where}: "${c.attribute} ${c.operator}" needs at least one value.`);
       if (op.arity === 'two' && c.values?.length !== 2) err(`${where}: "${c.attribute} ${c.operator}" needs exactly two values.`);
-      if (/-x-/.test(c.operator) || c.operator.startsWith('older-than-x')) if (c.value && !/^\d+$/.test(c.value)) err(`${where}: "${c.operator}" needs a whole number.`);
+      if (/-x-/.test(c.operator) || c.operator.startsWith('olderthan-x')) if (c.value && !/^\d+$/.test(c.value)) err(`${where}: "${c.operator}" needs a whole number.`);
     }
     f.filters.forEach((s) => checkFilter(s, where));
   };

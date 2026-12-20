@@ -140,7 +140,7 @@ export default function RoleAssignment({ compact }: FeatureProps) {
               <b>Plan</b>
               {(Object.keys(plan.counts) as PlanAction[]).filter((k) => plan.counts[k]).map((k) => <Badge key={k} variant={ACTION_BADGE[k].variant}>{plan.counts[k]} {ACTION_BADGE[k].label.toLowerCase()}</Badge>)}
               <span className="ml-auto flex gap-1">
-                <Button size="sm" variant="outline" onClick={() => ExportService.csv('role-assignment-plan', plan.items.map((i) => ({ target: i.target.name, kind: i.target.kind, role: i.role.name, businessUnit: i.role.businessUnitName ?? '', action: i.action, note: i.reason ?? '' })))}>CSV</Button>
+                <Button size="sm" variant="outline" onClick={() => ExportService.csv('role-assignment-plan', plan.items.map((i) => ({ target: i.target.name, targetId: i.target.id, kind: i.target.kind, role: i.role.name, roleId: i.role.roleid, businessUnit: i.role.businessUnitName ?? '', businessUnitId: i.role.businessUnitId, action: i.action, note: i.reason ?? '' })))}>CSV</Button>
                 <Button size="sm" disabled={!changes || !!busy || !!outcomes} onClick={() => void execute()}>{busy.startsWith('Applying') ? <Loader2 className="animate-spin" /> : <Check />} Apply {changes} change(s)</Button>
               </span>
             </div>

@@ -154,7 +154,7 @@ export default function EnvironmentVariables({ compact }: FeatureProps) {
           subtitle="environmentvariabledefinition (default value) vs environmentvariablevalue (current environment value)."
           actions={
             <>
-              <Button size="sm" variant="outline" onClick={() => ExportService.csv('environment-variables', rows.map(({ definitionId, schemaName, displayName, typeLabel, defaultValue, currentValue }) => ({ definitionId, schemaName, displayName, type: typeLabel, defaultValue, currentValue })))}>Export CSV</Button>
+              <Button size="sm" variant="outline" onClick={() => ExportService.csv('environment-variables', rows.map(({ definitionId, schemaName, displayName, type, typeLabel, defaultValue, currentValue }) => ({ displayName, definitionId, schemaName, type: typeLabel, type__value: type, defaultValue, currentValue })))}>Export CSV</Button>
               <Button size="sm" variant="outline" onClick={list.reload}><RefreshCw /> Refresh</Button>
             </>
           }

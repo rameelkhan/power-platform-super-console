@@ -1,7 +1,21 @@
 /// <reference types="vitest" />
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'node:path';
+
+/**
+ * The Chrome Web Store rejects remotely hosted code in MV3. Monaco's TypeScript worker can
+ * importScripts() a custom worker from a URL; PPSC never sets one, so the call is removed.
+ */
+const noRemoteWorker: Plugin = {
+  name: 'ppsc-no-remote-worker',
+  transform(code, id) {
+    if (!id.includes('language/typescript/ts.worker')) return null;
+    const call = 'self.importScripts(createData.customWorkerPath);';
+    if (!code.includes(call)) return null;
+    return { code: code.replace(call, 'throw new Error("customWorkerPath is not supported");'), map: null };
+  },
+};
 
 /**
  * Main PPSC build: popup, full-page console, sandbox (JS preview) and the
@@ -13,7 +27,10 @@ export default defineConfig({
   plugins: [react()],
   base: '',
   resolve: {
-    alias: { '@': resolve(__dirname, 'src') },
+    alias: {
+      '@': resolve(__dirname, 'src'),
+      '@monaco-editor/loader': resolve(__dirname, 'src/ui/components/editors/monacoLoader.ts'),
+    },
   },
   build: {
     outDir: 'dist',
@@ -36,6 +53,7 @@ export default defineConfig({
   },
   worker: {
     format: 'es',
+    plugins: () => [noRemoteWorker],
   },
   test: {
     globals: true,

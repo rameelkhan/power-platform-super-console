@@ -103,7 +103,7 @@ export default function OptionSetExplorer({ params, compact }: FeatureProps) {
     .sort((a, b) => (a.displayName || a.name).localeCompare(b.displayName || b.name));
 
   const exportRows = (list: ChoiceSet[]) =>
-    list.flatMap((c) => c.options.map((o) => ({ choice: c.name, kind: c.kind, global: c.isGlobal, globalName: c.globalName ?? '', entity: c.entity ?? '', attribute: c.attribute ?? '', value: o.value, label: o.label, ...Object.fromEntries(Object.entries(o.labels).map(([k, v]) => [`label_${k}`, v])) })));
+    list.flatMap((c) => c.options.map((o) => ({ label: o.label, value: o.value, entity: c.entity ?? '', attribute: c.attribute ?? '', choice: c.name, kind: c.kind, global: c.isGlobal, globalName: c.globalName ?? '', ...Object.fromEntries(Object.entries(o.labels).map(([k, v]) => [`label_${k}`, v])) })));
 
   return (
     <div className="flex h-full min-h-0 flex-col">

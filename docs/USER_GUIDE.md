@@ -1,6 +1,6 @@
 # Power Platform Super Console (PPSC): User Guide
 
-PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. It puts the tools you normally reach through several portals, the Web API and scripts behind one popup and one workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
+PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.20.2**. PPSC puts the tools you normally reach through several portals, the Web API and scripts behind one popup and one workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
 
 > **How to read this guide**
 > Part 1 gets you running in five minutes. Part 2 explains how the screens and safety features work. Part 3 is a tool-by-tool reference. Part 4 covers deployment tools (Site Transfer, Data Migrator) and connection strings. Part 5 is troubleshooting and FAQ.
@@ -12,6 +12,7 @@ PPSC is a browser extension for people who build, support and administer **Datav
 1. [Getting started](#1-getting-started)
 2. [How PPSC works](#2-how-ppsc-works)
 3. [Tool reference](#3-tool-reference)
+   - [All tools at a glance](#all-tools-at-a-glance)
    - [Environment and identity](#environment-and-identity)
    - [Record and form tools](#record-and-form-tools)
    - [Metadata tools](#metadata-tools)
@@ -120,7 +121,26 @@ The popup opens with your **Favourites**. Until you change them, they are (alpha
 
 To change them press **Customize** and click the star on a tile to add or remove it. Favourites are always shown alphabetically. **All tools (including Favourites)** below lists every tool, alphabetically. Your favourites stay in both places; the star in Customize mode shows and changes a tool's favourite status from either list.
 
-## 2.6 Dates, calendars and editors
+## 2.6 Finding tools and working in the console
+
+- **Global search** (`Ctrl/⌘ + K`) finds tools, tables, columns of the current table, environment variables, global choices, web resources, saved API requests and collections, and environments. Use the arrow keys and `Enter`.
+- **Workspace tabs** keep several tools open at once; `Alt + W` closes the current one.
+- **Right-click menu** on a Dynamics page, under *Power Platform Super Console*: Copy record ID, Copy table logical name, Copy record URL, Logical Names (Toggle), Open All Attributes, Toggle GOD Mode and Open Form Inspector.
+- **Popup size** (**Settings**): *Auto* (from your screen), *Custom size* (width 360–800, height 420–600, the browser's limit) or *Resizable window*, which remembers its size and position.
+
+## 2.7 CSV exports
+
+Related values sit in neighbouring columns, always in the same order: the **label or record name** first, then the **numeric choice value or GUID**, then the **table name**.
+
+| Value | Columns |
+|---|---|
+| Choice, status, Yes/No | `statuscode`, `statuscode__value` |
+| Lookup, owner, customer | `ownerid`, `ownerid__id`, `ownerid__table` |
+| Formatted date or money | `createdon`, `createdon__value` |
+
+This applies to SQL Query and FetchXML Builder results. Audit History uses the same pattern for old and new values, and the other exports place each name next to its GUID.
+
+## 2.8 Dates, calendars and editors
 
 - Date and date-time fields use a calendar picker with month and year selection, **Today / Now**, and a **Clear** button. Date-time fields have hour and minute selectors.
 - Code editors (Monaco) support `Ctrl+S` to save, `Ctrl+Space` for suggestions, `Ctrl+F` to search.
@@ -129,12 +149,42 @@ To change them press **Customize** and click the star on a tile to add or remove
 
 # 3. Tool reference
 
-Tools marked **⚡** run inside the popup as well as in the console.
+Tools marked **⚡** run inside the popup as well as in the console. Sections match the console sidebar.
+
+### All tools at a glance
+
+| Section | Tools |
+|---|---|
+| Environment and identity | Environments, Impersonation Manager |
+| Record and form | Copy ID, Create / Update Record, Form Inspector, GOD Mode, Logical Names (Toggle), Open List, Open Record by ID, Record Cloner, Record Workbench (Inspector, Editor, Test Data) |
+| Metadata | Logical Names Explorer, Option Set Explorer, Polymorphic Lookup Manager, Table Automation Explorer, Translation Manager |
+| Administration | Access Checker, Audit Administration, Audit History, Auditing Manager, Environment Variables, Plugin Trace Logs, Role Tables, Security Role Assignment, Solution Import Status, Table Permissions by Role, User Settings |
+| Data | Create / Update from JSON, Data Migrator, Power Pages Site Transfer |
+| Development | Clear Cookies & Cache, Dataverse Constant Generator, FetchXML Builder, JavaScript Manager, Power Pages Code Studio, Query Converter, SQL Query |
+| API | Custom Action & Custom API Tester, Web API Playground |
+| System | Connection Diagnostics, Operation Log, Settings |
 
 ## Environment and identity
 
 ### Environments
-Detected and saved environments in one list. Add by URL, rename, set the **type** (DEV, TEST, UAT, STG, PROD, OTHER), choose the **colour**, set the Web API version, mark **read-only**, and set the Power Platform environment ID (needed for make.powerapps.com and Power Automate links). Optional **Microsoft Entra sign-in** is available per environment for users who do not want to rely on a browser tab.
+Detected and saved environments in one list. **Add environment** by URL, **Activate** the one to work with, edit or remove it. Per environment you can set:
+
+- the display name, **type** (DEV, TEST, UAT, STG, PROD, OTHER), **colour** and Web API version;
+- **Read-only**;
+- the in-page **banner**: show it or not, and your own banner text, with a preview;
+- the **Power Platform environment ID** (needed for make.powerapps.com and Power Automate links; PPSC can try to detect it);
+- **Authentication**: your signed-in browser tab, or optional **Microsoft Entra sign-in** with an app registration (client ID, tenant, redirect URI), with sign-out.
+
+No passwords or client secrets are stored with an environment.
+
+**Set up an environment**
+
+1. Open the app in a browser tab and sign in; it appears in the list by itself. Or select **Add environment** and enter the organization URL and a display name.
+2. Choose the type and colour, and check the banner preview.
+3. For Power Automate and Maker links, fill in the **Power Platform environment ID**.
+4. Select **Activate**. Every tool in the console now works against this environment, so check the name before you write anything.
+
+The toolbar badge and the in-page banner follow the type you choose. **Remove** only deletes PPSC's saved entry; nothing changes in Dataverse.
 
 ### Impersonation Manager ⚡
 1. Search a user by name, email, domain name, user ID or Entra object ID. Filter by active, disabled or all.
@@ -142,37 +192,84 @@ Detected and saved environments in one list. Add by URL, rename, set the **type*
 3. **Activate impersonation**. PPSC verifies it, then shows the banner.
 4. **Stop** impersonation when finished. By default it is kept in memory only and ends when the browser closes.
 
+With *Also impersonate the CRM page* on, open CRM tabs are reloaded when impersonation starts and stops. You can switch to another user directly, the last target can be pre-selected (never activated by itself), and a local history is kept.
+
+**Example: test what a sales user can see**
+
+1. Search for the user, open the card and check their business unit, roles and teams.
+2. **Activate impersonation** and confirm the banner shows that user.
+3. Run your test: open a record, run an SQL Query, or use Web API Playground.
+4. **Stop**. Writes made while impersonating are recorded in Dataverse as made on behalf of that user, so stop as soon as you are done.
+
+If activation is refused, the message says why (usually a missing Delegate role) and what to check.
+
 ## Record and form tools
 
 ### Copy ID ⚡
 One click copies the current record ID. The panel also gives the table logical name, table metadata ID, object type code, record URL, user ID, business unit ID, organization ID, the user's Entra ID, app ID, form ID and the IDs of selected sub-grid rows.
 Keyboard: `Alt + Shift + C`.
 
+**Refresh context** re-reads the active tab after you move to another record. If the tab is not a Dataverse page, the record values are unavailable and only the environment and user IDs are shown.
+
 ### Open Record by ID ⚡
 Choose a table, paste a GUID, optionally check it exists first, and open it in the current app (new tab or the current CRM tab). Bad GUIDs and missing records get a clear message.
+
+1. Choose the table and paste the GUID. An invalid value is reported before anything opens.
+2. Leave **Verify the record exists first** on to get a clear message for a missing record or one you cannot read.
+3. Tick **Open in the current CRM tab** to reuse the tab instead of opening a new one.
 
 ### Open List ⚡
 Search tables by display or logical name and open the default view or any public or system view.
 
+Type part of the table name, pick the table, then either **Open default view** or choose a system view from its list. The list opens in the current model-driven app.
+
 ### Record Workbench: Inspector and Editor ⚡
-Shows **every readable column** of a record (not just the form's fields): raw value, formatted value, lookup target, type, editability and whether the column is on the open form. You can edit values with type-aware editors, review the change preview, and save only what changed. Execution options let you bypass custom logic or suppress flows when you have the privilege.
+Shows **every readable column** of a record (not just the form's fields): raw value, formatted value, lookup target, type, editability and whether the column is on the open form. You can work through the form layout or through every attribute; search and filter (editable, read-only, empty, modified, required, data type); edit one value, edit inline or edit all; reset a column or discard everything. You review the change preview and save only what changed, and can export to JSON or CSV. Execution options let you bypass custom logic or suppress flows when you have the privilege.
+
+**Open it** from the popup or console. It takes the record open in the CRM tab; in the console you can also pick a table, paste a record GUID and **Retrieve all attributes**.
+
+**Views:** *Form view* (the record through its main form layout), *All attributes* (every column) and *Test data* (the open form). Both editing views share one set of pending changes.
+
+**Edit and save**
+
+1. Change values. Use **Modified only** to see just your changes, **Reset** for one column, **Reset all** or **Discard** for everything.
+2. Select **Review & submit**. The preview shows environment, record, identity and each original and proposed value.
+3. Choose execution options if you need them, then **Confirm and Execute Update**. Production requires typing the environment name.
+4. PPSC reloads the record from the server and shows the columns Dataverse confirmed.
+
+| Execution option | Effect |
+|---|---|
+| Suppress synchronous custom plug-ins and workflows | Skips custom synchronous steps and real-time workflows. Needs *Bypass Custom Business Logic* |
+| Suppress asynchronous custom plug-ins and workflows | Skips custom asynchronous steps and background workflows. It does **not** stop Power Automate flows |
+| Suppress Power Automate callback triggers | Stops Dataverse-triggered cloud flows being queued for this update |
+| Optimistic concurrency | Fails (HTTP 412) if someone changed the record since you loaded it |
+
+State and Status Reason are changed together. File columns are uploaded after the record update, and suppression does not apply to the upload.
 
 ### Record Workbench: Test Data / Form Data Filler ⚡
 Fills the open form with realistic data you can preview first. It respects field types, formats, lengths, options and lookups (real accessible records). Fill all or only selected fields, clear fields, save templates. It also creates **PDF/TXT dummy files** and can upload them to several file columns at once. Values are only set on the form; **you** press Save.
 
+1. Open a record form. **Re-detect fields** if you moved to another one.
+2. Choose fields: **Select all**, **All**, **None**, *Pre-select empty fields only*, *Include hidden fields*, or load a saved template.
+3. Check the generated values, then **Fill form** (or **Clear selected**).
+4. Review the form and press **Save** in the app yourself.
+
+**Files:** choose PDF or TXT, set a file name, title and content (**Random text** helps), then download it or attach it to file columns. The record must already be saved, and a file too large for a column is skipped and reported.
+
 ### Create / Update Record ⚡
 Create a record in any table, or update the current record (or any table + GUID) with the same editors as the Inspector. In create mode required fields are listed first. A confirmation shows exactly what will be sent; the result gives the new ID, *Open in CRM* and *Edit this record*.
 
-### Create / Update from JSON (console)
-Paste a Web API JSON body (one record, an array, or an OData response) and send it.
-
-1. Choose the **table** and, optionally, a **record ID**.
-2. Choose what an ID means: *create*, *update*, or *upsert*.
-3. Press **Generate sample body** to get a random, valid body for the table. Choice and multi-select values use the column's real option values, and lookups point at real records in your environment. Options: number of records (up to 25), *required columns only*, *include lookups*. Press again for a different random body.
-4. **Preview request** shows the exact method, URL and body (annotations such as `@odata.etag` are stripped). **Send** runs it.
+- **Create:** choose the table, fill the required fields (listed first) and any others, then **Create record**. Missing required values are named before anything is sent.
+- **Update:** enter a record ID or use the current record, change values, then **Save changes**. Only changed columns are sent.
+- **Show fields** controls which columns are listed; **Undo this change** reverts one field and **Reset** clears the form.
 
 ### Record Cloner ⚡
-Select the columns to copy (system, read-only and file/image columns are excluded with the reason shown), optionally override values and include child records, review the payload and create the copy.
+Select the columns to copy (system, read-only and file/image columns are excluded with the reason shown), optionally override values and include child records (1:N relationships you tick), review the payload and create the copy. The result gives the new ID and a link to the record.
+
+1. Open the source record or give its table and GUID.
+2. Untick columns you do not want (**All**, **None**; **Show excluded** explains what cannot be copied) and type any override values.
+3. Optionally tick child relationships under **Clone related child records** (up to 50 records each).
+4. Check the payload preview, **Create clone**, then **Open cloned record**.
 
 ### GOD Mode ⚡
 Client-side unlock of the open form:
@@ -181,24 +278,72 @@ Client-side unlock of the open form:
 - **Make all fields optional**: required levels become "none".
 - **Enable all fields**: read-only fields become editable.
 
-**In the popup, one click turns on all three. Click again to restore.** The console version keeps the option panel so you can choose each option. Nothing is saved to the form definition; reloading the page or **Restore form** brings the original back. Fields you have no update right to (field security) stay read-only and are listed. Dataverse still enforces security and validation when you save.
+**In the popup, one click turns on all three. Click again to restore.** The console version has an option panel so you can choose each option. Nothing is saved to the form definition; reloading the page or **Restore form** brings the original back. Fields you have no update right to (field security) stay read-only and are listed. Dataverse still enforces security and validation when you save.
+
+**More operations in the console.** The console screen also has **Quick actions**, **Advanced** and **Log** tabs for a chosen table and record:
+
+| Group | Operations |
+|---|---|
+| Auditing | Enable auditing, Disable auditing (history is kept) |
+| Metadata | Table metadata, All attributes, Relationships, Form definitions, Table dependencies, Export selected metadata (one JSON file), Generate table constants (ZIP) |
+| Automation | Registered plug-ins (secure configuration is never read), Workflows & automation |
+| Record | Retrieve record, **Delete record** (permanent) |
+| Form | Unlock current form |
+
+In **Advanced**, tick the operations, set the table and record, and run them in order; each write asks for confirmation. Star operations to pin them to **Quick actions**, and rename them if you like. **Log** keeps a local list of recent runs without data values.
 
 ### Form Inspector ⚡
 Read-only look inside the open form: attributes (type, value, required level, dirty, privileges), controls, tabs and sections, business process flow, form libraries and event handlers, relationships, roles, available Client API calls, and raw JSON.
 
+| Tab | Shows |
+|---|---|
+| Overview | Table, record, form, unsaved changes and the signed-in user |
+| Attributes, Controls | Values, types, required level, dirty state, privileges; *Hidden/disabled only* filter |
+| Tabs & sections, Business process | Layout and the active process flow |
+| Form libraries | Web resources and event handlers |
+| Metadata & relationships, Roles & privileges | Table metadata and your security roles |
+| Client APIs, Raw JSON | Available calls and the full inspection to copy |
+
+Use **Re-inspect** after the form changes. In the popup, **Open full Form Inspector** moves to the console. Nothing on the form is modified.
+
 ### Logical Names (Toggle) ⚡
 Temporarily shows the **logical name** next to field, tab and section labels, and on grid column headers. Toggle off, or reload the page, to restore. Keyboard: `Alt + Shift + L`.
+
+After switching it on, a count shows how many fields, tabs, sections and grid columns were relabelled. The change is only in your browser. Run it again after the form reloads or when you open another record.
 
 ## Metadata tools
 
 ### Logical Names Explorer ⚡
-Browse tables, columns, relationships (N:1, 1:N, N:N with navigation properties), choices, forms and web resources, with one-click copy of logical names.
+Browse tables, columns, relationships (N:1, 1:N, N:N with navigation properties), choices, forms and web resources, plus the current form's tabs, sections, grids, controls and header. Switch between display and logical names, with one-click copy.
+
+Pick a table, then the tab you need: **Tables, Columns, Relationships, Choices, Forms, Web resources** or **Current form**. Search by display or logical name and select the copy button next to a value. **Current form** needs a record form open in a CRM tab.
 
 ### Option Set Explorer ⚡
 All choice columns of a table (and global choices) as tidy Label / Value tables. **Copy** puts a table on the clipboard that pastes cleanly into Excel, Word, Outlook and Teams. Filter by name, label or value; export CSV; see labels in every provisioned language.
 
+1. Choose **Global choices** or **Table choices (local + bound)**. The latter includes choices, multi-select, Yes/No, Status and Status Reason, and starts on the table open in your CRM tab.
+2. Set the **Label language** (your own by default, or any provisioned language).
+3. **Copy table** or **Copy all**, or **Export CSV** (label, value, table, column, then one column per language).
+
 ### Polymorphic Lookup Manager
-Create multi-table lookups, and add or remove target tables on existing unmanaged ones, with eligibility checks, validation and a verified result.
+Lists a table's Lookup, Customer and Owner columns with the tables each one references. For custom, unmanaged lookups you can:
+
+- **Add** or **remove** a target table (the last table and managed relationships are protected);
+- **edit** the display name, description and required level;
+- **delete** the column (typed confirmation);
+- **create** a new multi-table lookup, with a relationship name and delete behaviour per table.
+
+You can choose a solution (and its publisher prefix). Every change is checked before sending, published and verified afterwards.
+
+**Add a table to a lookup**
+
+1. Choose the table and, if you want, a solution. Select the lookup (use *Only multi-table lookups* to narrow the list).
+2. **Add a table**: only valid targets are offered. Check the suggested relationship schema name and the delete behaviour (*Remove link* or *Restrict*).
+3. Confirm. PPSC re-reads the relationships before reporting success.
+
+**Before removing a table:** values pointing to it are lost, and forms, views, rules, flows and code that use it stop working. You must type the table's logical name. After a lookup has several tables, set values through the table-specific navigation property, for example `new_MediaRef_new_book@odata.bind`.
+
+Customer, Owner, system and managed lookups are read-only, and the reason is shown.
 
 ### Translation Manager
 Edit and compare labels across the languages provisioned in the environment.
@@ -209,6 +354,15 @@ Edit and compare labels across the languages provisioned in the environment.
 - **Import / Export CSV** for translators outside the system.
 - **Save:** *Preview & save* shows every change. Saving writes the labels, **publishes**, then **re-reads the published form to confirm each label**. If a label is not visible after the first publish, PPSC publishes everything once and checks again. Anything still unconfirmed is listed by name.
 - **If you do not see a translation in the app:** the language pack must be provisioned and the user's display language must be that language; then use **Clear Cookies & Cache** because open apps cache forms.
+
+**Typical round with a translator**
+
+1. Choose the table, tick **Include choices** and the forms, then **Load labels**.
+2. Set *Language A* (base) and *Language B* (target) and switch on **Only missing translations**.
+3. **Export CSV**, have it translated, **Import CSV**. Unknown rows, non-editable items and unprovisioned languages are reported.
+4. **Preview & save**.
+
+The free MyMemory service allows about 5,000 characters a day without an account, and labels up to 500 bytes. Grid column headings are not editable labels of their own; translate the column instead.
 
 ### Table Automation Explorer
 Pick a table to see everything that touches it: plug-in steps, workflows and processes, cloud flows, form scripts, Custom APIs, relationships, field dependencies and a dependency graph. Each result is marked **confirmed** (read from metadata) or **inferred** (text match).
@@ -224,27 +378,61 @@ Each component has the right links:
 
 Power Automate and Maker links need the Power Platform environment ID (set it in **Environments**).
 
+| Tab | Answers |
+|---|---|
+| All components | Everything found, in one filterable list |
+| Plug-in steps | Message, stage, mode, order, filtering attributes, assembly, state |
+| Workflows & processes, Power Automate flows | What runs, when, and whether it is on |
+| JavaScript / form events | Libraries and handlers per form |
+| Custom APIs / actions, Relationships | APIs bound to or using the table, and its relationships |
+| Field dependencies | Pick a column to see every form, view, process, step, flow and script that uses it |
+| Dependencies, Graph | Relationship chains, as a tree or a zoomable diagram |
+
+Each source is read when you open its tab; use **Load all remaining** before judging impact, because the combined views only include what has loaded. A failed source has its own **Retry**. Tables export to CSV or JSON. Flows outside solutions are not visible to this tool.
+
 ## Administration tools
 
 ### Security Role Assignment
-Assign roles to users and teams, or **clone the roles of one user or team** to others. A per-target preview shows what will be added, what is already held and what cannot be matched. Roles are matched per business unit. *Replace* mode also removes roles that are not in the source (additions first, removals last).
+Assign roles to users and teams, or **clone the roles of one user or team** to others. A per-target preview shows what will be added, what is already held and what cannot be matched. Roles are matched per business unit. *Replace* mode also removes roles that are not in the source (additions first, removals last). You can target one or many users and teams.
+
+1. Choose the **targets** (users and teams).
+2. Choose the roles with **Pick roles**, **Clone from a user** or **Clone from a team**. Tick *Replace* only if targets should end up with exactly this set.
+3. **Preview changes**. Each line is *Assign*, *Already has*, *Remove* or *No match in BU* (the target's business unit has no copy of the role). The plan exports to CSV.
+4. Confirm to apply, and check the result column.
 
 ### Table Permissions by Role ⚡
 Pick a table and see every role with a privilege on it and the access level (User, Business Unit, Parent: Child BU, Organization) for Create, Read, Write, Delete, Append, Append To, Assign and Share. Filter, export CSV/JSON, click a role to open its tables.
 
+Enter the table and select **Find roles**. Narrow the list by role or business unit name, privilege, **Minimum access level** or **Hide managed roles**.
+
 ### Role Tables ⚡
 The reverse: pick a role and see every table it has permissions on, with the level of each privilege.
+
+The **Tables** tab can show *Custom tables only* or *Full access (Organization on all 8)*. **Other privileges** lists permissions that do not belong to a table. Select a table to see every role with permissions on it. Export to CSV or JSON.
 
 ### User Settings ⚡
 Edit the personal options of **the signed-in user, or of the impersonated user while impersonation is on**. The header always names whose settings you are changing.
 
 Covers time zone, user interface and help language, regional format, default country code, short date and time formats and separators, decimal and digit-grouping symbols, currency symbol and format, first day of the week, records per page, Advanced Find start mode and a few behaviours. Only changed values are saved. The settings take effect the next time the user opens or refreshes an app.
 
+Change the values, then save; **Discard** drops your edits and **Reload** reads them again. A language change also needs that language pack to be provisioned.
+
 ### Access Checker ⚡
-Pick a user and a record, and see their effective privileges, **why** they have access (role, team, share, hierarchy) and whether they can open a given model-driven app.
+Pick a user and a record, and see their effective privileges, **why** they have access (role, team, share, hierarchy) and whether they can open model-driven apps. Check one, several or all apps, with or without a record.
+
+1. **Choose user** by name, email, domain or GUID.
+2. Pick the record (or use the one open in the CRM tab) and/or the model-driven apps.
+3. Read the privileges, **Why this access**, and the user's security roles and teams.
+
+If a user can read a record but cannot open it in an app, check the app result: app access comes from the app's own security roles.
 
 ### Environment Variables ⚡
 Definitions, default values, current values and the effective value side by side. Edit or create current values, edit defaults, validate by type, copy the schema name, export CSV. Every write is confirmed.
+
+- Search by schema name, display name or value, and filter by type.
+- Change **Current environment value**, then **Review & save**. **Delete current value** makes the variable fall back to its default.
+- Changing the **default value** of a managed definition creates an unmanaged layer; prefer setting the current value.
+- **Related solutions** shows where the variable belongs.
 
 ### Plugin Trace Logs ⚡
 Search plug-in trace logs by plug-in type, message, table, correlation ID, exception text, date range, or *exceptions only*. Expand a row for the exception, stack and trace text. Export loaded rows to CSV or up to 5,000 to JSON.
@@ -259,25 +447,88 @@ Search plug-in trace logs by plug-in type, message, table, correlation ID, excep
 
 Changing it affects the **whole organization**, asks for confirmation (and, for *All* on PROD, typing the environment name), then reads the value back to confirm. It needs a System Administrator. Remember to put it back to *Exception* afterwards.
 
+**Debug a failing plug-in**
+
+1. Set trace logging to *Exception* (or *All* briefly).
+2. Reproduce the problem, then **Refresh**.
+3. Tick *Exceptions only* or filter by plug-in type or message; expand a row for the exception and trace text.
+4. Copy the correlation ID to find the other steps of the same operation.
+
+Nothing appears if logging is *Off*, and Dataverse removes old trace logs on its own schedule.
+
 ### Audit History
-Before and after values for the current record or for a whole table, with filters by date, user, attribute and operation, and CSV/JSON export.
+Before and after values for the current (or a chosen) record, or for a whole table with paging. Filter by date, user, attribute and operation, search, expand entries (with transaction IDs) and export CSV/JSON.
+
+Choose **Record history** or **Table history**. History exists only where auditing was enabled for the organization, the table and the column at the time of the change.
 
 ### Audit Administration
-Audit configuration, bulk review, analysis (by user, operation, attribute, table and day) and the supported way to delete audit history (typed confirmation).
+- **Configuration:** organization, table and column audit flags and retention (change them in **Auditing Manager**).
+- **Bulk review** and navigation across many records.
+- **Analysis** by user, operation, attribute, table and day.
+- **Delete audit history** the supported way (`DeleteRecordChangeHistory`), with a typed confirmation. Audit values cannot be rewritten; the tool explains why and what to do instead.
+
+To delete history, open **Bulk review & deletion**, load record GUIDs (one per line, or separated by commas or spaces), check them, then **Delete history of selected**. This needs the privilege to delete audit history (usually System Administrator) and cannot be undone, so export first.
 
 ### Auditing Manager
-Turn auditing on or off for tables and individual columns, with search, filters and bulk actions. A summary is shown before changes, and the result is verified.
+Turn auditing on or off for tables and individual columns (including lookup, customer, owner and multi-select columns).
+
+1. Check the organization status at the top; if auditing is off there, **Enable organization auditing**.
+2. Pick a table (filter by enabled, disabled, custom, standard) and enable or disable it, or select columns and use **Enable selected** / **Disable selected**. Columns locked by the publisher are shown with the reason.
+3. Confirm the summary. Optionally name a solution; **Publish after changes** is on by default.
+4. Results show *Updated and verified* or the Dataverse error. **Retry failed** re-runs only failures; **Export** saves the results as JSON.
+
+Turning auditing off stops new entries; it does not delete existing history. Retention and read or user-access auditing are managed in the Power Platform admin center.
+
+### Solution Import Status
+Shows the **latest import of every solution** (switch to **All imports** for history), with status, progress, start and completion time, duration and who imported it. Search by solution name and filter by status (all, pending or in progress, failed). Expand a row for the import job ID, errors and warnings. It is read-only.
+
+| Status | Meaning |
+|---|---|
+| Pending | The import job has not started |
+| In progress | Started, not completed |
+| Not finished | No completion after 24 hours; check Solution History in the maker portal |
+| Completed / Completed with warnings / Failed | Read from the import log |
+
+The list does not update by itself. Press **Refresh** on a row, **Refresh pending / in progress** for all open imports, or **Reload list** to pick up new ones. An import that has no import job yet is not listed, and the newest 2,000 jobs are shown.
 
 ## Data tools
 
+### Create / Update from JSON
+Paste a Web API JSON body (one record, an array, or an OData response) and send it.
+
+1. Choose the **table** and, optionally, a **record ID**.
+2. Choose what an ID means: *create*, *update*, or *upsert*.
+3. Press **Generate sample body** to get a random, valid body for the table. Choice and multi-select values use the column's real option values, and lookups point at real records in your environment. Options: number of records (up to 25), *required columns only*, *include lookups*. Press again for a different random body.
+4. **Preview request** shows the exact method, URL and body (annotations such as `@odata.etag` are stripped). **Send** runs it.
+
+```json
+{
+  "name": "Contoso Ltd",
+  "telephone1": "555-0100",
+  "primarycontactid@odata.bind": "/contacts(00000000-0000-0000-0000-000000000000)"
+}
+```
+
+Under execution options you can return the saved record, stop an array at the first error, and (with the *Bypass Custom Business Logic* privilege) bypass plug-ins or not trigger flows. **Copy id** copies the new record's ID.
+
 ### Data Migrator
-Move records between two environments directly, or through a versioned JSON file.
+Move records between two environments directly, or through a versioned JSON file (**Export to JSON**, then **Import from JSON**). It opens as a step-by-step wizard, and the plan (configuration only, no records or tokens) is saved as a draft.
 
 1. **Connections.** The *source* is the active environment, or any environment you connect with a **connection string**. The *target* is a saved environment, a URL, or a connection string.
 2. **Tables.** Add tables; PPSC suggests an order that respects lookups.
-3. **Per table:** choose columns, filter (visual builder or FetchXML), lookup rules, and identity (preserve IDs, create new, or upsert).
+3. **Per table:** choose columns, filter (visual builder or FetchXML), lookup rules (match by GUID, name, column or alternate key, and what to do when there is no single match), and identity (preserve IDs, create new, or upsert). Set the order by drag and drop; a second pass relinks circular references.
 4. **Preview** shows what would be created, updated or skipped. **Dry run** tests without writing.
 5. **Run** with progress, pause, stop and a downloadable log. Failed records can be retried.
+
+| Identity strategy | What happens | Use it when |
+|---|---|---|
+| Preserve source GUID | Creates with the same ID; existing records are updated, skipped or reported | DEV to TEST configuration data |
+| Generate new GUID | Dataverse assigns the ID; optional duplicate-matching columns avoid copies on reruns | IDs do not matter |
+| Upsert | Creates or updates by GUID or alternate key | Repeated synchronisation |
+
+**Lookups** are resolved in this order: records already moved in this run, the same GUID, then your rule. A value is set only when exactly one target record matches; otherwise the rule leaves it empty, sets null, skips or fails the record. Users are matched by domain name and teams by name by default, and a missing owner **fails** the record so nothing is silently re-owned.
+
+**Reports:** totals, per-table summary and a record log (CSV/JSON), plus a re-importable file of failed records. **Not moved:** file and image content, activity parties, N:N associations and attachment bodies.
 
 ### Power Pages Site Transfer
 See [Part 4](#power-pages-site-transfer-1).
@@ -321,24 +572,70 @@ If a site exists in several models, components come from the model that offers t
 
 ## Development tools
 
-### FetchXML Builder
-Build, validate, run and page FetchXML with a visual builder or raw XML; see results, export, save and organise queries. Aggregate queries are not paged (Dataverse's 50,000 limit applies).
+### SQL Query
+Query and change data with a small SQL dialect. PPSC translates it to FetchXML and Web API calls; nothing runs against the Dataverse database.
 
-### FetchXML ⇄ OData Converter
-Convert FetchXML to a Web API (OData) query and back. Anything that cannot be converted is listed as a warning, so you know what was dropped.
+```sql
+SELECT TOP 50 a.name, c.fullname
+FROM account a
+LEFT JOIN contact c ON c.contactid = a.primarycontactid
+WHERE a.statecode = 0 AND a.name LIKE '%Contoso%'
+ORDER BY a.name
+```
+
+- **Execute** (`Ctrl/⌘+Enter`) runs it; **Convert to FetchXML** shows the translation without running it. **Format SQL**, **Clear** and copy are next to them. Table and column names are suggested as you type.
+- **Supported:** SELECT with WHERE, joins (INNER, LEFT), DISTINCT, TOP, ORDER BY, GROUP BY and COUNT / SUM / AVG / MIN / MAX; INSERT … VALUES (up to 500 rows); UPDATE and DELETE (up to 5,000 records); queries on `metadata.entity`, `metadata.attribute` and `metadata.relationship`.
+- **Not supported:** HAVING, OFFSET, UNION, subqueries, CASE, functions, arithmetic, RIGHT / FULL / CROSS joins, DDL and several statements at once. The **Compatibility** tab is the full list.
+- **Values:** choices and Yes/No accept the number or the exact label; lookups use GUIDs. For a lookup with several target tables add `<column>type`, for example `parentcustomeridtype`.
+- **Tabs:** Execution Results (with **Export CSV**), Generated FetchXML, Web API Operation, Messages, Compatibility. **Max rows** limits how many rows are read, and **Stop** cancels.
+
+**Changing data.** PPSC first finds the matching records, then asks you to confirm the count (more than 50 records, or no WHERE, needs a typed confirmation). UPDATE and DELETE without WHERE are refused unless you tick **Allow UPDATE / DELETE without WHERE**. By default records are changed one by one and are **not rolled back** if something fails. Tick **One transaction** (up to 1,000 records) to apply all or nothing. Read-only mode blocks every change.
+
+### FetchXML Builder
+Build a query visually (columns, filter groups and conditions, ordering, linked tables, aggregates and grouping, `distinct`, `top`, `no-lock`) or edit the XML directly, then validate and run it.
+
+- **Results:** search, open a record's data, copy IDs, page with **Prev / Next** or **Retrieve all** (with a maximum and **Stop**), and export CSV or JSON.
+- **Saved queries:** name them, put them in folders, rename, duplicate, delete, import and export.
+
+Aggregate queries are not paged (Dataverse's 50,000 limit applies).
+
+1. Choose the table and tick columns (or `all-attributes`).
+2. Add conditions and groups (*and* / *or*), ordering, and linked tables with their join type, alias and columns.
+3. Switch to **FetchXML** to see or edit the XML, **Format** it and fix any validation message.
+4. Run, page through results, and save the query with a name and folder.
+
+### Query Converter
+Converts between **SQL**, **FetchXML** and **OData** (Web API), in any direction, using the environment's table and column metadata.
+
+1. Choose **From** and **To** (or swap them), paste the query or press **Sample**, then **Convert** (`Ctrl/⌘+Enter`). **Format** tidies SQL or FetchXML.
+2. **Read the notes** under the result. Parts that cannot be converted exactly are listed, or the conversion is refused. For example, an inner join becomes `$expand`, which behaves like an outer join.
+3. **Copy** the result (or the full URL for OData), **Test run** it (reads data only), or **Open in SQL Query**.
+
+UPDATE and DELETE statements give the matching-records query or the Web API requests; nothing is sent.
 
 ### JavaScript Manager
 Browse, edit, diff, preview and publish web resources (JS, HTML, CSS, XML, RESX…).
 
 - **Edit** with a code editor; **Diff** against the server; **Snapshots** are kept automatically before each save; **Preview** runs scripts in a sandbox that never touches your live session; **drafts** are saved locally as you type.
-- **Save** and **Save & publish** always ask for confirmation.
+- **Save**, **Publish** and **Save & publish** always ask for confirmation.
 - **Read-only code.** **Managed components** and **Microsoft-generated** web resources (names such as `msdyn_`, `mscrm_`, `msft_`, `Microsoft.`, `adx_`, `mspp_`, control bundles) and anything marked not customizable are **strictly read-only**: the editor is locked, a padlock is shown in the list, Save/Publish are hidden, and PPSC itself refuses to write them. You can still read, search, diff and copy.
 
+**Change a script safely**
+
+1. Search and open the web resource; wait for the server version to load.
+2. Edit, then **Diff** to review.
+3. Optionally **Run preview**: give an entry function and mock field values as JSON. `Xrm` is a stand-in that logs calls and sends nothing.
+4. **Save & publish**. A snapshot of the server version is taken first; load it back into the editor from the snapshot list to undo.
+
+**Revert** drops your edits and **Format** tidies the code.
+
 ### Dataverse Constant Generator
-Generate JavaScript or C# constants for tables, columns, choices and relationships, per table or per solution, with ZIP export.
+Generate **JavaScript** or **C#** constants. Add tables one by one or take a whole **solution**; choose the JavaScript style or C# namespace, a name prefix, and whether to include system columns, choices (with state and status) and relationships. Preview each file, then copy it, download it, or **Download ZIP**.
 
 ### Clear Cookies & Cache ⚡
 Removes cookies and cached data for chosen Dynamics environments (and optionally reloads the tabs) so form and metadata changes appear immediately. Use it after translation or form changes.
+
+Select the environments and what to clear: cookies, cache storage, IndexedDB, service workers and, optionally, local storage. Clearing cookies signs you out of those environments. The browser's HTTP cache can only be cleared for **all** sites, so it is a separate option. Keep **Reload open tabs** ticked to load the latest version straight away.
 
 ## API tools
 
@@ -355,18 +652,29 @@ Notes: custom API parameters come from the API's definition. For custom actions 
 
 
 ### Web API Playground ⚡
-A request builder for the Dataverse Web API: methods, headers, body, saved collections and environment variables (with secret values kept out of exports). The response bar shows status, time and how the request travelled.
+A request builder for the Dataverse Web API.
+
+- **Request:** GET, POST, PATCH, PUT, DELETE; URL relative to the Web API root; query parameters, an OData builder (`$select`, `$filter`, `$expand`, `$orderby`, `$top`, `$count`), headers and a JSON or raw body. You can send one request as yourself while impersonating.
+- **Response:** status, time, size, identity and how the request travelled; tree, raw text, headers and error details; **Next page** for paged results. A `$metadata` explorer and an example library are included.
+- **Collections:** folders, request history, and variables such as `{{baseUrl}}` or `{{webapiurl}}`; secret variables are kept in memory only.
+- **Postman:** import v2.0 / v2.1 (imported requests never run by themselves) and export v2.1.
+
+DELETE always asks for confirmation; other writes do on Production.
 
 ## System tools
 
 ### Connection Diagnostics ⚡
 Tests every way PPSC can reach Dataverse (signed-in tab, content script, direct) with timings and the exact error. Start here when something is slow or failing.
 
+Run it, then compare the rows: if only the content script fails, reload the CRM tab; if the tab is unresponsive, click it to wake it; if the direct request fails but the tab works, your session is fine and PPSC uses the tab. **Copy** the report when asking for help.
+
 ### Operation Log
-Everything PPSC has sent, with status, duration and identity.
+Everything PPSC has sent, with status, duration and identity, plus a tab for **Record Inspector updates**. Export or clear it. Record contents are never stored. Its size (or switching it off) is set in **Settings**.
 
 ### Settings
-Theme, read-only mode, request timeout and retries, page size, production confirmations, impersonation options, keyboard shortcuts, popup size, in-page banner, and import/export of PPSC configuration.
+- **General:** theme (dark, light, system), popup size, read-only mode, default Web API version, request timeout and retries, default page size, logical names by default, operation log size.
+- **Keyboard shortcuts:** change the in-console shortcuts, or open the browser's shortcut page.
+- **Configuration import/export:** environments, settings, API collections, saved queries, data-filler templates and code drafts, with *merge* or *replace*. Tokens, secrets and active impersonation are never exported. The installed version is shown here.
 
 ---
 
@@ -448,6 +756,12 @@ Optional parts: `TenantId=<guid or domain>` (otherwise found automatically), `Ap
 | A tool says the form "did not respond" | Wait for the form to finish loading, or click the frozen tab, then retry |
 | "No model-driven form is open" | Open a record form (not a list or dashboard) and press refresh in PPSC |
 | A translation saved but is not visible | Check the language pack and the user's display language; then **Clear Cookies & Cache** and reload the app |
+| SQL statement rejected | The message gives the reason and position; check the **Compatibility** tab in SQL Query |
+| A solution import is missing or looks old | Press **Reload list**; an import with no import job yet is not listed |
+| GOD Mode or Logical Names does nothing | Open a record form in a CRM tab of the selected environment, then try again |
+| A trace log or audit history is empty | Check that trace logging or auditing is switched on, and your filters |
+| A role shows *No match in BU* | Create or import the role in the target's business unit |
+| Editors stay blank | Close and reopen the console tab; if it persists, reload the extension |
 | Web file shows no preview | Only `.css`, `.js`, `.txt` open in the editor; images, video, audio, fonts and PDFs show a preview; other types show their details only |
 | Site Transfer: a table is greyed out | It does not exist in the target, or PPSC cannot tell which website it belongs to; the reason is shown on hover |
 | Connection string: "AADSTS50076" or similar | MFA is required: use **Connect with MFA / code sign-in** |
@@ -511,6 +825,7 @@ All console shortcuts can be changed in **Settings**.
 | Trace logging setting | System Administrator |
 | Publishing web resources and metadata | System Customizer or System Administrator |
 | Security role assignment | Assign role privileges in the target business unit |
+| SQL Query data changes | The normal create, write or delete privilege on the table |
 | Site Transfer / Data Migrator targets | Create and write on the tables moved; application users need a role with the same |
 
 ## 6.3 Glossary

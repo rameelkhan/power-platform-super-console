@@ -27,6 +27,13 @@ export interface DataverseRequest {
   signal?: AbortSignal;
   /** Short human description for the local operation log. */
   operation?: string;
+  /**
+   * Body of a $batch request, built once the client has decided on impersonation:
+   * headers of the outer request do not apply to the requests inside it.
+   */
+  batchBody?: (itemHeaders: Record<string, string>) => string;
+  /** Keep successful calls (repetitive background reads) out of the local operation log. */
+  noLog?: boolean;
   /** Marks writes so read-only mode can block them. Defaults from method. */
   isWrite?: boolean;
   /**

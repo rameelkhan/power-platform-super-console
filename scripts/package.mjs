@@ -31,6 +31,14 @@ function walk(dir) {
 }
 
 const files = walk(dist);
+
+// Chrome Web Store (MV3) rejects packages that look like they load remote code.
+const REMOTE_CODE = /cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com|importScripts\(\w+\.customWorkerPath|<script[^>]+src=["']https?:/;
+const remote = files.filter((f) => /\.(js|html)$/.test(f) && REMOTE_CODE.test(readFileSync(f, 'utf8')));
+if (remote.length) {
+  console.error(`Remote code references found, not packaging: ${remote.map((f) => relative(dist, f)).join(', ')}`);
+  process.exit(1);
+}
 const locals = [];
 const centrals = [];
 let offset = 0;

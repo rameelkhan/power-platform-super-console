@@ -42,6 +42,13 @@ function opVariant(op: number) {
   return op === 1 ? 'success' : op === 3 ? 'destructive' : op === 2 ? 'default' : 'secondary';
 }
 
+/** Export columns of one side of a change: label, then the stored number or GUID, then the lookup table. */
+function auditValue(key: string, label: string | undefined, raw: unknown, table: string | undefined) {
+  const stored = raw !== null && typeof raw === 'object' ? JSON.stringify(raw) : raw;
+  const present = stored !== null && stored !== undefined && stored !== '';
+  return { [key]: label ?? stored, [`${key}__value`]: label !== undefined && present ? stored : '', [`${key}__table`]: present ? table ?? '' : '' };
+}
+
 export default function AuditHistory({ params }: FeatureProps) {
   const client = useClient();
   const [mode, setMode] = React.useState<'record' | 'entity'>('record');
@@ -99,14 +106,18 @@ export default function AuditHistory({ params }: FeatureProps) {
         auditId: e.auditId,
         createdOn: e.createdOn,
         operation: e.operationLabel,
+        operation__value: e.operation,
         action: e.actionLabel,
+        action__value: e.action,
         user: e.userName,
-        objectType: e.objectType,
+        user__id: e.userId,
+        objectName: e.objectName,
         objectId: e.objectId,
+        objectType: e.objectType,
         transactionId: e.transactionId,
         attribute: c.attribute,
-        oldValue: c.oldFormatted ?? (typeof c.oldValue === 'object' ? JSON.stringify(c.oldValue) : c.oldValue),
-        newValue: c.newFormatted ?? (typeof c.newValue === 'object' ? JSON.stringify(c.newValue) : c.newValue),
+        ...auditValue('oldValue', c.oldFormatted, c.oldValue, c.lookupEntity),
+        ...auditValue('newValue', c.newFormatted, c.newValue, c.lookupEntity),
       })),
     );
 

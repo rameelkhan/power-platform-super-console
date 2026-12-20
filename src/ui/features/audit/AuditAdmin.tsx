@@ -211,7 +211,7 @@ export default function AuditAdmin(_: FeatureProps) {
             <Card className="flex flex-wrap items-end gap-2 p-3">
               <Field label="Last N days" className="w-28"><Input type="number" min={1} max={3650} value={days} onChange={(e) => setDays(Number(e.target.value) || 30)} /></Field>
               <Button size="sm" disabled={busy} onClick={() => void runAnalysis()}>{busy ? <Loader2 className="animate-spin" /> : <BarChart3 />} Analyse (max 10,000 entries)</Button>
-              {analysis && <Button size="sm" variant="outline" onClick={() => ExportService.csv('audit-analysis', analysis.map((e) => ({ createdOn: e.createdOn, operation: e.operationLabel, user: e.userName, objectType: e.objectType, objectId: e.objectId, attributes: e.changes.map((c) => c.attribute).join(' ') })))}>Export report</Button>}
+              {analysis && <Button size="sm" variant="outline" onClick={() => ExportService.csv('audit-analysis', analysis.map((e) => ({ createdOn: e.createdOn, operation: e.operationLabel, operation__value: e.operation, user: e.userName, user__id: e.userId, objectName: e.objectName, objectId: e.objectId, objectType: e.objectType, attributes: e.changes.map((c) => c.attribute).join(' ') })))}>Export report</Button>}
             </Card>
             {analysisError ? <ErrorState error={analysisError} /> : analysis && (
               <div className="grid gap-3 lg:grid-cols-2">

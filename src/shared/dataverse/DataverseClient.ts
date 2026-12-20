@@ -118,6 +118,11 @@ export class DataverseClient {
       ? internals.impersonationOverride ?? null
       : await this.deps.getImpersonation(this.env.id);
     const impersonation = applyImpersonation(headers, url, this.env, ctx, req.identity, settings.impersonation.allowLegacyHeader);
+    if (req.batchBody) {
+      const itemHeaders: Record<string, string> = {};
+      applyImpersonation(itemHeaders, url, this.env, ctx, req.identity, settings.impersonation.allowLegacyHeader);
+      bodyText = req.batchBody(itemHeaders);
+    }
 
     const timeoutMs = req.timeoutMs ?? settings.requestTimeoutMs;
     const maxRetries = req.noRetry ? 0 : Math.max(0, settings.maxRetries);
@@ -210,7 +215,7 @@ export class DataverseClient {
   }
 
   private async logOperation(req: DataverseRequest, res: TransportResponse, impersonatedAs?: string) {
-    if (!this.deps.log) return;
+    if (!this.deps.log || (req.noLog && res.status > 0 && res.status < 400)) return;
     try {
       await this.deps.log({
         id: newId(),

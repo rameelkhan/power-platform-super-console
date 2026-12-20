@@ -3,6 +3,7 @@ import { Download, Loader2, ShieldQuestion, Table2 } from 'lucide-react';
 import type { FeatureProps } from '../types';
 import { useActiveEnv, useClient } from '../../hooks/useEnv';
 import { SecurityRoleService, matrixToRecords, DEPTH_LABEL, PRIV_VERBS, type RoleInfo, type RoleMatrix } from '../../../shared/services/security/SecurityRoleService';
+import { orderKeys } from '../../../shared/utils/csv';
 import { ExportService } from '../../../shared/services/ExportService';
 import { Badge, Button, Checkbox, Tabs } from '../../components/ui/primitives';
 import { EmptyState, ErrorState, LoadingState, PanelHeader, SearchInput } from '../../components/common';
@@ -54,7 +55,7 @@ export default function RoleTables({ params, openTool, compact }: FeatureProps) 
   });
   const others = (matrix?.others ?? []).filter((p) => !t || p.name.toLowerCase().includes(t));
 
-  const exportTables = () => matrixToRecords(tables.map((r) => ({ label: r.table, perms: r.perms, extra: { 'Display name': r.displayName, Custom: r.custom ? 'yes' : 'no' } })), 'Table');
+  const exportTables = () => matrixToRecords(tables.map((r) => ({ label: r.table, perms: r.perms, extra: { 'Display name': r.displayName, Custom: r.custom ? 'yes' : 'no' } })), 'Table').map((r) => orderKeys(r, ['Display name', 'Table']));
 
   const body = (
     <div className="flex min-h-0 flex-1 flex-col">

@@ -57,7 +57,7 @@ export default function TableRolePermissions({ params, openTool, compact }: Feat
     return true;
   });
 
-  const exportRows = () => matrixToRecords(shown.map((r) => ({ label: r.role.name, perms: r.perms, extra: { 'Business unit': r.role.businessUnitName ?? '', Managed: r.role.managed ? 'yes' : 'no' } })), 'Security role');
+  const exportRows = () => matrixToRecords(shown.map((r) => ({ label: r.role.name, perms: r.perms, extra: { 'Security role id': r.role.roleid, 'Business unit': r.role.businessUnitName ?? '', Managed: r.role.managed ? 'yes' : 'no' } })), 'Security role');
 
   const body = (
     <div className="flex min-h-0 flex-1 flex-col">

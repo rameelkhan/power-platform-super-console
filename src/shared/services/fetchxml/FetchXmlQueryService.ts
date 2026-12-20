@@ -2,6 +2,7 @@ import type { DataverseClient } from '../../dataverse/DataverseClient';
 import { StorageService } from '../../storage/StorageService';
 import { newId } from '../../utils/guid';
 import { MetadataService } from '../MetadataService';
+import { csvRecord } from '../sql/cells';
 import { parsePagingCookie } from '../migration/FetchXmlService';
 import { FORMATTED, LOOKUP_LOGICAL } from '../RecordService';
 import { parseFetchXml, validateXml } from './FetchXmlModel';
@@ -111,15 +112,14 @@ export const FetchXmlQueryService = {
 
 /** Export helpers: plain values for JSON/CSV, with lookup targets preserved. */
 export function rowsToRecords(rows: FxRow[], columns: string[], mode: 'json' | 'csv'): Record<string, unknown>[] {
+  // CSV: label or name, then __value / __id, then __table (the same shape as the SQL Query export).
+  if (mode === 'csv') return rows.map((r) => csvRecord(columns, r.cells, {}));
   return rows.map((r) => {
     const o: Record<string, unknown> = {};
     for (const c of columns) {
       const cell = r.cells[c];
       if (!cell) { o[c] = null; continue; }
-      if (cell.lookup) {
-        if (mode === 'json') o[c] = { id: cell.lookup.id, entity: cell.lookup.entity, name: cell.lookup.name ?? null };
-        else { o[c] = cell.lookup.name ?? cell.lookup.id; o[`${c}__id`] = cell.lookup.id; o[`${c}__entity`] = cell.lookup.entity; }
-      } else o[c] = mode === 'json' ? cell.raw : cell.text;
+      o[c] = cell.lookup ? { id: cell.lookup.id, entity: cell.lookup.entity, name: cell.lookup.name ?? null } : cell.raw;
     }
     return o;
   });

@@ -1,6 +1,26 @@
 /** RFC 4180 CSV helpers. Output includes a UTF-8 BOM so Excel opens it correctly. */
+
+/** Stored value or GUID first, then the table name. */
+const COMPANIONS = ['__value', '__id', '__table'];
+
+/**
+ * Puts `col__value` / `col__id` / `col__table` right after `col` (the label). Without this a
+ * companion that is empty in the first row would end up at the far end of the file.
+ */
+function keepCompanionsTogether(keys: string[]): string[] {
+  const all = new Set(keys);
+  const isCompanion = (k: string) => COMPANIONS.some((s) => k.endsWith(s) && all.has(k.slice(0, -s.length)));
+  return keys.filter((k) => !isCompanion(k)).flatMap((k) => [k, ...COMPANIONS.map((s) => k + s).filter((c) => all.has(c))]);
+}
+
+/** Moves the listed keys, in that order, to the front of an export row (name before GUID before table). */
+export function orderKeys(row: object, first: string[]): Record<string, unknown> {
+  const source = row as Record<string, unknown>;
+  const keys = [...first.filter((k) => k in source), ...Object.keys(source).filter((k) => !first.includes(k))];
+  return Object.fromEntries(keys.map((k) => [k, source[k]]));
+}
 export function toCsv(rows: Record<string, unknown>[], columns?: string[]): string {
-  const cols = columns ?? Array.from(rows.reduce((s, r) => { Object.keys(r).forEach((k) => s.add(k)); return s; }, new Set<string>()));
+  const cols = columns ?? keepCompanionsTogether(Array.from(rows.reduce((s, r) => { Object.keys(r).forEach((k) => s.add(k)); return s; }, new Set<string>())));
   const esc = (v: unknown): string => {
     if (v === null || v === undefined) return '';
     const s = typeof v === 'object' ? JSON.stringify(v) : String(v);

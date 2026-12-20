@@ -85,7 +85,7 @@ describe('FetchXML execution', () => {
     expect(r.cells['@odata.etag']).toBeUndefined();
     const rows = [r];
     expect(rowsToRecords(rows, ['primarycontactid', 'statecode'], 'json')[0]).toEqual({ primarycontactid: { id: 'c1', entity: 'contact', name: 'Jo' }, statecode: 0 });
-    expect(rowsToRecords(rows, ['primarycontactid'], 'csv')[0]).toEqual({ primarycontactid: 'Jo', primarycontactid__id: 'c1', primarycontactid__entity: 'contact' });
+    expect(rowsToRecords(rows, ['primarycontactid'], 'csv')[0]).toEqual({ primarycontactid: 'Jo', primarycontactid__id: 'c1', primarycontactid__table: 'contact' });
   });
 
   it('retrieves all records across pages with the paging cookie, and reports truncation', async () => {

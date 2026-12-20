@@ -23,7 +23,7 @@ Screenshots to take: console home, Record Inspector with preview dialog, Imperso
 
 ## 2. Chrome Web Store
 1. Register at **https://chrome.google.com/webstore/devconsole**. There is a one-time US$5 fee, plus identity/2-step verification.
-2. **New item** → upload `release/ppsc-2026.12.18.zip`.
+2. **New item** → upload `release/ppsc-2026.12.20.2.zip`.
 3. **Store listing**: paste the texts from §4, choose category *Developer Tools*, language, and upload screenshots and the promo tile.
 4. **Privacy practices** tab:
    - Single purpose: see §4.

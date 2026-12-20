@@ -51,7 +51,8 @@
 - A role is only assigned from the target's own business unit. If that business unit has no copy of the role the item is reported as *No match in BU* and never assigned.
 - Table privileges are recognised from privilege names (`prv<Verb><table>`); privileges that do not belong to a table are listed under *Other privileges*. If the role-privilege table cannot be queried directly, *Table Permissions by Role* scans roles one by one (slower).
 
-## FetchXML ⇄ OData Converter
+## Query Converter (SQL / FetchXML / OData)
+- Some FetchXML constructs have no SQL form and are refused; see [SQL_QUERY.md](SQL_QUERY.md#query-converter).
 - Inner joins become `$expand`, which behaves like an outer join; N:N links, conditions on joined tables, `distinct`, `page` and `$skip` have no direct equivalent and are reported as notes. Filtering through a navigation path (`parentaccountid/name eq 'x'`) is not converted to FetchXML.
 
 ## Power Pages Site Transfer and connection strings
@@ -118,6 +119,11 @@ Polymorphic lookups: only *Remove link* / *Restrict* delete behaviour is offered
 - **Field dependencies**: confirmed from Dataverse dependency records, form/view definitions, plug-in step filters/images, flow trigger filters and lookup relationships; flow text matches are labelled *inferred*. Code inside JavaScript, plug-in assemblies and Power Fx is not searched. Plug-in steps without filtering attributes are counted but not listed per column.
 - **Graph**: a layered SVG view of the same data as the Dependencies tree (no new library); very large graphs are capped per column — use the type filter.
 - Everything above is covered by mocked tests only; validate against a live environment (see MANUAL_TESTING.md).
+
+## SQL Query and Solution Import Status
+- SQL is a subset translated to FetchXML / Web API; data changes are transactional only with "One transaction" (≤ 1,000 records). See [SQL_QUERY.md](SQL_QUERY.md).
+- Import status is read from `importjobs`: an import that is queued but has no import job yet is not listed, and the newest 2,000 jobs are shown. Results are read from the import log, 50 jobs at a time.
+- Neither has been run against a live environment yet.
 
 ## Third round
 - **Table Automation Explorer** reads only table metadata on *Explore*; each component type is read when its tab is opened (or from the loaded-sources bar), with Retry on failure, so one slow query no longer blocks the rest. *All components*, *Graph*, *Dependencies* and *Field dependencies* show what has been loaded so far and say which sources are missing.
