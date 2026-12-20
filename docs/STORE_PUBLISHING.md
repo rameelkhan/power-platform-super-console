@@ -79,38 +79,38 @@ Chrome asks for these on the **Privacy practices** tab. Edge does not ask per pe
 ### 5.2 Permissions
 
 **storage**
-> Saves the user's settings, saved environments, favourites, API request collections, saved queries, templates, code drafts and a local operation log on the device. Session storage holds the active impersonation and temporary sign-in tokens in memory only.
+> PPSC uses chrome.storage to keep the user's own settings on their device: (1) preferences, saved environments, favourite tools, API request collections, saved queries, test-data templates, unsaved code drafts and a local log of the operations PPSC performed (method, path and status, never record contents), and (2) in session storage only, the active impersonation and temporary sign-in tokens, which are cleared when the browser closes. This data is not sent to the developer or any server; PPSC has no backend.
 
 **scripting**
-> Runs Dataverse Web API requests inside the user's own signed-in Dynamics 365 tab, so they use the user's session and security roles, and calls the documented Client API (Xrm) on the open form to inspect or fill it when the user asks. Only scripts packaged with the extension are injected.
+> PPSC works on Microsoft Dataverse / Dynamics 365 pages the user has open. chrome.scripting is used to (1) run the user's Dataverse Web API requests inside their own signed-in Dynamics 365 tab, so requests use the user's existing session and permissions and go only to that same organization, and (2) read and temporarily adjust the open form through Microsoft's documented Client API (Xrm): reading the record ID and fields, showing logical names, filling test data, or making hidden fields visible on the user's own screen. Scripts are only injected into the user's Dynamics 365 tabs, and only when the user uses a feature. No remote code is loaded; all injected functions are bundled with the extension.
 
 **tabs**
-> Finds open Dynamics 365 tabs for the selected environment, detects which record is open, opens records, lists and the console in tabs or a window, and reloads environment tabs when the user asks (after clearing the cache or changing impersonation).
+> PPSC needs chrome.tabs to work with the Dynamics 365 environments the user has open: (1) find the open tab that belongs to the selected environment, so requests run in the right organization, (2) detect which environment, table and record the user is viewing, (3) open records, table lists, admin pages and the PPSC console in a new tab or window when the user clicks, and (4) reload that environment's tabs after the user clears its cache or starts or stops impersonation, so the change takes effect. PPSC does not collect or send browsing history.
 
 **activeTab**
-> Lets the toolbar popup and keyboard shortcuts act on the Dynamics 365 tab the user is looking at, for example to copy the current record ID or show logical names.
+> PPSC uses activeTab so its toolbar popup and keyboard shortcuts act on the page the user is looking at when they invoke the extension. For example: copying the current record ID (Alt+Shift+C), showing logical names on the open form (Alt+Shift+L), or opening all attributes of the current record. It is used only after a user action such as clicking the icon, pressing a shortcut or choosing a menu item.
 
 **contextMenus**
-> Adds right-click items on Dynamics 365 pages only: copy record ID, table logical name or record URL, toggle logical names, open all attributes, toggle GOD Mode and open Form Inspector.
+> PPSC adds a "Power Platform Super Console" right-click menu, shown only on Dynamics 365 pages, so developers and administrators can reach common actions without opening the popup: copy the record ID, table logical name or record URL, show or hide logical names, open all attributes of the record, unlock the form (GOD Mode, a temporary on-screen change) and open the Form Inspector. An action runs only when the user clicks it.
 
 **clipboardWrite**
-> Copy buttons and shortcuts that put record IDs, logical names, queries, JSON and choice tables on the clipboard when the user asks.
+> PPSC copies technical values to the clipboard when the user asks, through copy buttons, the right-click menu or a keyboard shortcut: record and user IDs, table and column logical names, record URLs, FetchXML, SQL and Web API queries, JSON results and tables of choice values that paste into Excel or Word. PPSC only writes to the clipboard; it does not use this permission to read it.
 
 **identity**
-> Optional Microsoft Entra ID sign-in (OAuth with PKCE) using an app registration the user provides, for users who prefer it to the browser session.
+> PPSC normally uses the user's existing browser session. chrome.identity is used only if the user chooses the optional Microsoft Entra ID sign-in for an environment: it opens Microsoft's own sign-in window (OAuth authorization code with PKCE) using an app registration the user provides, and receives the result at the extension's redirect URL. PPSC never sees the password typed into Microsoft's window. Tokens are held in memory only and can be removed with Sign out.
 
 **browsingData**
-> Powers the "Clear Cookies & Cache" tool. It removes cookies and cached data only for the Dataverse environments the user selects and confirms, so published customizations load. Clearing the whole browser's HTTP cache is a separate, clearly labelled, unticked option.
+> This powers the "Clear Cookies & Cache" tool. After publishing customizations, Dynamics 365 often keeps serving cached files. The user selects which Dataverse environments to clear and what to clear (cookies, cache storage, IndexedDB, service workers and optionally local storage) and confirms. Removal is limited to the selected environment addresses. Clearing the browser's whole HTTP cache cannot be limited by site, so it is a separate, clearly labelled option that is off unless the user ticks it. Nothing is cleared automatically.
 
 **declarativeNetRequestWithHostAccess**
-> Used only for impersonation, which an administrator starts explicitly. It adds the Dataverse CallerObjectId (or MSCRMCallerID) header to requests to that one environment's /api/ address, so the user can test what another user sees. The rule is a session rule, is removed when impersonation stops, and never applies to other sites.
+> Used only for impersonation, a standard Dataverse feature for administrators that requires the "Act on Behalf of Another User" privilege. When the user explicitly starts it, PPSC adds a temporary session rule that sets the Dataverse caller header (CallerObjectId or MSCRMCallerID) on requests to that one environment's /api/ address, so they can test what another user sees. This also applies to the Dynamics page's own API requests, which the user can switch off. The rule is removed when impersonation stops or the browser closes. No requests are blocked or redirected, and no other site is affected.
 
 **Host permissions** (one box in Chrome)
-> https://*.dynamics.com, *.dynamics.cn, *.microsoftdynamics.us and *.appsplatform.us are the Dataverse / Dynamics 365 environments the extension works with: it calls their Web API and runs on their pages. https://login.microsoftonline.com is used only to get tokens when the user chooses Entra sign-in or enters a connection string. The content script also runs on the Power Apps, Power Automate, Power Pages maker and admin center sites, only to show the environment name banner.
+> (1) https://*.dynamics.com, *.dynamics.cn, *.microsoftdynamics.us and *.appsplatform.us are the addresses of Microsoft Dataverse / Dynamics 365 environments. PPSC calls their Web API with the user's own session and runs on their pages to detect the record and show the environment banner. (2) https://login.microsoftonline.com is used only to obtain tokens when the user chooses Entra sign-in or enters a connection string. (3) On the Power Apps, Power Automate, Power Pages maker and admin center sites, the content script only shows the environment name banner. PPSC has no server of its own.
 
 ### 5.3 Remote code
-Answer **No, I am not using remote code**. All JavaScript is in the package, including the Monaco editor. If asked about eval:
-> sandbox.html is a manifest-declared sandboxed page with no extension API access. It evaluates the user's own web resource script only when the user clicks "Run preview", against a mock Xrm object.
+Answer **No, I am not using remote code**.
+> All JavaScript is included in the extension package, including the code editor; nothing is downloaded and executed. sandbox.html is a manifest-declared sandboxed page with no extension API access: it runs the user's own web resource script only when they click "Run preview", against a mock Xrm object, to test it before publishing.
 
 ### 5.4 Edge: notes for certification (includes the permissions)
 > PPSC is a developer and admin toolkit for Microsoft Dataverse / Dynamics 365. It needs a Dataverse environment: sign in to one in a tab, open any record, then click the PPSC icon. It has no backend server.
