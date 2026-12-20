@@ -36,6 +36,10 @@ Status legend
 | 15 | Option Set Explorer (copyable choice tables) | Tested (mocked) | metadataServices.test (choice mapping), createRecordAndOrdering.test (HTML/TSV copy) | Pending |
 | 16 | Form Data Filler + PDF/TXT | Tested (mocked) | generators.test, pageFunctions.test (set/clear, FLS) | Pending |
 | 17 | Logical Name Display Mode | Tested (mocked) | pageFunctions.test (toggle + restore) | Pending |
+| SQL | **SQL Query** (with bypass / flow suppression) | Tested (mocked) | sqlQuery.test, sqlQueryUi.test | Pending |
+| QC | Query Converter (SQL / FetchXML / OData) | Tested (mocked) | queryConverter.test | Pending |
+| IS | Solution Import Status | Tested (mocked) | importStatus.test | Pending |
+| CSV | CSV export column order | Tested (mocked) | csvExport.test | Pending |
 | AC | Access Checker (record privileges, access origin, app access) | Tested (mocked) | accessAndFavorites.test | Pending |
 | CC | Clear Cookies & Cache | Implemented (origin validation tested) | accessAndFavorites.test | Pending |
 | PF | Popup favourites (star, drag & drop order, never-disabled tiles; alphabetical until customised; All tools always alphabetical) | Tested (mocked) | accessAndFavorites.test | Pending |

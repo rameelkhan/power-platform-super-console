@@ -120,3 +120,7 @@ Searches features, tables, columns (current table), environment variables, globa
 
 
 **Custom Action & Custom API Tester**: lists every custom API (from its definition) and custom process action (parameters read from the process XAML), builds typed requests (global, entity-bound or collection-bound; function = GET with aliases, action = POST), shows a live request preview with validation, confirms writes (type-to-confirm on PROD) and shows the status, time and response or error. It is one of the default popup favourites. The popup's **All tools (including Favourites)** section lists every tool, and favourites remain in both sections.
+
+**CSV exports**: related values sit in neighbouring columns: the label or record name, then the numeric choice value or GUID, then the table name (`col`, `col__value` or `col__id`, `col__table`).
+
+**SQL Query confirmation**: changes to more than 50 records, without WHERE, or with business logic skipped need the word `UPDATE`, `DELETE` or `CREATE` typed (Production uses the production confirmation).

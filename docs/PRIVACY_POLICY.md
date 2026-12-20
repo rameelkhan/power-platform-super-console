@@ -1,37 +1,84 @@
-# Privacy Policy — Power Platform Super Console (PPSC)
+# Privacy Policy: Power Platform Super Console (PPSC)
 
-_Last updated: 2 December 2026_
+_Last updated: 20 December 2026_
 
-Power Platform Super Console ("PPSC", "the extension") is a browser extension for Microsoft Dataverse / Dynamics 365 developers and administrators. This policy explains what data the extension handles.
+Power Platform Super Console ("PPSC", "the extension") is a browser extension for people who develop and administer Microsoft Dataverse, Dynamics 365 and Power Platform. This policy explains what data the extension handles, where it goes and how you control it.
 
 ## Summary
-- PPSC has **no servers**. It does not collect, sell, share or transmit your data to the developer or any third party.
-- All Dataverse requests go **directly from your browser to your own Dataverse environment**, using your existing signed-in session and your own permissions.
-- Settings are stored **locally in your browser** (`chrome.storage`).
 
-## Data the extension processes
-| Data | Purpose | Where it goes |
+- PPSC has **no server of its own**. The developer does not receive, collect or sell your data.
+- Your data goes to **your own Dataverse environments** and, when you sign in through PPSC, to **Microsoft's sign-in service**.
+- The one exception is optional: if you choose the **MyMemory** translation engine and agree to it, the label text being translated is sent to that service.
+- There is **no analytics, telemetry, advertising or tracking**.
+- Data PPSC keeps is stored **on your device, in your browser**.
+
+## Data the extension handles
+
+| Data | Why |
+|---|---|
+| Dataverse records, metadata, audit history, plug-in traces and code you open | To show, edit, export or move them at your request |
+| Personal information inside that data, such as user names, email addresses, business units and security roles | To run tools such as Impersonation, Access Checker and Security Role Assignment |
+| Details of open Dynamics 365 and Power Platform tabs: address, environment, table, record ID and signed-in user | To detect the environment and record you are working on and to show the environment banner |
+| Sign-in information: your existing browser session, Microsoft Entra tokens, and any user name, password or client secret you enter in a connection string | To send requests to your environment under your identity or the one you connect with |
+
+## Where data goes
+
+| Destination | What is sent | When |
 |---|---|---|
-| Dataverse records, metadata and audit/trace data you choose to view or edit | Display and edit in the extension | Only between your browser and your Dataverse environment |
-| Page context of open Dynamics 365 tabs (URL, table, record ID, user name/ID from the page) | Detect the environment and current record | Stays in your browser |
-| Settings, saved environments, API collections, templates, code drafts, operation log (method, redacted path, status — no record contents) | Your preferences and history | `chrome.storage.local` on your device |
-| Active impersonation, secret collection variables, optional Microsoft Entra access tokens | Current session only | `chrome.storage.session` (memory, cleared when the browser closes) |
+| Your Dataverse / Dynamics 365 environments | The requests needed for the tool you use. When you move data, records go from the source environment to the target you choose | Whenever you use a tool |
+| Microsoft sign-in (login.microsoftonline.com, or the matching government or China cloud address) | Your sign-in details: the app registration and, for a connection string, the user name, password or client secret you entered | Only if you choose Entra sign-in or a connection string |
+| MyMemory (api.mymemory.translated.net), a third-party service | The label text to translate and the language pair | Only if you pick this engine in Translation Manager or Code Studio and give consent |
 
-## What PPSC does not do
-- No analytics, telemetry, advertising or tracking.
-- No passwords are requested or stored. Optional Entra sign-in uses Microsoft's standard OAuth flow; tokens never leave the extension's service worker memory.
-- No data is sold or transferred to third parties, and none is used for purposes unrelated to the extension's single purpose.
-- No remote code is loaded.
+Chrome's on-device translator, the other translation engine, processes text on your computer.
 
-## Clear Cookies & Cache
-This tool removes cookies and cached site data **only for the Dataverse environments you select**, and only after you confirm. The optional "HTTP cache (whole browser)" choice is clearly labelled because Chrome cannot limit it to one site.
+## What is stored on your device
 
-## Your control
-You can export or delete your PPSC configuration in Settings, clear the operation log, or remove the extension to delete all locally stored data.
+In your browser's local extension storage:
+
+- settings, favourites and saved environments;
+- API request collections, request history and saved queries;
+- test-data templates, unsaved code drafts, earlier versions of web resources you saved, and your own code typings;
+- a log of the operations PPSC performed (method, path, status and identity) and a history of record updates (column names and options, not values);
+- impersonation history and the last user you impersonated (name and ID);
+- a draft Data Migrator plan (configuration only, no records or passwords).
+
+Collections, queries and drafts contain whatever you type into them.
+
+In memory only, cleared when the browser closes: sign-in tokens, passwords and client secrets from connection strings, secret collection variables, and the active impersonation. If you turn off "session only" for impersonation in Settings, the active impersonation is saved on your device until you stop it.
+
+Passwords and client secrets are never written to disk or to the operation log.
+
+Files you export (CSV, JSON, ZIP) are saved where you choose and are then under your control.
+
+## Actions that change your browser or environment
+
+- **Clear Cookies & Cache** removes cookies and cached data only for the environments you select, after you confirm. The optional whole-browser HTTP cache choice is clearly labelled.
+- **Impersonation** adds a Dataverse header to requests to the environment you chose, until you stop it.
+- **Copy** actions write to the clipboard. PPSC does not read your clipboard with them.
+
+## Sharing and use
+
+Your data is not sold, not shared with the developer or advertisers, not used for any purpose other than the extension's single purpose, and not used to decide creditworthiness or for lending.
+
+The use of information received by PPSC adheres to the Chrome Web Store User Data Policy, including the Limited Use requirements.
+
+## Security
+
+Requests use HTTPS. They run under your own Dataverse permissions, or under the identity you connect with, so Dataverse security applies. All program code is included in the extension package; no remote code is loaded.
+
+## Your choices
+
+- Use a browser session only, without entering any password in PPSC.
+- Disconnect temporary connections and stop impersonation at any time.
+- Clear the operation log, delete saved items, or export your configuration in Settings.
+- Remove the extension to delete all data it stored on your device.
+
+## Changes
+
+This page is updated when the extension's handling of data changes. The date at the top shows the latest revision.
 
 ## Contact
-Questions: `khanrameel32@gmail.com`
 
+Questions: rameelkay@gmail.com
 
-
-_PPSC is an independent tool and is not affiliated with, endorsed or sponsored by Microsoft. Microsoft, Dynamics 365, Dataverse and Power Platform are trademarks of the Microsoft group of companies._
+_PPSC is an independent tool. It is not affiliated with, endorsed or sponsored by Microsoft. Microsoft, Dynamics 365, Dataverse and Power Platform are trademarks of the Microsoft group of companies._

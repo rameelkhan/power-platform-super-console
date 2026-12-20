@@ -15,12 +15,12 @@
 - Applied centrally to eligible requests of the **same environment's** `/api/data/vX.Y/` path only. Not sent to `login.microsoftonline.com`, navigation, web resources or other orgs. The `$metadata` document is treated as not applicable.
 - Any request can opt out with "Send as authenticated user" (Playground checkbox / `identity: 'authenticated'`). User discovery always runs as the authenticated user.
 - Session-only by default. It is never auto-activated, history is kept locally, and **Stop Impersonation** is available in both UIs.
-- It does **not** change the browser session. Native CRM pages still run as you. To test the UI as another user, sign in as that user (separate browser profile or InPrivate window).
+- It does not change who is signed in. With **Also impersonate the CRM page** on (the default), a `declarativeNetRequest` session rule adds the header to every `/api/` request to that environment, including the CRM page's own requests, until you stop. With it off, only PPSC's requests are affected.
 
-## Business-logic suppression (Record Inspector)
+## Business-logic suppression (Record Workbench, SQL Query, Create / Update from JSON, Data Migrator)
 - `MSCRM.BypassBusinessLogicExecution: CustomSync | CustomAsync | CustomSync,CustomAsync` requires **prvBypassCustomBusinessLogic**. This is a different privilege from Delegate. It suppresses custom plug-ins and workflows only; Microsoft system logic still runs.
 - `MSCRM.SuppressCallbackRegistrationExpanderJob: true` stops Power Automate (Dataverse trigger) callbacks from being queued for that update. It is independent of the options above, and PPSC does not assume a privilege for it. The server's response decides.
-- Options are **off by default**, scoped to one operation, frozen per request, and never persisted or inherited. They are only allowed on PATCH record updates. Enabling any of them requires an explicit acknowledgement (and the environment name in Production).
+- Options are **off by default**, scoped to one operation, frozen per request, and never persisted or inherited. They apply only to writes: create (POST), update (PATCH) and delete. The Record Workbench requires an explicit acknowledgement; SQL Query shows a warning and requires a typed confirmation. In Production the production confirmation applies.
 - If a suppressed request fails, PPSC never falls back silently. The user can explicitly reopen the preview with suppression disabled.
 
 ## Chrome permissions and why
@@ -32,6 +32,7 @@
 | contextMenus | "Copy record ID / logical name / URL", "Toggle logical names" on CRM pages |
 | clipboardWrite | Copy buttons |
 | identity | Optional Entra PKCE sign-in |
+| declarativeNetRequestWithHostAccess | Impersonation only: session rule that sets the caller header on one environment's `/api/` requests |
 | browsingData | Clear Cookies & Cache: removes site data for selected Dataverse origins only (and the global HTTP cache only on explicit request) |
 | Host: Dynamics domains | Content script + requests to orgs |
 | Host: login.microsoftonline.com | Token exchange for Entra sign-in only |

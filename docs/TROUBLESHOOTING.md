@@ -23,6 +23,11 @@
 | Web resource preview shows "Entry function not found" | Use the fully qualified name (e.g. `Contoso.Account.onLoad`) defined by the script. |
 | Extension errors after an update | Reload PPSC in `chrome://extensions` and refresh CRM tabs (content scripts are re-injected on reload). |
 
+| SQL statement rejected | The message gives the reason and position; see the Compatibility tab in SQL Query. |
+| SQL Query 403 with bypass ticked | The calling identity lacks **prvBypassCustomBusinessLogic**. Untick it or ask an admin. |
+| Solution import missing from the list | Press **Reload list**. An import with no import job yet is not listed. |
+| Store rejects the package for remote code | Run `npm run package`; it names any file with a remote reference. See BUILD_AND_PACKAGING.md. |
+
 ## Diagnostics
 - Service worker console: `chrome://extensions` → PPSC → *Inspect views: service worker*.
 - **Operation Log** shows every PPSC request with status and identity.

@@ -12,6 +12,12 @@ Steps:
 
 Monaco and its workers are bundled locally (MV3 forbids remote code). They are lazy-loaded only by tools that need an editor, so the popup stays small.
 
+### No remote code
+The Chrome Web Store rejects packages that contain code able to load remote scripts, even if it never runs.
+- `@monaco-editor/loader` is replaced by `src/ui/components/editors/monacoLoader.ts` (alias in `vite.config.ts`), removing its CDN URL and script injection.
+- `vite.config.ts` removes the `importScripts(customWorkerPath)` call from Monaco's TypeScript worker.
+- `scripts/package.mjs` refuses to build the zip if a CDN address, that call or a remote `<script src>` is found in `dist/`.
+
 ## ZIP package
 ```bash
 npm run package     # build + zip

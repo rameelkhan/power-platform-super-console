@@ -43,7 +43,7 @@ Requests are executed with `chrome.scripting.executeScript({ world: 'ISOLATED' }
 ## DataverseClient pipeline (per request)
 1. Resolve the URL against `https://<org>/api/data/<version>/`; refuse other origins.
 2. Read-only check (global setting or per environment) for writes.
-3. Build a **fresh** header object: OData defaults + caller headers + `buildExecutionHeaders(method, execution)` (suppression, PATCH only).
+3. Build a **fresh** header object: OData defaults + caller headers + `buildExecutionHeaders(method, execution)` (suppression; POST, PATCH and DELETE only).
 4. `applyImpersonation()`: add `CallerObjectId` (or legacy `MSCRMCallerID`) only for this environment's Web API and only if a verified context exists; `identity: 'authenticated'` strips it; strip on non-API URLs.
 5. Send with timeout and cancellation (AbortSignal → `dv.abort` → controller inside the tab).
 6. Retry: 429 (Retry-After) for any method; 502/503/504 for GET/DELETE; timeouts and network errors for GET. Never with changed settings.

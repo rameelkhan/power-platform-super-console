@@ -23,7 +23,7 @@ Use a **non-production** environment. Record results in the "Real-env" column of
 3. Open Full Console → the banner is still shown. Playground `accounts?$top=5`: results limited to what User B can read.
 4. Record Inspector: update a field → Operation Log shows identity "as User B"; Audit History of the record shows *changed by B (via A)* where calling user is audited.
 5. Playground: tick "Send as authenticated user" → WhoAmI = User A.
-6. Native CRM UI: edit a field and save → the audit shows User A (the browser session is **not** impersonated).
+6. Native CRM UI: with **Also impersonate the CRM page** off, edit a field and save → the audit shows User A. With it on, the audit shows the change made on behalf of User B.
 7. Stop Impersonation in the console → popup banner disappears immediately; WhoAmI = User A.
 8. Switch environment → no impersonation applied there (environment isolation).
 9. Sign in as user C (without Delegate) → activation fails with 403 and the failure panel (target, authenticated user, status, message, troubleshooting).
@@ -55,3 +55,10 @@ Use a **non-production** environment. Record results in the "Real-env" column of
 - **Form Filler**: generate, fill, verify the form is dirty and not saved; generate a PDF, select two or more file columns, upload in bulk (check the per-column results and the file names), open the files. Open Form Data Filler from the popup: it should stay in the popup.
 - **Playground**: import a Postman collection containing scripts/auth → warnings shown and nothing executed; export and re-import; paging with `Prefer: odata.maxpagesize=2` and Next page; `$metadata` explorer.
 - **Read-only mode**: enable it → every write is blocked before sending (no network request visible).
+
+## 5. SQL Query, Query Converter and Solution Import Status
+- **SQL Query**: run a SELECT with a join; INSERT, UPDATE and DELETE on test records; check the confirmation word; repeat with **One transaction** and force one failure (nothing changes).
+- **Skipping business logic**: on a table with a plug-in and a flow, tick each option in turn and confirm in plug-in traces and flow run history that only the selected logic is skipped, including inside a transaction.
+- **Query Converter**: convert the sample query between all three formats and Test run each.
+- **Solution Import Status**: import a solution and use Refresh until it completes; check a failed import shows its errors.
+- **CSV exports**: export a SQL result with empty lookups and choices; label, value or ID, and table columns stay together.
