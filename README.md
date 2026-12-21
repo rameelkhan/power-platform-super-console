@@ -35,7 +35,7 @@ npm test             # 525 tests
 npm run package      # build + release/ppsc-2026.12.20.4.zip
 ```
 
-Install (end users): [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/power-platform-super-cons/gfekilnhcilmpcahkennjdnjlnmbpgmn). The Chrome Web Store listing is in review. For development builds only: load `dist/` unpacked from `chrome://extensions` / `edge://extensions`. Then open any Dynamics 365 / model-driven app page and click the PPSC icon. Details: [docs/INSTALLATION.md](docs/INSTALLATION.md).
+Install (end users): [Chrome Web Store](https://chromewebstore.google.com/detail/power-platform-super-cons/omgompkpojjanknocodmikipbigbldfo) or [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/power-platform-super-cons/gfekilnhcilmpcahkennjdnjlnmbpgmn). For development builds only: load `dist/` unpacked from `chrome://extensions` / `edge://extensions`. Then open any Dynamics 365 / model-driven app page and click the PPSC icon. Details: [docs/INSTALLATION.md](docs/INSTALLATION.md).
 
 ## Security model (summary)
 

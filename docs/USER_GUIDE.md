@@ -31,20 +31,22 @@ PPSC is a browser extension for people who build, support and administer **Datav
 
 ## 1.1 What you need
 
-- **Microsoft Edge or Google Chrome, version 116 or later.** PPSC is available now on the Microsoft Edge Add-ons store; the Chrome Web Store listing is in review.
+- **Microsoft Edge or Google Chrome, version 116 or later.** PPSC is available on both the Chrome Web Store and the Microsoft Edge Add-ons store.
 - A normal user account in a Dataverse environment. PPSC never gives you more rights than your account already has. If a tool says *403 / insufficient privileges*, your security role is the reason, and PPSC does not try to get around it.
 
 ## 1.2 Install
 
-**Microsoft Edge (available now)**
+**Google Chrome**
+
+1. Open the [Power Platform Super Console page on the Chrome Web Store](https://chromewebstore.google.com/detail/power-platform-super-cons/omgompkpojjanknocodmikipbigbldfo).
+2. Select **Add to Chrome**, then **Add extension**.
+3. Pin **Power Platform Super Console** from the puzzle-piece (Extensions) menu so the icon is always visible.
+
+**Microsoft Edge**
 
 1. Open the [Power Platform Super Console page on the Microsoft Edge Add-ons store](https://microsoftedge.microsoft.com/addons/detail/power-platform-super-cons/gfekilnhcilmpcahkennjdnjlnmbpgmn).
 2. Select **Get**, then **Add extension**.
 3. Pin **Power Platform Super Console** from the puzzle-piece (Extensions) menu so the icon is always visible.
-
-**Google Chrome**
-
-The Chrome Web Store listing is in review. Until it is published, use PPSC in Edge. When the listing is live, installation is the same: open the store page, select **Add to Chrome**, then pin the icon.
 
 **Updates** are delivered automatically by the store. After an update, refresh any open Dynamics tabs so the new version is picked up. No developer mode and no manual files are needed.
 

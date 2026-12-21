@@ -5,10 +5,9 @@
 - Access to a Dataverse / Dynamics 365 environment with a normal user account.
 
 ## Install
-**Microsoft Edge (available now):** open the [Power Platform Super Console page on the Microsoft Edge Add-ons store](https://microsoftedge.microsoft.com/addons/detail/power-platform-super-cons/gfekilnhcilmpcahkennjdnjlnmbpgmn), select **Get** and then **Add extension**, and pin the icon from the Extensions menu. Updates arrive automatically.
+**Google Chrome:** open the [Power Platform Super Console page on the Chrome Web Store](https://chromewebstore.google.com/detail/power-platform-super-cons/omgompkpojjanknocodmikipbigbldfo), select **Add to Chrome** and then **Add extension**, and pin the icon from the Extensions menu. Updates arrive automatically.
 
-**Google Chrome:** the Chrome Web Store listing is in review. Until it is published, use Edge.
-
+**Microsoft Edge:** open the [Power Platform Super Console page on the Microsoft Edge Add-ons store](https://microsoftedge.microsoft.com/addons/detail/power-platform-super-cons/gfekilnhcilmpcahkennjdnjlnmbpgmn), select **Get** and then **Add extension**, and pin the icon from the Extensions menu. Updates arrive automatically.
 ## For developers (build and load from source)
 This is only for people building the extension themselves; end users do not need it.
 ```bash
