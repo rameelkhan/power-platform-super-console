@@ -39,6 +39,9 @@ Static checks: `npm run typecheck` (strict tsc) passes; `npm run lint` passes wi
 ## Update 2026-12-22 (release 2026.12.22.1)
 `npm test`: 44 files, 535 tests passed (mocked). New suite `tests/powerPagesAndSecurityTools.test.tsx` (11 tests) covers email-template placeholder syntax and filtering, Power Pages scope / permission mapping for the three data models, permissions by table and by role, user role index (direct and through teams), merged table access, users-with-table-access, the Power Pages section and collapse / expand of one or all sections (state remembered). `npm run build` (typecheck, icons, both bundles) succeeded. Real-environment validation is still pending (see MANUAL_TESTING.md section 4).
 
+## Update 2026-12-22 (second round)
+Added tests for placeholder type and sample results, the fallback between association entity-set names (the `teammembershipscollection` 404), the Power Pages table summary and the sidebar search (`tests/powerPagesAndSecurityTools.test.tsx`, now 15 tests). `npm run build` succeeded. Real-environment validation is still pending.
+
 ## Coverage by spec area
 | Spec test area | Suite(s) |
 |---|---|

@@ -18,8 +18,9 @@
 | Form tools say the CRM tab "did not respond" | The tab is frozen (Chrome Memory/Energy Saver) or blocked. Click the tab once and retry, or exclude `*.dynamics.com` in chrome://settings/performance. |
 | Form tools say "No model-driven form is open" | Open a record form (not a list or dashboard) in the active tab, then refresh the context (↻). |
 | Power Pages security tools say "No Power Pages site found" | The environment has no website table (`adx_`, `mspp_`) or `powerpagecomponent` / `powerpagesite`. Check the environment in the selector. |
-| Web roles show no table permissions (enhanced data model) | The link between a web role and its permissions could not be read. Reload the tool; if it persists, check your privilege to read `powerpagecomponent` and report the environment type. |
+| Web roles show no table permissions | The link between a web role and its permissions (`mspp_entitypermission_webrole` / `adx_entitypermission_webrole`) could not be read. Reload the tool and check your privilege to read the `mspp_` (or `adx_`) web role and table permission tables. |
 | User Security Explorer / Users with Table Access load slowly | They read every user, team and role association once. Leave *Include disabled users* off, and wait for the progress message. |
+| "Resource not found for the segment 'teammembershipscollection'" (or teamroles / systemuserroles) | The association tables are exposed under different names in different environments. PPSC now asks the metadata for the name and tries the known spellings; if every one fails, report the environment type. |
 | A section disappeared from the sidebar | It is collapsed: click its title or **Expand all** (the arrow icons above the tool list). |
 | Logical names stay after closing PPSC | Toggle again (Alt+Shift+L) or reload the page. Labels are never saved. |
 | Keyboard shortcut does nothing | Check for conflicts at `chrome://extensions/shortcuts`. |

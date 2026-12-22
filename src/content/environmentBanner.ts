@@ -6,7 +6,7 @@
  * Purely visual: it never touches the page's data. Rendered in a closed-off
  * shadow root so page CSS cannot affect it and it cannot affect the page.
  */
-import { bannerModelForLocation, DEFAULT_BANNER, isPortalHost, type BannerSettings } from '../shared/utils/banner';
+import { bannerModelForLocation, DEFAULT_BANNER, migrateBannerStyle, isPortalHost, type BannerSettings } from '../shared/utils/banner';
 import type { DataverseEnvironment } from '../shared/types/environment';
 
 const HOST_ID = 'ppsc-env-banner';
@@ -64,8 +64,8 @@ function draw(envs: DataverseEnvironment[], banner: BannerSettings) {
 
 async function load(): Promise<{ envs: DataverseEnvironment[]; banner: BannerSettings }> {
   const res = await chrome.storage.local.get([KEY_ENVS, KEY_SETTINGS]);
-  const settings = (res[KEY_SETTINGS] ?? {}) as { banner?: Partial<BannerSettings> };
-  return { envs: (res[KEY_ENVS] as DataverseEnvironment[] | undefined) ?? [], banner: { ...DEFAULT_BANNER, ...(settings.banner ?? {}) } };
+  const settings = (res[KEY_SETTINGS] ?? {}) as { banner?: Partial<BannerSettings>; bannerStyleMigrated?: boolean };
+  return { envs: (res[KEY_ENVS] as DataverseEnvironment[] | undefined) ?? [], banner: migrateBannerStyle({ ...DEFAULT_BANNER, ...(settings.banner ?? {}) }, settings.bannerStyleMigrated) };
 }
 
 export function startEnvironmentBanner(isCurrent: () => boolean) {

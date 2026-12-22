@@ -94,7 +94,7 @@ export default function EmailTemplateProperties({ params, compact }: FeatureProp
           <>
             {!!failed.length && <div className="p-3"><Notice tone="warning" title={`${failed.length} table(s) could not be read`}>{failed.slice(0, 20).join(', ')}{failed.length > 20 ? '…' : ''}</Notice></div>}
             <table className="w-full text-[12px]">
-              <thead className="sticky top-0 z-10 bg-panel text-left text-muted-foreground"><tr className="border-b border-border"><th className="px-3 py-1.5 font-medium">Table</th><th className="px-2 py-1.5 font-medium">Column</th><th className="px-2 py-1.5 font-medium">Type</th><th className="px-2 py-1.5 font-medium">Placeholder</th></tr></thead>
+              <thead className="sticky top-0 z-10 bg-panel text-left text-muted-foreground"><tr className="border-b border-border"><th className="px-3 py-1.5 font-medium">Table</th><th className="px-2 py-1.5 font-medium">Column</th><th className="px-2 py-1.5 font-medium">Column type</th><th className="px-2 py-1.5 font-medium">Placeholder</th><th className="px-2 py-1.5 font-medium">Placeholder type</th><th className="px-2 py-1.5 font-medium">Sample result</th></tr></thead>
               <tbody>
                 {shown.slice(0, SHOW_LIMIT).map((r) => (
                   <tr key={`${r.table}.${r.column}`} className="border-b border-border/50 align-top hover:bg-muted/30">
@@ -105,21 +105,22 @@ export default function EmailTemplateProperties({ params, compact }: FeatureProp
                       {r.variants.map((v) => (
                         <div key={v.text} className="flex items-center gap-1">
                           <code className="rounded bg-secondary px-1.5 py-0.5 font-mono text-[12px]">{v.text}</code>
-                          {r.variants.length > 1 && <span className="text-[11px] text-muted-foreground">{v.label}</span>}
                           <CopyButton value={v.text} label="placeholder" />
                         </div>
                       ))}
                     </td>
+                    <td className="px-2 py-1 text-muted-foreground">{r.variants.map((v) => <div key={v.text} className="py-0.5">{v.label}</div>)}</td>
+                    <td className="px-2 py-1">{r.variants.map((v) => <div key={v.text} className="py-0.5 font-medium">{v.sample}</div>)}</td>
                   </tr>
                 ))}
-                {!shown.length && <tr><td colSpan={4} className="p-6 text-center text-muted-foreground">{rows.length ? 'No column matches the filter.' : 'These tables have no columns usable in an email template.'}</td></tr>}
+                {!shown.length && <tr><td colSpan={6} className="p-6 text-center text-muted-foreground">{rows.length ? 'No column matches the filter.' : 'These tables have no columns usable in an email template.'}</td></tr>}
               </tbody>
             </table>
             {shown.length > SHOW_LIMIT && <div className="p-3 text-center text-xs text-muted-foreground">Showing the first {SHOW_LIMIT} of {shown.length}. Narrow the filter, or export to get all of them.</div>}
           </>
         )}
       </div>
-      {rows && <div className="border-t border-border px-4 py-1.5 text-[11px] text-muted-foreground">Paste a placeholder into the subject or body of an email template. Lookups, choices and owners use <code>/@name</code> for their label; dates offer <code>/@date</code> and <code>/@time</code>. Placeholders inside hyperlinks are not supported by Dataverse.</div>}
+      {rows && <div className="border-t border-border px-4 py-1.5 text-[11px] text-muted-foreground">Paste a placeholder into the subject or body of an email template. Sample results are illustrative; the real value comes from the record the email is about. Lookups, choices and owners use <code>/@name</code> for their label; dates offer <code>/@date</code> and <code>/@time</code>. Placeholders inside hyperlinks are not supported by Dataverse.</div>}
     </div>
   );
   if (compact) return body;

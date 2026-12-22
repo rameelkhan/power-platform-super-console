@@ -90,7 +90,7 @@ PPSC detects an environment from the CRM tabs you open (organization, version, s
   | `prod`, `prd` (also `live`) | **PROD** |
   | anything else | OTHER |
 
-- **In-page banner.** On Dynamics pages PPSC can show a coloured bar with the environment name and type, so you never confuse DEV with PROD. It can be switched off per environment.
+- **In-page banner.** On Dynamics pages PPSC shows a thin coloured line with a small label (environment type and name), so you never confuse DEV with PROD. This is the default, including for installs that already had the extension; you can switch to the full-width bar in the banner settings. It can be switched off per environment.
 
 ## 2.2 Safety features (read this once)
 
@@ -154,7 +154,7 @@ This applies to SQL Query and FetchXML Builder results. Audit History uses the s
 
 Tools marked **⚡** run inside the popup as well as in the console. Sections match the console sidebar.
 
-**Collapsing sections.** In the console, every section of the sidebar and of the Home page has a title you can click to collapse or expand it, and **Expand all** / **Collapse all** buttons (the two arrow icons above the sidebar list and above the Home page tools). A collapsed sidebar section shows how many of its tools are open in tabs. PPSC remembers what you collapsed, separately for the sidebar and the Home page. In the narrow icon-only sidebar every tool stays visible.
+**Collapsing sections.** In the console, every section of the sidebar has a title you can click to collapse or expand it, and a single **Collapse all / Expand all** button next to the search box (it collapses every section, and expands them all again once everything is collapsed; it is disabled while you search). The Home page groups the tools by section as before (Power Pages has its own), without collapse controls. Section titles are highlighted (bold, tinted, with an accent bar) and their tools are indented underneath, so sections and tools are easy to tell apart. A collapsed sidebar section shows how many of its tools are open in tabs. **Find a tool** (above the sidebar list) filters the tools by name, description or keyword; sections without a match are hidden and matching sections open automatically. Press Esc or ✕ to clear it. PPSC remembers what you collapsed in the sidebar. In the narrow icon-only sidebar every tool stays visible.
 
 ### All tools at a glance
 
@@ -328,7 +328,7 @@ Pick a table, then the tab you need: **Tables, Columns, Relationships, Choices, 
 Gets the **dynamic-text placeholder** of every column, ready to paste into the subject or body of an email template (for example `{!contact:firstname;}`).
 
 1. Type a table logical name and **Add table** (repeat for several), then **Generate**. Or select **All custom tables** or **All tables**; those read one table at a time, so *All tables* can take a minute or two (you can **Cancel**).
-2. Filter by table, column, display name or column type. Each row shows the table, the column (display and logical name), the type and the placeholder with a copy button.
+2. Filter by table, column, display name or column type. Each row shows the table, the column (display and logical name), the column type, the placeholder with a copy button, the **placeholder type** (what the placeholder returns: text value, number, currency amount, name of the related record, label of the choice, date, time) and a **sample result** (what the recipient would read, for example `Jane` for `{!contact:firstname;}` or `12/22/2026` for the date form). Samples are illustrative; the real value comes from the record.
 3. **Copy all shown**, or export **TXT** (grouped by table), **CSV** or **JSON**.
 
 Placeholders follow the Dataverse syntax: text, number and currency columns use `{!table:column;}`; lookups, owners, customers and choices use `/@name` for the label; dates give both `/@date` and `/@time`. Columns that cannot hold a value an email can show (ids, images, files) are left out. Dataverse does not support placeholders inside a hyperlink.
@@ -428,7 +428,7 @@ The **Tables** tab can show *Custom tables only* or *Full access (Organization o
 ### User Security Explorer
 Two views of who holds which security role.
 
-- **One user**: search a user to see every security role they hold, **directly** or **through a team** (the badge names the team), and the **table permissions** those roles add up to. For each privilege the highest access level of all the user's roles wins; hover a row to see which roles give it. Click a table to see every user with access to it. Filter tables, export CSV/JSON.
+- **One user**: search a user to see their security roles in a table (role, business unit, managed, and **Granted via**: assigned to the user, or through which team), and the **table permissions** those roles add up to. For each privilege the highest access level of all the user's roles wins; hover a row to see which roles give it. Click a table to see every user with access to it. Filter tables, export CSV/JSON.
 - **All users and their roles**: every user in the environment with their roles, filterable by name, e-mail and **security role**, so you can locate everybody who holds a given role. Choose **Include disabled users** if needed. Click a user to open the first view. Export CSV/JSON. Non-interactive (application) users are left out.
 
 ### Users with Table Access ⚡
@@ -556,7 +556,7 @@ Move records between two environments directly, or through a versioned JSON file
 
 ## Power Pages tools
 
-The Power Pages tools have their own section in the sidebar and on the Home page.
+The Power Pages tools have their own section in the sidebar.
 
 ### Power Pages Site Transfer
 See [Part 4](#power-pages-site-transfer-1).
@@ -599,13 +599,13 @@ If a site exists in several models, components come from the model that offers t
 - **Your own typings:** open **IntelliSense**, paste `.d.ts` declarations for your libraries, and optionally switch on JavaScript type-checking.
 
 ### Table Permissions by Table
-Pick a **table** and see every **table permission** on it and the **web roles** that carry it, with the **scope and logic** of each (Global, Contact, Account, Parent, Self; the relationship used; the parent permission) and the privileges Create, Read, Write, Delete, Append and Append To. Choose the site at the top (classic `adx_`, standard `mspp_` or enhanced data model); chips list the tables that have permissions. Click a web role to see everything it may do. Filter, export CSV/JSON.
+A searchable list on the left shows every table that has permissions (display and logical name, number of permissions and web roles, the scopes used); select one and the right side shows every **table permission** on it and the **web roles** that carry it, with the **scope and logic** of each (Global, Contact, Account, Parent, Self, Custom; the relationship used; the parent permission) and the privileges Create, Read, Write, Delete, Append and Append To. Choose the site at the top (classic `adx_`, or Power Pages `mspp_`; standard and enhanced sites are read the same way, and the Authenticated / Anonymous flags are taken from the web role's `mspp_authenticatedusersrole` / `mspp_anonymoususersrole` columns). Click a web role to see everything it may do. Filter, export CSV/JSON.
 
 ### Web Role Permissions
 Pick a **web role** and see every table permission it carries with table, scope, logic and privileges, or open the **Contacts** tab to see who holds the role. Roles flagged *authenticated users* or *anonymous users* are given automatically to every signed-in or anonymous visitor. Click a table to see all web roles on it, or a contact to open their access.
 
 ### Contact Web Roles & Access
-- **One contact**: search a contact to see their web roles (assigned to the contact, through the contact's parent account, and the automatic *Authenticated Users* role) and the table permissions those roles add up to, with the role each comes through.
+- **One contact**: search a contact to see their web roles (assigned to the contact, through the contact's parent account, and every web role whose **Authenticated Users role** flag is on) and the table permissions those roles add up to, with the role each comes through. The tool also lists which roles carry the Authenticated and Anonymous flags, and an **Anonymous visitor** tab shows the permissions of the roles whose **Anonymous Users role** flag is on.
 - **All contacts with web roles**: **Load all contacts** reads the contacts of every web role and lists each contact with their roles; filter by name, e-mail or web role and export CSV/JSON.
 
 Power Pages security tools read the site with your own sign-in (never an impersonated user) and change nothing.

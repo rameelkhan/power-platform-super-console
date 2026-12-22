@@ -1,5 +1,7 @@
 import type { DataverseClient } from '../../dataverse/DataverseClient';
+import { DataverseError } from '../../dataverse/errors';
 import { normalizeGuid } from '../../utils/guid';
+import { MetadataService } from '../MetadataService';
 import {
   SecurityRoleService, getAllAsMe, mapRole, maxDepth, groupRolePrivileges, PRIV_VERBS,
   type Depth, type PrivVerb, type Principal, type RoleInfo, type RoleMatrix, type TablePermission, type TableRoleRow,
@@ -118,6 +120,41 @@ export function usersForTable(rows: TableRoleRow[], idx: UserRoleIndex): TableUs
 
 const mapUser = (x: any): UserRef => ({ id: clean(x.systemuserid), name: x.fullname ?? '(no name)', email: x.internalemailaddress ?? x.domainname ?? undefined, businessUnit: x[BU], disabled: !!x.isdisabled });
 
+
+/**
+ * Association (intersect) tables are exposed under different entity-set names in different environments
+ * (`teammemberships` vs `teammembershipscollection`, …). Use the name the metadata reports, then the known spellings,
+ * and move on to the next one only when the previous answers "resource not found".
+ */
+const INTERSECT_SETS: Record<string, string[]> = {
+  systemuserroles: ['systemuserrolescollection', 'systemuserroles'],
+  teamroles: ['teamrolescollection', 'teamroles'],
+  teammembership: ['teammemberships', 'teammembershipscollection', 'teammembership'],
+};
+const setCache = new Map<string, string>();
+
+export async function readIntersect<T>(client: DataverseClient, entity: keyof typeof INTERSECT_SETS, select: string, max: number): Promise<T[]> {
+  const key = `${client.env.id}|${entity}`;
+  const names: string[] = [];
+  if (setCache.has(key)) names.push(setCache.get(key)!);
+  else {
+    try { const e = (await MetadataService.listEntities(client)).find((x) => x.LogicalName === entity); if (e?.EntitySetName) names.push(e.EntitySetName); } catch { /* use the known spellings */ }
+  }
+  for (const n of INTERSECT_SETS[entity]) if (!names.includes(n)) names.push(n);
+  let last: unknown;
+  for (const n of names) {
+    try {
+      const rows = await getAllAsMe<T>(client, `${n}?$select=${select}`, max);
+      setCache.set(key, n);
+      return rows;
+    } catch (e) {
+      last = e;
+      if (!(e instanceof DataverseError && e.isNotFound)) throw e;
+    }
+  }
+  throw last;
+}
+
 async function chunked<T, R>(items: T[], size: number, fn: (x: T) => Promise<R>): Promise<R[]> {
   const out: R[] = [];
   for (let i = 0; i < items.length; i += size) out.push(...(await Promise.all(items.slice(i, i + size).map(fn))));
@@ -138,11 +175,11 @@ export const UserSecurityService = {
     onProgress?.('Reading teams…');
     const teams = await getAllAsMe<any>(client, 'teams?$select=teamid,name', 50_000);
     onProgress?.('Reading user ↔ role assignments…');
-    const userRoles = await getAllAsMe<any>(client, 'systemuserrolescollection?$select=systemuserid,roleid', 200_000);
+    const userRoles = await readIntersect<any>(client, 'systemuserroles', 'systemuserid,roleid', 200_000);
     onProgress?.('Reading team memberships…');
-    const memberships = await getAllAsMe<any>(client, 'teammembershipscollection?$select=systemuserid,teamid', 500_000);
+    const memberships = await readIntersect<any>(client, 'teammembership', 'systemuserid,teamid', 500_000);
     onProgress?.('Reading team ↔ role assignments…');
-    const teamRoles = await getAllAsMe<any>(client, 'teamrolescollection?$select=teamid,roleid', 100_000);
+    const teamRoles = await readIntersect<any>(client, 'teamroles', 'teamid,roleid', 100_000);
     return buildUserRoleIndex({ users: users.map(mapUser), roles: roles.map(mapRole), teams: teams.map((t) => ({ id: clean(t.teamid), name: t.name ?? '(team)' })), userRoles, memberships, teamRoles });
   },
 

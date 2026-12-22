@@ -1,6 +1,6 @@
 # Feature documentation
 
-Every tool is available in the full console (sidebar, Ctrl+K). Sidebar and Home sections can be collapsed or expanded one by one or with Expand all / Collapse all, and PPSC remembers the choice. Tools marked ⚡ also have a compact panel in the popup.
+Every tool is available in the full console (sidebar, Ctrl+K). Sidebar sections can be collapsed or expanded one by one or all at once with one Collapse all / Expand all button, and PPSC remembers the choice. Section titles are highlighted apart from tool names, and a search box filters the sidebar by tool name, description or keyword. Tools marked ⚡ also have a compact panel in the popup.
 
 ## Environment & identity
 **Environments**: automatic detection from CRM tabs (org URL, org id/unique name, version, user, app, entity/record, form). Manual add/edit/remove, type (DEV/TEST/UAT/PROD/OTHER) with customisable colour, Web API version, per-environment read-only, and authentication strategy. The toolbar badge shows the type.
@@ -44,7 +44,7 @@ Every tool is available in the full console (sidebar, Ctrl+K). Sidebar and Home 
 
 Other features: an optional solution with its publisher prefix, eligibility checks, validation before sending, verification after each change and publishing. Details: [power-platform-super-console.md](../power-platform-super-console.md).
 
-**Email Template Properties ⚡**: the dynamic-text placeholder (`{!table:column;}`) of every column for one table, several tables, all custom tables or all tables. Lookups, owners, customers and choices use `/@name`; dates give `/@date` and `/@time`. Ids, images and files are left out. Filter by table, column or type, copy one or all, export TXT / CSV / JSON.
+**Email Template Properties ⚡**: the dynamic-text placeholder (`{!table:column;}`) of every column for one table, several tables, all custom tables or all tables. Lookups, owners, customers and choices use `/@name`; dates give `/@date` and `/@time`. Ids, images and files are left out. Each column shows its placeholder type and a sample result. Filter by table, column or type, copy one or all, export TXT / CSV / JSON.
 
 ## Administration
 **Environment Variables ⚡**: definitions with schema name, display name, description, type, default value, current value and effective value. Edit or create the current value, delete it, edit the default, validate per type, list related solutions, copy the schema name, search and filter by type, export to CSV. Every write needs confirmation.
@@ -83,13 +83,13 @@ Other features: an optional solution with its publisher prefix, eligibility chec
 Use **Customize** in the popup to star tools. Favourites appear first, always alphabetically; choose them with the star. The list is saved in Settings and synced. Tiles are never locked: if a tool needs a record or CRM tab that is not available, PPSC re-detects the context and then explains what is missing. When the active tab is not a CRM page, the popup uses the most recently used CRM tab.
 
 ## Power Pages
-The Power Pages tools have their own section: **Power Pages Code Studio** and **Power Pages Site Transfer** (described below) and the security tools. All read the site with the signed-in user, for the classic (`adx_`), standard (`mspp_`) and enhanced (`powerpagecomponent`) data models.
+The Power Pages tools have their own section: **Power Pages Code Studio** and **Power Pages Site Transfer** (described below) and the security tools. All read the site with the signed-in user, for the classic (`adx_`) and Power Pages (`mspp_`, standard and enhanced as one model) tables.
 
-**Table Permissions by Table**: for a table, the table permissions on it, the web roles that carry each, the scope and logic (Global / Contact / Account / Parent / Self, relationship, parent permission) and the privileges.
+**Table Permissions by Table**: a searchable list of the tables that have permissions (with counts and scopes); for the selected table, the table permissions on it, the web roles that carry each, the scope and logic (Global / Contact / Account / Parent / Self, relationship, parent permission) and the privileges.
 
 **Web Role Permissions**: for a web role, every table permission with scope, logic and privileges, and the contacts that hold the role.
 
-**Contact Web Roles & Access**: for a contact, the web roles (own, through the parent account, automatic) and the table permissions they add up to; or all contacts with their web roles.
+**Contact Web Roles & Access**: for a contact, the web roles (own, through the parent account, and the roles flagged Authenticated Users), with an Anonymous visitor view from the Anonymous Users flag, and the table permissions they add up to; or all contacts with their web roles.
 
 ## Development
 **SQL Query**: SELECT (joins, aggregates, GROUP BY), INSERT, UPDATE, DELETE and basic metadata queries in a SQL subset, translated to FetchXML and Web API calls. Shows the generated FetchXML and requests, previews and confirms every data change (optionally as one all-or-nothing transaction, and optionally bypassing custom business logic or suppressing Power Automate flows), and exports results to CSV. Details and compatibility matrix: [SQL_QUERY.md](SQL_QUERY.md).

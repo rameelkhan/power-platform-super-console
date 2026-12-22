@@ -13,7 +13,8 @@ import { MetadataService } from '../MetadataService';
  *   everything else (text, number, currency…)      {!table:column;}
  */
 
-export interface PlaceholderVariant { label: string; text: string }
+/** `label` is the placeholder type (what the placeholder returns); `sample` is what a recipient would read. */
+export interface PlaceholderVariant { label: string; text: string; sample: string }
 
 export interface PlaceholderRow {
   table: string;
@@ -33,6 +34,29 @@ const labelOf = (l?: Label) => l?.UserLocalizedLabel?.Label ?? l?.LocalizedLabel
 /** Column types that never hold a value an e-mail can show. */
 const SKIP_TYPES = new Set(['Uniqueidentifier', 'Image', 'File', 'ManagedProperty', 'EntityName', 'CalendarRules', 'PartyList', 'Virtual']);
 
+
+/** An illustrative value for a text column, guessed from its name (the real value comes from the record). */
+export function sampleText(column: string, displayName = ''): string {
+  const n = `${column} ${displayName}`.toLowerCase();
+  if (/email/.test(n)) return 'jane.doe@contoso.com';
+  if (/(phone|mobile|fax)/.test(n)) return '+1 (425) 555-0123';
+  if (/(url|website|web site|link)/.test(n)) return 'https://www.contoso.com';
+  if (/first ?name/.test(n)) return 'Jane';
+  if (/last ?name/.test(n)) return 'Doe';
+  if (/(full ?name|contact name)/.test(n)) return 'Jane Doe';
+  if (/(job ?title|title)/.test(n)) return 'Account Manager';
+  if (/(city)/.test(n)) return 'Seattle';
+  if (/(state|province)/.test(n)) return 'WA';
+  if (/(country)/.test(n)) return 'United States';
+  if (/(postal|zip)/.test(n)) return '98052';
+  if (/(street|address|line1)/.test(n)) return '1 Microsoft Way';
+  if (/(number|code|ref|no$)/.test(n)) return 'ABC-1001';
+  if (/(^|\W)name($|\W)/.test(n)) return 'Contoso Ltd';
+  return 'Sample text';
+}
+
+const LOOKUP_SAMPLE = 'Contoso Ltd';
+
 export const placeholder = (table: string, column: string, suffix = '') => `{!${table}:${column}${suffix};}`;
 
 /** The placeholder row of one column, or null when the column cannot be used in an e-mail template. Pure. */
@@ -46,24 +70,26 @@ export function placeholderForAttribute(table: string, tableDisplayName: string,
   const col = a.LogicalName;
   let type: string;
   let variants: PlaceholderVariant[];
+  const name = labelOf(a.DisplayName);
+  const v = (label: string, suffix: string, sample: string): PlaceholderVariant => ({ label, text: placeholder(table, col, suffix), sample });
   switch (t) {
     case 'Lookup': case 'Owner': case 'Customer':
-      type = 'Lookup'; variants = [{ label: 'Name', text: placeholder(table, col, '/@name') }]; break;
+      type = 'Lookup'; variants = [v('Name of the related record', '/@name', col === 'ownerid' || /^(owner|createdby|modifiedby)/.test(col) ? 'Jane Doe' : LOOKUP_SAMPLE)]; break;
     case 'Picklist': case 'State': case 'Status':
-      type = t === 'Picklist' ? 'Choice' : t; variants = [{ label: 'Label', text: placeholder(table, col, '/@name') }]; break;
+      type = t === 'Picklist' ? 'Choice' : t; variants = [v('Label of the selected choice', '/@name', t === 'State' ? 'Active' : t === 'Status' ? 'Active' : 'Preferred')]; break;
     case 'MultiSelectPicklist':
-      type = 'Choices'; variants = [{ label: 'Labels', text: placeholder(table, col, '/@name') }]; break;
+      type = 'Choices'; variants = [v('Labels of the selected choices', '/@name', 'Email; Phone')]; break;
     case 'DateTime':
-      type = 'Date and time'; variants = [{ label: 'Date', text: placeholder(table, col, '/@date') }, { label: 'Time', text: placeholder(table, col, '/@time') }]; break;
-    case 'Boolean': type = 'Yes/No'; variants = [{ label: 'Value', text: placeholder(table, col) }]; break;
-    case 'String': type = 'Text'; variants = [{ label: 'Value', text: placeholder(table, col) }]; break;
-    case 'Memo': type = 'Multiple lines of text'; variants = [{ label: 'Value', text: placeholder(table, col) }]; break;
-    case 'Integer': case 'BigInt': type = 'Whole number'; variants = [{ label: 'Value', text: placeholder(table, col) }]; break;
-    case 'Decimal': case 'Double': type = 'Number'; variants = [{ label: 'Value', text: placeholder(table, col) }]; break;
-    case 'Money': type = 'Currency'; variants = [{ label: 'Value', text: placeholder(table, col) }]; break;
-    default: type = typeName || t; variants = [{ label: 'Value', text: placeholder(table, col) }];
+      type = 'Date and time'; variants = [v('Date', '/@date', '12/22/2026'), v('Time', '/@time', '2:30 PM')]; break;
+    case 'Boolean': type = 'Yes/No'; variants = [v('Text value', '', 'Yes')]; break;
+    case 'String': type = 'Text'; variants = [v('Text value', '', sampleText(col, name))]; break;
+    case 'Memo': type = 'Multiple lines of text'; variants = [v('Text value', '', 'Sample multi-line text for this column.')]; break;
+    case 'Integer': case 'BigInt': type = 'Whole number'; variants = [v('Number', '', '42')]; break;
+    case 'Decimal': case 'Double': type = 'Number'; variants = [v('Number', '', '1,234.56')]; break;
+    case 'Money': type = 'Currency'; variants = [v('Currency amount', '', '$1,250.00')]; break;
+    default: type = typeName || t; variants = [v('Text value', '', 'Sample value')];
   }
-  return { table, tableDisplayName, column: col, displayName: labelOf(a.DisplayName) || col, type, placeholder: variants[0].text, variants };
+  return { table, tableDisplayName, column: col, displayName: name || col, type, placeholder: variants[0].text, variants };
 }
 
 export function placeholdersForTable(table: string, tableDisplayName: string, attrs: AttributeMetadata[]): PlaceholderRow[] {
@@ -78,7 +104,7 @@ export function placeholdersToText(rows: PlaceholderRow[]): string {
   let cur = '';
   for (const r of rows) {
     if (r.table !== cur) { if (cur) lines.push(''); lines.push(`# ${r.tableDisplayName} (${r.table})`); cur = r.table; }
-    lines.push(r.variants.map((v) => v.text).join('   ') + `   ← ${r.displayName}`);
+    lines.push(r.variants.map((v) => `${v.text}  →  ${v.sample}`).join('   |   ') + `   ← ${r.displayName}`);
   }
   return lines.join('\n');
 }
@@ -87,7 +113,8 @@ export function placeholdersToText(rows: PlaceholderRow[]): string {
 export function placeholdersToRecords(rows: PlaceholderRow[]): Record<string, string>[] {
   return rows.map((r) => ({
     'Table': r.table, 'Table display name': r.tableDisplayName, 'Column': r.column, 'Display name': r.displayName, 'Type': r.type,
-    'Placeholder': r.placeholder, 'All placeholders': r.variants.map((v) => v.text).join(' '),
+    'Placeholder': r.placeholder, 'Placeholder type': r.variants[0].label, 'Sample result': r.variants[0].sample,
+    'All placeholders': r.variants.map((v) => `${v.text} (${v.label}: ${v.sample})`).join(' | '),
   }));
 }
 

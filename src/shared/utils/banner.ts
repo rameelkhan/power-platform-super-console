@@ -9,7 +9,15 @@ export interface BannerSettings {
   style: 'bar' | 'line';
 }
 
-export const DEFAULT_BANNER: BannerSettings = { enabled: true, position: 'top', style: 'bar' };
+export const DEFAULT_BANNER: BannerSettings = { enabled: true, position: 'top', style: 'line' };
+
+/**
+ * The banner's default style changed from the full bar to the thin line + label. Settings saved before that change
+ * (flag `bannerStyleMigrated` not set) show the new default once; a style chosen afterwards is kept.
+ */
+export function migrateBannerStyle(banner: BannerSettings, migrated: boolean | undefined): BannerSettings {
+  return migrated ? banner : { ...banner, style: 'line' };
+}
 
 export interface BannerModel { text: string; color: string; textColor: string; type: EnvironmentType; name: string }
 

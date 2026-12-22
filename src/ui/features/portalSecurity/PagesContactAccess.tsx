@@ -24,6 +24,7 @@ export default function PagesContactAccess({ params, openTool, compact }: Featur
   const [cError, setCError] = React.useState<unknown>(null);
   const [all, setAll] = React.useState<{ contact: PagesContact; roles: WebRole[] }[] | null>(null);
   const [roleFilter, setRoleFilter] = React.useState('');
+  const [who, setWho] = React.useState<'signed' | 'anonymous'>('signed');
   const [q, setQ] = React.useState('');
 
   const search = async () => {
@@ -54,7 +55,9 @@ export default function PagesContactAccess({ params, openTool, compact }: Featur
   const byId = new Map((sec?.permissions ?? []).map((p) => [p.id, p]));
   const implicit = sec ? sec.roles.filter((r) => implicitRoleIds(sec, true).includes(r.id)) : [];
   const roleIds = held ? Array.from(new Set([...held.direct.map((r) => r.id), ...held.viaAccount.map((x) => x.role.id), ...implicit.map((r) => r.id)])) : [];
-  const perms = sec && held ? permissionsForRoles(sec, roleIds) : [];
+  // Roles flagged "Authenticated Users" / "Anonymous Users" on the web role itself are read from that flag.
+  const anonymous = sec ? sec.roles.filter((r) => implicitRoleIds(sec, false).includes(r.id)) : [];
+  const perms = sec && held ? permissionsForRoles(sec, who === 'anonymous' ? anonymous.map((r) => r.id) : roleIds) : [];
   const records = () => perms.map(({ permission: p, via }) => permissionRecord(p, { Contact: contact?.name ?? '', 'Through web roles': via.map((r) => r.name).join('; ') }, describeLogic(p, byId)));
 
   const f = q.trim().toLowerCase();
@@ -96,9 +99,13 @@ export default function PagesContactAccess({ params, openTool, compact }: Featur
                         {implicit.map((r) => <Badge key={r.id} variant="outline" title="Every signed-in visitor gets this role">{r.name} · automatic</Badge>)}
                         {!roleIds.length && <span className="text-xs text-muted-foreground">No web role.</span>}
                       </div>
+                      <div className="pt-1 text-[11px] text-muted-foreground">
+                        Read from the web role flags: <b>Authenticated Users</b> role → {implicit.length ? implicit.map((r) => r.name).join(', ') : 'none flagged'} · <b>Anonymous Users</b> role → {anonymous.length ? anonymous.map((r) => r.name).join(', ') : 'none flagged'}.
+                      </div>
                     </div>
                     <div className="flex items-center gap-1 border-b border-border px-4 py-2">
-                      <span className="text-xs text-muted-foreground">{perms.length} table permission(s)</span>
+                      <Tabs value={who} onChange={setWho} className="border-0" items={[{ value: 'signed', label: 'Signed in as this contact' }, { value: 'anonymous', label: 'Anonymous visitor', count: anonymous.length ? permissionsForRoles(sec, anonymous.map((r) => r.id)).length : 0 }]} />
+                      <span className="text-xs text-muted-foreground">{perms.length} table permission(s){who === 'anonymous' ? ' for visitors who are not signed in' : ''}</span>
                       <span className="ml-auto flex gap-1">
                         <Button size="sm" variant="outline" disabled={!perms.length} onClick={() => ExportService.csv(`${contact?.name ?? 'contact'}-table-permissions`, records())}><Download /> CSV</Button>
                         <Button size="sm" variant="outline" disabled={!perms.length} onClick={() => ExportService.json(`${contact?.name ?? 'contact'}-table-permissions`, records())}><Download /> JSON</Button>
@@ -116,7 +123,7 @@ export default function PagesContactAccess({ params, openTool, compact }: Featur
                             <PageVerbCells p={p} />
                           </tr>
                         ))}
-                        {!perms.length && <tr><td colSpan={10} className="p-6 text-center text-muted-foreground">These web roles carry no table permission.</td></tr>}
+                        {!perms.length && <tr><td colSpan={10} className="p-6 text-center text-muted-foreground">No table permission applies.</td></tr>}
                       </tbody>
                     </table>
                   </>

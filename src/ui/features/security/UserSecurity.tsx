@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Download, Loader2, Users } from 'lucide-react';
+import { Download, Loader2, ShieldCheck, User as UserIcon, Users } from 'lucide-react';
 import type { FeatureProps } from '../types';
 import { useActiveEnv, useClient } from '../../hooks/useEnv';
 import { SecurityRoleService, matrixToRecords, type Principal } from '../../../shared/services/security/SecurityRoleService';
@@ -16,6 +16,40 @@ const RoleBadge = ({ g }: { g: UserRoleGrant }) => (
     {g.role.name}{g.via !== 'direct' && <span className="text-muted-foreground">· team {g.via.team.name}</span>}
   </Badge>
 );
+
+
+/** The roles a user holds as a table: role, business unit, and whether it is assigned directly or through a team. */
+function RolesPanel({ grants }: { grants: UserRoleGrant[] }) {
+  const direct = grants.filter((g) => g.via === 'direct').length;
+  return (
+    <section className="border-b border-border" aria-label="Security roles">
+      <div className="flex items-center gap-2 px-4 py-2">
+        <ShieldCheck className="size-4 text-muted-foreground" />
+        <h3 className="text-[13px] font-medium">Security roles</h3>
+        <Badge variant="secondary">{grants.length}</Badge>
+        {!!grants.length && <span className="text-xs text-muted-foreground">{direct} direct · {grants.length - direct} through teams</span>}
+      </div>
+      {grants.length ? (
+        <div className="max-h-56 overflow-auto border-t border-border/60">
+          <table className="w-full text-[12px]">
+            <thead className="sticky top-0 bg-panel text-left text-muted-foreground"><tr className="border-b border-border"><th className="px-4 py-1.5 font-medium">Role</th><th className="px-2 py-1.5 font-medium">Business unit</th><th className="px-2 py-1.5 font-medium">Granted via</th></tr></thead>
+            <tbody>
+              {grants.map((g, i) => (
+                <tr key={`${g.role.roleid}${i}`} className="border-b border-border/40 hover:bg-muted/30">
+                  <td className="px-4 py-1"><span className="font-medium">{g.role.name}</span>{g.role.managed && <Badge variant="secondary" className="ml-1.5">managed</Badge>}</td>
+                  <td className="px-2 py-1 text-muted-foreground">{g.role.businessUnitName ?? '—'}</td>
+                  <td className="px-2 py-1">{g.via === 'direct'
+                    ? <span className="inline-flex items-center gap-1 text-foreground"><UserIcon className="size-3.5 text-muted-foreground" /> Assigned to the user</span>
+                    : <span className="inline-flex items-center gap-1"><Users className="size-3.5 text-muted-foreground" /> Team <span className="font-medium">{g.via.team.name}</span></span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <div className="px-4 pb-3 text-xs text-muted-foreground">This user holds no security role.</div>}
+    </section>
+  );
+}
 
 export default function UserSecurity({ params, openTool, compact }: FeatureProps) {
   const client = useClient();
@@ -82,10 +116,7 @@ export default function UserSecurity({ params, openTool, compact }: FeatureProps
               <EmptyState title="Choose a user" message="See every security role they hold — directly and through teams — and the table permissions those roles add up to." icon={<Users className="size-8" />} />
             ) : (
               <>
-                <div className="space-y-1 border-b border-border px-4 py-2">
-                  <div className="text-xs font-medium text-muted-foreground">Security roles ({access.grants.length})</div>
-                  <div className="flex flex-wrap gap-1">{access.grants.map((g, i) => <RoleBadge key={`${g.role.roleid}${i}`} g={g} />)}{!access.grants.length && <span className="text-xs text-muted-foreground">This user holds no security role.</span>}</div>
-                </div>
+                <RolesPanel grants={access.grants} />
                 <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">
                   <SearchInput value={q} onChange={setQ} placeholder="Filter tables" className="w-56" />
                   <span className="ml-auto flex items-center gap-1">

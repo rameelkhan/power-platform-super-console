@@ -43,3 +43,17 @@ describe('environment banner', () => {
     expect(at('acme-uat.crm4.dynamics.com', '/main.aspx')).toMatchObject({ type: 'UAT' });
   });
 });
+
+describe('banner default style', () => {
+  it('is the thin line, and settings saved before the change get it once', async () => {
+    const { DEFAULT_BANNER, migrateBannerStyle } = await import('../src/shared/utils/banner');
+    const { mergeSettings } = await import('../src/shared/services/SettingsService');
+    expect(DEFAULT_BANNER.style).toBe('line');
+    expect(mergeSettings({}).banner.style).toBe('line');
+    // an installed extension saved the old default (bar), without the flag
+    expect(mergeSettings({ banner: { enabled: true, position: 'bottom', style: 'bar' } }).banner).toEqual({ enabled: true, position: 'bottom', style: 'line' });
+    // a bar chosen afterwards (flag set) is kept
+    expect(mergeSettings({ banner: { enabled: true, position: 'top', style: 'bar' }, bannerStyleMigrated: true }).banner.style).toBe('bar');
+    expect(migrateBannerStyle({ enabled: true, position: 'top', style: 'bar' }, undefined).style).toBe('line');
+  });
+});

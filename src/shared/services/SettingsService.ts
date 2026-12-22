@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { StorageKeys, StorageService } from '../storage/StorageService';
+import { migrateBannerStyle } from '../utils/banner';
 import { DEFAULT_SETTINGS, LATER_DEFAULT_FAVORITES, type PpscSettings } from '../types/settings';
 
 const SettingsSchema = z
@@ -24,6 +25,7 @@ const SettingsSchema = z
     popupFavorites: z.array(z.string()).max(50),
     popupFavoritesCustomized: z.boolean().optional(),
     popupFavoritesSeen: z.array(z.string()).max(100).optional(),
+    bannerStyleMigrated: z.boolean().optional(),
     banner: z.object({ enabled: z.boolean(), position: z.enum(['top', 'bottom']), style: z.enum(['bar', 'line']) }),
     popup: z.object({ mode: z.enum(['auto', 'custom', 'window']), width: z.number().int().min(320).max(800), height: z.number().int().min(300).max(600) }),
   })
@@ -50,7 +52,8 @@ export function mergeSettings(raw: unknown): PpscSettings {
     ...(seen ? { popupFavoritesSeen: seen } : {}),
     impersonation: { ...DEFAULT_SETTINGS.impersonation, ...(value.impersonation ?? {}) },
     popup: { ...DEFAULT_SETTINGS.popup, ...(value.popup ?? {}) },
-    banner: { ...DEFAULT_SETTINGS.banner, ...(value.banner ?? {}) },
+    banner: migrateBannerStyle({ ...DEFAULT_SETTINGS.banner, ...(value.banner ?? {}) }, value.bannerStyleMigrated),
+    bannerStyleMigrated: true,
     shortcuts,
   };
 }

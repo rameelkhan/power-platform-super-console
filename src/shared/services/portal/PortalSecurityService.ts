@@ -6,9 +6,10 @@ import { PortalService, enhancedComponentType, type EditorModel } from './Portal
 /**
  * Power Pages security: web roles and table permissions.
  *
- * Reads the three data models the same way:
- *   classic / standard   adx_ / mspp_  tables `webrole` and `entitypermission`
- *   enhanced             `powerpagecomponent` rows of type Web Role (11) and Table Permission (18), settings in the JSON `content`
+ * Reads the data models the same way (enhanced and standard are one `mspp_` model):
+ *   classic portal       adx_webrole / adx_entitypermission
+ *   Power Pages          mspp_webrole / mspp_entitypermission (standard AND enhanced: the flags are `mspp_authenticatedusersrole` / `mspp_anonymoususersrole`)
+ *   fallback             `powerpagecomponent` rows (types 11 and 18), only when the mspp_ tables of an enhanced site can't be read
  *
  * Web roles reach people through contacts (and through the contact's parent account). Everything is read as the signed-in user.
  */
@@ -17,14 +18,15 @@ const clean = (g: unknown) => String(g ?? '').replace(/[{}]/g, '').toLowerCase()
 const ENHANCED_WEBROLE = 11;
 const ENHANCED_PERMISSION = 18;
 
-export type PermissionScope = 'Global' | 'Contact' | 'Account' | 'Parent' | 'Self';
-const SCOPE_BY_VALUE: Record<number, PermissionScope> = { 756150000: 'Global', 756150001: 'Contact', 756150002: 'Account', 756150003: 'Parent', 756150004: 'Self' };
+export type PermissionScope = 'Global' | 'Contact' | 'Account' | 'Parent' | 'Self' | 'Custom';
+const SCOPE_BY_VALUE: Record<number, PermissionScope> = { 756150000: 'Global', 756150001: 'Contact', 756150002: 'Account', 756150003: 'Parent', 756150004: 'Self', 756150005: 'Custom' };
 export const SCOPE_HELP: Record<PermissionScope, string> = {
   Global: 'All records of the table',
   Contact: 'Records related to the signed-in contact',
   Account: 'Records related to the contact’s account',
   Parent: 'Child records of a record the parent permission grants',
   Self: 'The signed-in contact’s own record',
+  Custom: 'Records selected by the permission’s FetchXML filter',
 };
 
 export const PAGE_VERBS = ['create', 'read', 'write', 'delete', 'append', 'appendTo'] as const;
@@ -51,6 +53,8 @@ export interface PagesPermission {
 
 export interface PagesSecurity {
   model: EditorModel;
+  /** `tables` = read from `<prefix>_webrole` etc.; `components` = fallback through `powerpagecomponent`. */
+  source?: 'tables' | 'components';
   siteId: string;
   roles: WebRole[];
   permissions: PagesPermission[];
@@ -74,7 +78,7 @@ export function parseScope(v: unknown): PermissionScope | 'Unknown' {
   if (typeof v === 'number') return SCOPE_BY_VALUE[v] ?? 'Unknown';
   const s = String(v ?? '').trim();
   if (/^\d+$/.test(s)) return SCOPE_BY_VALUE[Number(s)] ?? 'Unknown';
-  const m = /global|contact|account|parent|self/i.exec(s);
+  const m = /global|contact|account|parent|self|custom/i.exec(s);
   return m ? ((m[0][0].toUpperCase() + m[0].slice(1).toLowerCase()) as PermissionScope) : 'Unknown';
 }
 
@@ -143,7 +147,7 @@ interface ModelNames {
   roleContactNav: string; roleAccountNav: string;
 }
 
-const NAMES = (model: 'adx' | 'mspp'): ModelNames => ({
+const NAMES = (model: TablePrefix): ModelNames => ({
   roleSet: `${model}_webroles`, permSet: `${model}_entitypermissions`,
   roleContactNav: `${model}_webrole_contact`, roleAccountNav: `${model}_webrole_account`,
 });
@@ -152,44 +156,104 @@ const ENHANCED_ACCOUNT_NAV = 'powerpagecomponent_mspp_webrole_account';
 
 const contactOf = (x: any): PagesContact => ({ id: clean(x.contactid), name: x.fullname ?? x.emailaddress1 ?? '(no name)', email: x.emailaddress1 ?? undefined });
 
+type TablePrefix = 'adx' | 'mspp';
+
+/** Reads `<prefix>_webrole` and `<prefix>_entitypermission`: the flags come straight from `<prefix>_authenticatedusersrole` / `<prefix>_anonymoususersrole`. */
+async function loadFromTables(client: DataverseClient, prefix: TablePrefix, site: string, onProgress?: (msg: string) => void): Promise<{ roles: WebRole[]; permissions: PagesPermission[] }> {
+  const n = NAMES(prefix);
+  const siteFilter = `$filter=${encodeURIComponent(`_${prefix}_websiteid_value eq ${site}`)}`;
+  const [roleRows, permRows] = await Promise.all([getAllAsMe<any>(client, `${n.roleSet}?${siteFilter}`, 20_000), getAllAsMe<any>(client, `${n.permSet}?${siteFilter}`, 50_000)]);
+  const roles: WebRole[] = roleRows.map((r) => ({ id: clean(r[`${prefix}_webroleid`]), name: r[`${prefix}_name`] ?? '(unnamed)', authenticated: truthy(r[`${prefix}_authenticatedusersrole`]), anonymous: truthy(r[`${prefix}_anonymoususersrole`]), description: r[`${prefix}_description`] ?? undefined }));
+  const permissions = permRows.map((r) => mapPermission(r[`${prefix}_entitypermissionid`], r[`${prefix}_entityname`] ?? '(unnamed)', r, r.statecode !== 1));
+  onProgress?.('Reading which roles each permission is assigned to…');
+  const byId = new Map(permissions.map((p) => [p.id, p]));
+  const link = `${prefix}_entitypermission_webrole`;
+  await eachLimit(roles, 5, async (r) => {
+    for (const x of await getAllAsMe<any>(client, `${n.roleSet}(${r.id})/${link}?$select=${prefix}_entitypermissionid`, 20_000).catch(() => [])) {
+      const p = byId.get(clean(x[`${prefix}_entitypermissionid`]));
+      if (p && !p.roleIds.includes(r.id)) p.roleIds.push(r.id);
+    }
+  });
+  // mspp_ tables are virtual over powerpagecomponent: when their N:N can't be navigated, read the same links from the component side (same ids).
+  if (prefix === 'mspp' && permissions.length && !permissions.some((p) => p.roleIds.length)) {
+    await eachLimit(roles, 5, async (r) => {
+      for (const x of await getAllAsMe<any>(client, `powerpagecomponents(${r.id})/powerpagecomponent_powerpagecomponent?$select=powerpagecomponentid`, 20_000).catch(() => [])) {
+        const p = byId.get(clean(x.powerpagecomponentid));
+        if (p && !p.roleIds.includes(r.id)) p.roleIds.push(r.id);
+      }
+    });
+  }
+  return { roles, permissions };
+}
+
+/** Last resort for an enhanced-model site whose `mspp_` tables can't be read: the same records through `powerpagecomponent`. */
+async function loadFromComponents(client: DataverseClient, site: string, onProgress?: (msg: string) => void): Promise<{ roles: WebRole[]; permissions: PagesPermission[] }> {
+  const [roleType, permType] = await Promise.all([enhancedComponentType(client, 'Web Role', ENHANCED_WEBROLE), enhancedComponentType(client, 'Table Permission', ENHANCED_PERMISSION)]);
+  const rows = await getAllAsMe<any>(client, `powerpagecomponents?$select=powerpagecomponentid,name,content,statecode,powerpagecomponenttype&$filter=${encodeURIComponent(`_powerpagesiteid_value eq ${site} and (powerpagecomponenttype eq ${roleType} or powerpagecomponenttype eq ${permType})`)}`, 20_000);
+  const roles: WebRole[] = rows.filter((r) => r.powerpagecomponenttype === roleType).map((r) => { const c = parseContent(r.content); return { id: clean(r.powerpagecomponentid), name: r.name ?? '(unnamed)', authenticated: truthy(pick(c, 'authenticatedusersrole')), anonymous: truthy(pick(c, 'anonymoususersrole')), description: pick(c, 'description') as string | undefined }; });
+  const permissions = rows.filter((r) => r.powerpagecomponenttype === permType).map((r) => mapPermission(r.powerpagecomponentid, r.name ?? '(unnamed)', parseContent(r.content), r.statecode === 0));
+  onProgress?.('Reading which roles each permission is assigned to…');
+  const byId = new Map(permissions.map((p) => [p.id, p]));
+  await eachLimit(roles, 5, async (r) => {
+    for (const x of await getAllAsMe<any>(client, `powerpagecomponents(${r.id})/powerpagecomponent_powerpagecomponent?$select=powerpagecomponentid`, 20_000).catch(() => [])) {
+      const p = byId.get(clean(x.powerpagecomponentid));
+      if (p && !p.roleIds.includes(r.id)) p.roleIds.push(r.id);
+    }
+  });
+  return { roles, permissions };
+}
+
+interface RoleLink { nav: string; idCol: string; roleSet: string }
+
+/**
+ * Ways to reach contacts / accounts from a web role, best first. The mspp_ tables are virtual and cannot own a relationship to
+ * contact, so Power Pages sites use the powerpagecomponent relationship; classic portals use adx_webrole_contact.
+ */
+function roleLinks(sec: PagesSecurity, kind: 'contact' | 'account'): RoleLink[] {
+  const comp: RoleLink = { nav: kind === 'contact' ? ENHANCED_CONTACT_NAV : ENHANCED_ACCOUNT_NAV, idCol: 'powerpagecomponentid', roleSet: 'powerpagecomponents' };
+  if (sec.model === 'adx') { const n = NAMES('adx'); return [{ nav: kind === 'contact' ? n.roleContactNav : n.roleAccountNav, idCol: 'adx_webroleid', roleSet: n.roleSet }]; }
+  const n = NAMES('mspp');
+  const tbl: RoleLink = { nav: kind === 'contact' ? n.roleContactNav : n.roleAccountNav, idCol: 'mspp_webroleid', roleSet: n.roleSet };
+  return sec.source === 'tables' && sec.model === 'mspp' ? [tbl, comp] : [comp, tbl];
+}
+
+/** Runs the attempts in order; returns the first non-empty result, else the first empty one, else rethrows the last error. */
+async function firstWorking<T>(attempts: (() => Promise<T[]>)[]): Promise<T[]> {
+  let empty: T[] | undefined;
+  let err: unknown;
+  for (const a of attempts) {
+    try { const r = await a(); if (r.length) return r; empty ??= r; } catch (e) { err = e; }
+  }
+  if (empty) return empty;
+  throw err;
+}
+
 export const PortalSecurityService = {
+  /**
+   * The enhanced model and the standard model are one data model here: every Power Pages component is an `mspp_` record,
+   * so both are read from `mspp_webrole` / `mspp_entitypermission` (classic portals from `adx_`).
+   */
   async load(client: DataverseClient, model: EditorModel, siteId: string, onProgress?: (msg: string) => void): Promise<PagesSecurity> {
     const site = normalizeGuid(siteId);
     onProgress?.('Reading web roles and table permissions…');
     let roles: WebRole[];
     let permissions: PagesPermission[];
-    if (model === 'enhanced') {
-      const [roleType, permType] = await Promise.all([enhancedComponentType(client, 'Web Role', ENHANCED_WEBROLE), enhancedComponentType(client, 'Table Permission', ENHANCED_PERMISSION)]);
-      const rows = await getAllAsMe<any>(client, `powerpagecomponents?$select=powerpagecomponentid,name,content,statecode,powerpagecomponenttype&$filter=${encodeURIComponent(`_powerpagesiteid_value eq ${site} and (powerpagecomponenttype eq ${roleType} or powerpagecomponenttype eq ${permType})`)}`, 20_000);
-      roles = rows.filter((r) => r.powerpagecomponenttype === roleType).map((r) => { const c = parseContent(r.content); return { id: clean(r.powerpagecomponentid), name: r.name ?? '(unnamed)', authenticated: truthy(pick(c, 'authenticatedusersrole')), anonymous: truthy(pick(c, 'anonymoususersrole')), description: pick(c, 'description') as string | undefined }; });
-      permissions = rows.filter((r) => r.powerpagecomponenttype === permType).map((r) => mapPermission(r.powerpagecomponentid, r.name ?? '(unnamed)', parseContent(r.content), r.statecode === 0));
-      onProgress?.('Reading which roles each permission is assigned to…');
-      const byId = new Map(permissions.map((p) => [p.id, p]));
-      await eachLimit(roles, 5, async (r) => {
-        for (const x of await getAllAsMe<any>(client, `powerpagecomponents(${r.id})/powerpagecomponent_powerpagecomponent?$select=powerpagecomponentid`, 20_000).catch(() => [])) {
-          const p = byId.get(clean(x.powerpagecomponentid));
-          if (p && !p.roleIds.includes(r.id)) p.roleIds.push(r.id);
-        }
-      });
+    let source: 'tables' | 'components' = 'tables';
+    if (model === 'adx') {
+      ({ roles, permissions } = await loadFromTables(client, 'adx', site, onProgress));
     } else {
-      const n = NAMES(model);
-      const siteFilter = `$filter=${encodeURIComponent(`_${model}_websiteid_value eq ${site}`)}`;
-      const [roleRows, permRows] = await Promise.all([getAllAsMe<any>(client, `${n.roleSet}?${siteFilter}`, 20_000), getAllAsMe<any>(client, `${n.permSet}?${siteFilter}`, 50_000)]);
-      roles = roleRows.map((r) => ({ id: clean(r[`${model}_webroleid`]), name: r[`${model}_name`] ?? '(unnamed)', authenticated: truthy(r[`${model}_authenticatedusersrole`]), anonymous: truthy(r[`${model}_anonymoususersrole`]), description: r[`${model}_description`] ?? undefined }));
-      permissions = permRows.map((r) => mapPermission(r[`${model}_entitypermissionid`], r[`${model}_entityname`] ?? '(unnamed)', r, r.statecode !== 1));
-      onProgress?.('Reading which roles each permission is assigned to…');
-      const byId = new Map(permissions.map((p) => [p.id, p]));
-      const link = `${model}_entitypermission_webrole`;
-      await eachLimit(roles, 5, async (r) => {
-        for (const x of await getAllAsMe<any>(client, `${n.roleSet}(${r.id})/${link}?$select=${model}_entitypermissionid`, 20_000).catch(() => [])) {
-          const p = byId.get(clean(x[`${model}_entitypermissionid`]));
-          if (p && !p.roleIds.includes(r.id)) p.roleIds.push(r.id);
-        }
-      });
+      let got: { roles: WebRole[]; permissions: PagesPermission[] } | undefined;
+      let tableError: unknown;
+      try { got = await loadFromTables(client, 'mspp', site, onProgress); } catch (e) { tableError = e; }
+      if (!got || (!got.roles.length && !got.permissions.length)) {
+        try { got = await loadFromComponents(client, site, onProgress); } catch (e) { throw tableError ?? e; }
+        source = 'components';
+      }
+      ({ roles, permissions } = got);
     }
     roles.sort((a, b) => a.name.localeCompare(b.name));
     permissions.sort((a, b) => a.table.localeCompare(b.table) || a.name.localeCompare(b.name));
-    return { model, siteId: clean(siteId), roles, permissions };
+    return { model, source, siteId: clean(siteId), roles, permissions };
   },
 
   /** Tables of this environment that have at least one table permission. */
@@ -205,28 +269,24 @@ export const PortalSecurityService = {
   /** Web roles a contact holds: its own, and those of its parent account. Roles of other sites are dropped. */
   async contactRoles(client: DataverseClient, sec: PagesSecurity, contactId: string): Promise<{ direct: WebRole[]; viaAccount: { account: string; role: WebRole }[] }> {
     const known = new Map(sec.roles.map((r) => [r.id, r]));
-    const idCol = sec.model === 'enhanced' ? 'powerpagecomponentid' : `${sec.model}_webroleid`;
-    const cNav = sec.model === 'enhanced' ? ENHANCED_CONTACT_NAV : NAMES(sec.model).roleContactNav;
-    const aNav = sec.model === 'enhanced' ? ENHANCED_ACCOUNT_NAV : NAMES(sec.model).roleAccountNav;
     const id = normalizeGuid(contactId);
     const contact = await client.get<any>(`contacts(${id})?$select=_parentcustomerid_value`, { identity: 'authenticated' });
-    const direct = (await getAllAsMe<any>(client, `contacts(${id})/${cNav}?$select=${idCol}`, 5000).catch(() => [])).map((x) => known.get(clean(x[idCol]))).filter((r): r is WebRole => !!r);
+    const readRoles = (owner: string, kind: 'contact' | 'account') =>
+      firstWorking(roleLinks(sec, kind).map((l) => async () => (await getAllAsMe<any>(client, `${owner}/${l.nav}?$select=${l.idCol}`, 5000)).map((x) => known.get(clean(x[l.idCol]))).filter((r): r is WebRole => !!r)));
+    const direct = await readRoles(`contacts(${id})`, 'contact');
     const viaAccount: { account: string; role: WebRole }[] = [];
     const accId = contact._parentcustomerid_value;
     if (accId) {
       const accName = contact['_parentcustomerid_value@OData.Community.Display.V1.FormattedValue'] ?? 'account';
-      for (const x of await getAllAsMe<any>(client, `accounts(${clean(accId)})/${aNav}?$select=${idCol}`, 5000).catch(() => [])) {
-        const role = known.get(clean(x[idCol]));
-        if (role) viaAccount.push({ account: accName, role });
-      }
+      for (const role of await readRoles(`accounts(${clean(accId)})`, 'account')) viaAccount.push({ account: accName, role });
     }
     return { direct, viaAccount };
   },
 
   /** Contacts that hold a web role (directly). */
   async roleContacts(client: DataverseClient, sec: PagesSecurity, roleId: string, max = 2000): Promise<PagesContact[]> {
-    const nav = sec.model === 'enhanced' ? `powerpagecomponents(${normalizeGuid(roleId)})/${ENHANCED_CONTACT_NAV}` : `${NAMES(sec.model).roleSet}(${normalizeGuid(roleId)})/${NAMES(sec.model).roleContactNav}`;
-    const rows = await getAllAsMe<any>(client, `${nav}?$select=contactid,fullname,emailaddress1`, max);
+    const rid = normalizeGuid(roleId);
+    const rows = await firstWorking(roleLinks(sec, 'contact').map((l) => () => getAllAsMe<any>(client, `${l.roleSet}(${rid})/${l.nav}?$select=contactid,fullname,emailaddress1`, max)));
     return rows.map(contactOf).sort((a, b) => a.name.localeCompare(b.name));
   },
 
@@ -249,7 +309,15 @@ export const PortalSecurityService = {
   async sites(client: DataverseClient) {
     const sources = await PortalService.detectModels(client);
     const out: { model: EditorModel; id: string; name: string; label: string }[] = [];
-    for (const s of sources) for (const w of await PortalService.websites(client, s.model)) out.push({ model: s.model, id: w.id, name: w.name, label: s.label });
+    const seen = new Set<string>();
+    // The enhanced and standard models are one mspp_ model: list a site once (the mspp_ entry wins, it carries the same site id).
+    for (const s of [...sources].sort((a, b) => (a.model === 'enhanced' ? 1 : 0) - (b.model === 'enhanced' ? 1 : 0))) {
+      for (const w of await PortalService.websites(client, s.model).catch(() => [])) {
+        if (seen.has(w.id)) continue;
+        seen.add(w.id);
+        out.push({ model: s.model, id: w.id, name: w.name, label: s.model === 'adx' ? s.label : 'Power Pages (mspp_)' });
+      }
+    }
     return out;
   },
 };

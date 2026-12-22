@@ -40,6 +40,8 @@ export interface PpscSettings {
   popupFavoritesCustomized?: boolean;
   /** Built-in favourites already offered to this user, so a tool they removed later is never added back. */
   popupFavoritesSeen?: string[];
+  /** Set once the banner default (thin line + label) has been applied to settings saved before it became the default. */
+  bannerStyleMigrated?: boolean;
   popup: {
     /** auto = sized from screen resolution; custom = fixed size; window = always open as resizable window. */
     mode: 'auto' | 'custom' | 'window';
@@ -76,7 +78,8 @@ export const DEFAULT_POPUP_FAVORITES = [
 export const LATER_DEFAULT_FAVORITES = ['action-tester'] as const;
 
 export const DEFAULT_SETTINGS: PpscSettings = {
-  banner: { enabled: true, position: 'top', style: 'bar' },
+  banner: { enabled: true, position: 'top', style: 'line' },
+  bannerStyleMigrated: true,
   theme: 'dark',
   readOnlyMode: false,
   defaultApiVersion: 'v9.2',
