@@ -42,6 +42,10 @@ Status legend
 | CSV | CSV export column order | Tested (mocked) | csvExport.test | Pending |
 | AC | Access Checker (record privileges, access origin, app access) | Tested (mocked) | accessAndFavorites.test | Pending |
 | CC | Clear Cookies & Cache | Implemented (origin validation tested) | accessAndFavorites.test | Pending |
+| EP | Email Template Properties (placeholders for one / several / all tables) | Tested (mocked) | powerPagesAndSecurityTools.test | Pending |
+| US | User Security Explorer, Users with Table Access (roles direct + via team, merged table access) | Tested (mocked) | powerPagesAndSecurityTools.test | Pending |
+| PS | Power Pages security: Table Permissions by Table, Web Role Permissions, Contact Web Roles & Access | Tested (mocked) | powerPagesAndSecurityTools.test | Pending |
+| SG | Tool sections: Power Pages section, collapse / expand one or all, remembered | Tested (mocked) | powerPagesAndSecurityTools.test, newAdminToolsUi.test | Pending |
 | PF | Popup favourites (star, drag & drop order, never-disabled tiles; alphabetical until customised; All tools always alphabetical) | Tested (mocked) | accessAndFavorites.test | Pending |
 | OR | Alphabetical tool order in console sidebar, home page and Ctrl+K | Tested (mocked) | createRecordAndOrdering.test | Pending |
 | 5. | Global search (Ctrl+K) | Implemented | shortcut matcher test | Pending |

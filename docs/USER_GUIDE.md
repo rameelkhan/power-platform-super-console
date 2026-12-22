@@ -1,6 +1,6 @@
 # Power Platform Super Console (PPSC): User Guide
 
-PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.20.4**. PPSC puts the tools you normally reach through several portals, the Web API and scripts behind one popup and one workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
+PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.22.1**. PPSC puts the tools you normally reach through several portals, the Web API and scripts behind one popup and one workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
 
 > **How to read this guide**
 > Part 1 gets you running in five minutes. Part 2 explains how the screens and safety features work. Part 3 is a tool-by-tool reference. Part 4 covers deployment tools (Site Transfer, Data Migrator) and connection strings. Part 5 is troubleshooting and FAQ.
@@ -18,6 +18,7 @@ PPSC is a browser extension for people who build, support and administer **Datav
    - [Metadata tools](#metadata-tools)
    - [Administration tools](#administration-tools)
    - [Data tools](#data-tools)
+   - [Power Pages tools](#power-pages-tools)
    - [Development tools](#development-tools)
    - [API tools](#api-tools)
    - [System tools](#system-tools)
@@ -153,16 +154,19 @@ This applies to SQL Query and FetchXML Builder results. Audit History uses the s
 
 Tools marked **⚡** run inside the popup as well as in the console. Sections match the console sidebar.
 
+**Collapsing sections.** In the console, every section of the sidebar and of the Home page has a title you can click to collapse or expand it, and **Expand all** / **Collapse all** buttons (the two arrow icons above the sidebar list and above the Home page tools). A collapsed sidebar section shows how many of its tools are open in tabs. PPSC remembers what you collapsed, separately for the sidebar and the Home page. In the narrow icon-only sidebar every tool stays visible.
+
 ### All tools at a glance
 
 | Section | Tools |
 |---|---|
 | Environment and identity | Environments, Impersonation Manager |
 | Record and form | Copy ID, Create / Update Record, Form Inspector, GOD Mode, Logical Names (Toggle), Open List, Open Record by ID, Record Cloner, Record Workbench (Inspector, Editor, Test Data) |
-| Metadata | Logical Names Explorer, Option Set Explorer, Polymorphic Lookup Manager, Table Automation Explorer, Translation Manager |
-| Administration | Access Checker, Audit Administration, Audit History, Auditing Manager, Environment Variables, Plugin Trace Logs, Role Tables, Security Role Assignment, Solution Import Status, Table Permissions by Role, User Settings |
-| Data | Create / Update from JSON, Data Migrator, Power Pages Site Transfer |
-| Development | Clear Cookies & Cache, Dataverse Constant Generator, FetchXML Builder, JavaScript Manager, Power Pages Code Studio, Query Converter, SQL Query |
+| Metadata | Logical Names Explorer, Email Template Properties, Option Set Explorer, Polymorphic Lookup Manager, Table Automation Explorer, Translation Manager |
+| Administration | Access Checker, Audit Administration, Audit History, Auditing Manager, Environment Variables, Plugin Trace Logs, Role Tables, Security Role Assignment, Solution Import Status, Table Permissions by Role, User Security Explorer, User Settings, Users with Table Access |
+| Data | Create / Update from JSON, Data Migrator |
+| Development | Clear Cookies & Cache, Dataverse Constant Generator, FetchXML Builder, JavaScript Manager, Query Converter, SQL Query |
+| Power Pages | Contact Web Roles & Access, Power Pages Code Studio, Power Pages Site Transfer, Table Permissions by Table, Web Role Permissions |
 | API | Custom Action & Custom API Tester, Web API Playground |
 | System | Connection Diagnostics, Operation Log, Settings |
 
@@ -320,6 +324,15 @@ Browse tables, columns, relationships (N:1, 1:N, N:N with navigation properties)
 
 Pick a table, then the tab you need: **Tables, Columns, Relationships, Choices, Forms, Web resources** or **Current form**. Search by display or logical name and select the copy button next to a value. **Current form** needs a record form open in a CRM tab.
 
+### Email Template Properties ⚡
+Gets the **dynamic-text placeholder** of every column, ready to paste into the subject or body of an email template (for example `{!contact:firstname;}`).
+
+1. Type a table logical name and **Add table** (repeat for several), then **Generate**. Or select **All custom tables** or **All tables**; those read one table at a time, so *All tables* can take a minute or two (you can **Cancel**).
+2. Filter by table, column, display name or column type. Each row shows the table, the column (display and logical name), the type and the placeholder with a copy button.
+3. **Copy all shown**, or export **TXT** (grouped by table), **CSV** or **JSON**.
+
+Placeholders follow the Dataverse syntax: text, number and currency columns use `{!table:column;}`; lookups, owners, customers and choices use `/@name` for the label; dates give both `/@date` and `/@time`. Columns that cannot hold a value an email can show (ids, images, files) are left out. Dataverse does not support placeholders inside a hyperlink.
+
 ### Option Set Explorer ⚡
 All choice columns of a table (and global choices) as tidy Label / Value tables. **Copy** puts a table on the clipboard that pastes cleanly into Excel, Word, Outlook and Teams. Filter by name, label or value; export CSV; see labels in every provisioned language.
 
@@ -411,6 +424,15 @@ Enter the table and select **Find roles**. Narrow the list by role or business u
 The reverse: pick a role and see every table it has permissions on, with the level of each privilege.
 
 The **Tables** tab can show *Custom tables only* or *Full access (Organization on all 8)*. **Other privileges** lists permissions that do not belong to a table. Select a table to see every role with permissions on it. Export to CSV or JSON.
+
+### User Security Explorer
+Two views of who holds which security role.
+
+- **One user**: search a user to see every security role they hold, **directly** or **through a team** (the badge names the team), and the **table permissions** those roles add up to. For each privilege the highest access level of all the user's roles wins; hover a row to see which roles give it. Click a table to see every user with access to it. Filter tables, export CSV/JSON.
+- **All users and their roles**: every user in the environment with their roles, filterable by name, e-mail and **security role**, so you can locate everybody who holds a given role. Choose **Include disabled users** if needed. Click a user to open the first view. Export CSV/JSON. Non-interactive (application) users are left out.
+
+### Users with Table Access ⚡
+Pick a table and see **every user who can reach it**, with the privilege and access level they end up with, and the roles (or teams) that give it. Filter by user, e-mail or role, by privilege and **minimum access level**, include disabled users, and export CSV/JSON. Click a user to open their roles in the User Security Explorer. Members of Entra group teams appear once they have signed in to Dataverse.
 
 ### User Settings ⚡
 Edit the personal options of **the signed-in user, or of the impersonated user while impersonation is on**. The header always names whose settings you are changing.
@@ -532,6 +554,10 @@ Move records between two environments directly, or through a versioned JSON file
 
 **Reports:** totals, per-table summary and a record log (CSV/JSON), plus a re-importable file of failed records. **Not moved:** file and image content, activity parties, N:N associations and attachment bodies.
 
+## Power Pages tools
+
+The Power Pages tools have their own section in the sidebar and on the Home page.
+
 ### Power Pages Site Transfer
 See [Part 4](#power-pages-site-transfer-1).
 
@@ -571,6 +597,18 @@ If a site exists in several models, components come from the model that offers t
 - **Web API URLs** in JavaScript: after `/_api/` the entity sets; after `?$select=`, `$filter=`, `$orderby=` the table's columns (lookups as `_name_value`).
 - **Client API typings:** `webapi.safeAjax`, `shell`, `Page_Validators`, `Page_ClientValidate`, `ValidatorEnable`, and jQuery.
 - **Your own typings:** open **IntelliSense**, paste `.d.ts` declarations for your libraries, and optionally switch on JavaScript type-checking.
+
+### Table Permissions by Table
+Pick a **table** and see every **table permission** on it and the **web roles** that carry it, with the **scope and logic** of each (Global, Contact, Account, Parent, Self; the relationship used; the parent permission) and the privileges Create, Read, Write, Delete, Append and Append To. Choose the site at the top (classic `adx_`, standard `mspp_` or enhanced data model); chips list the tables that have permissions. Click a web role to see everything it may do. Filter, export CSV/JSON.
+
+### Web Role Permissions
+Pick a **web role** and see every table permission it carries with table, scope, logic and privileges, or open the **Contacts** tab to see who holds the role. Roles flagged *authenticated users* or *anonymous users* are given automatically to every signed-in or anonymous visitor. Click a table to see all web roles on it, or a contact to open their access.
+
+### Contact Web Roles & Access
+- **One contact**: search a contact to see their web roles (assigned to the contact, through the contact's parent account, and the automatic *Authenticated Users* role) and the table permissions those roles add up to, with the role each comes through.
+- **All contacts with web roles**: **Load all contacts** reads the contacts of every web role and lists each contact with their roles; filter by name, e-mail or web role and export CSV/JSON.
+
+Power Pages security tools read the site with your own sign-in (never an impersonated user) and change nothing.
 
 ## Development tools
 

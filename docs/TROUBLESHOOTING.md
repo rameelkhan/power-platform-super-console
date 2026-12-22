@@ -17,6 +17,10 @@
 | Form tools say the page "did not finish within N s" | The page answered but the form was still initialising. Wait until the form has finished loading and retry. Page scripts run immediately (they no longer wait for the page to be idle), read-only form operations retry once, and form operations may take up to 25 s. |
 | Form tools say the CRM tab "did not respond" | The tab is frozen (Chrome Memory/Energy Saver) or blocked. Click the tab once and retry, or exclude `*.dynamics.com` in chrome://settings/performance. |
 | Form tools say "No model-driven form is open" | Open a record form (not a list or dashboard) in the active tab, then refresh the context (↻). |
+| Power Pages security tools say "No Power Pages site found" | The environment has no website table (`adx_`, `mspp_`) or `powerpagecomponent` / `powerpagesite`. Check the environment in the selector. |
+| Web roles show no table permissions (enhanced data model) | The link between a web role and its permissions could not be read. Reload the tool; if it persists, check your privilege to read `powerpagecomponent` and report the environment type. |
+| User Security Explorer / Users with Table Access load slowly | They read every user, team and role association once. Leave *Include disabled users* off, and wait for the progress message. |
+| A section disappeared from the sidebar | It is collapsed: click its title or **Expand all** (the arrow icons above the tool list). |
 | Logical names stay after closing PPSC | Toggle again (Alt+Shift+L) or reload the page. Labels are never saved. |
 | Keyboard shortcut does nothing | Check for conflicts at `chrome://extensions/shortcuts`. |
 | Translation save failed for some rows | See the per-row result. Managed or non-customisable components cannot be changed; the base-language label cannot be empty. |

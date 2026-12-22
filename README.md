@@ -7,7 +7,7 @@ PPSC is a Manifest V3 extension for Chromium browsers (Google Chrome, Microsoft 
 | | |
 |---|---|
 | Stack | TypeScript · React 18 · Vite 5 · Tailwind 3 · shadcn-style components (Radix) · Lucide · Zustand · Monaco · Zod · Vitest + RTL |
-| Package | `release/ppsc-2026.12.20.4.zip` · unpacked build in `dist/` |
+| Package | `release/ppsc-2026.12.22.1.zip` · unpacked build in `dist/` |
 | Tests | 525 automated tests (mocked Dataverse) — see [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md) |
 
 ## Tools
@@ -16,11 +16,12 @@ PPSC is a Manifest V3 extension for Chromium browsers (Google Chrome, Microsoft 
 |---|---|
 | Environment & identity | Environments (auto-detect, colours, DEV/TEST/UAT/PROD), **Impersonation Manager** (CallerObjectId, verified via WhoAmI) |
 | Record & form | Copy ID, Open Record by ID, Open List, **All Attributes – Record Inspector & Editor** (metadata-driven editors, change set, preview, business-logic suppression), Form Inspector (read-only inspection), GOD Mode (show/unlock all fields, client-side), Logical Name Display Mode, Form Data Filler (+ PDF/TXT), **Create / Update Record**, Record Cloner |
-| Metadata | Logical Name Explorer, Option Set Explorer (copyable choice tables), Translation Manager (with free auto-translate), **Polymorphic Lookup Manager** (create multi-table lookups; add/remove/edit referenced tables) |
-| Administration | Access Checker, Environment Variables, Plugin Trace Logs, Audit History, Audit Administration, **Auditing Manager** (enable/disable table & column auditing), **Security Role Assignment** (assign / clone roles to users and teams), **Table Permissions by Role**, **Role Tables** |
+| Metadata | Logical Name Explorer, Option Set Explorer (copyable choice tables), Translation Manager (with free auto-translate), **Polymorphic Lookup Manager** (create multi-table lookups; add/remove/edit referenced tables), **Email Template Properties** (`{!table:column;}` placeholders for one, several or all tables) |
+| Administration | Access Checker, Environment Variables, Plugin Trace Logs, Audit History, Audit Administration, **Auditing Manager** (enable/disable table & column auditing), **Security Role Assignment** (assign / clone roles to users and teams), **Table Permissions by Role**, **Role Tables**, **User Security Explorer** (roles of every user, directly and through teams, and their table permissions), **Users with Table Access** |
 | Solutions | **Solution Import Status** (all import jobs, with refresh) |
 | Data | **Data Migrator** (environment-to-environment and JSON export/import, lookup mapping, GUID strategies, sequencing), **Create / Update from JSON** (optional record id; create / update / upsert) |
-| Development | **SQL Query** (SQL subset translated to FetchXML / Web API), **Query Converter** (SQL ⇄ FetchXML ⇄ OData), **Power Pages Code Studio** (adx_ and mspp_ portals, purge cache), Clear Cookies & Cache, JavaScript Manager (Monaco, diff, drafts, snapshots, sandboxed preview, publish) |
+| Development | **SQL Query** (SQL subset translated to FetchXML / Web API), **Query Converter** (SQL ⇄ FetchXML ⇄ OData), Clear Cookies & Cache, JavaScript Manager (Monaco, diff, drafts, snapshots, sandboxed preview, publish) |
+| Power Pages | **Power Pages Code Studio** (adx_ and mspp_ portals, purge cache), **Power Pages Site Transfer**, **Table Permissions by Table**, **Web Role Permissions**, **Contact Web Roles & Access** (web roles, table permissions, scope and logic) |
 | API | Web API Playground (OData builder, collections, variables, Postman v2.0/v2.1 import & v2.1 export, history) |
 | System | Operation Log, Settings (theme, read-only mode, shortcuts, config export/import) |
 
@@ -32,7 +33,7 @@ Global search: **Ctrl/⌘+K**. Browser shortcuts: Ctrl+Shift+P (console), Alt+Sh
 npm install
 npm run build        # icons + typecheck + vite builds → dist/
 npm test             # 525 tests
-npm run package      # build + release/ppsc-2026.12.20.4.zip
+npm run package      # build + release/ppsc-2026.12.22.1.zip
 ```
 
 Install (end users): [Chrome Web Store](https://chromewebstore.google.com/detail/power-platform-super-cons/omgompkpojjanknocodmikipbigbldfo) or [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/power-platform-super-cons/gfekilnhcilmpcahkennjdnjlnmbpgmn). For development builds only: load `dist/` unpacked from `chrome://extensions` / `edge://extensions`. Then open any Dynamics 365 / model-driven app page and click the PPSC icon. Details: [docs/INSTALLATION.md](docs/INSTALLATION.md).

@@ -79,7 +79,7 @@ beforeEach(() => { (chrome.runtime.sendMessage as any).mockReset(); });
 
 describe('registration', () => {
   it('lists the new tools in the right sections and the sidebar stays alphabetical', () => {
-    for (const [id, cat] of [['role-assignment', 'Administration'], ['table-role-permissions', 'Administration'], ['role-tables', 'Administration'], ['fetchxml-odata', 'Development'], ['json-record-writer', 'Data'], ['portal-editor', 'Development']] as const) {
+    for (const [id, cat] of [['role-assignment', 'Administration'], ['table-role-permissions', 'Administration'], ['role-tables', 'Administration'], ['fetchxml-odata', 'Development'], ['json-record-writer', 'Data'], ['portal-editor', 'Power Pages'], ['portal-mover', 'Power Pages'], ['pp-table-permissions', 'Power Pages'], ['email-template-properties', 'Metadata'], ['user-security', 'Administration'], ['table-user-access', 'Administration']] as const) {
       expect(FEATURE_MAP.get(id)?.category, id).toBe(cat);
     }
     const titles = FEATURES.map((f) => f.title);

@@ -1,11 +1,12 @@
 import * as React from 'react';
 import { sendBackground } from '../../shared/dataverse/transport';
 import { HELP_GUIDE_URL } from '../../shared/utils/url';
-import { Bell, ChevronsLeft, CircleHelp, ChevronsRight, Home, Moon, RefreshCw, Search, Sun, UserCheck, X } from 'lucide-react';
+import { Bell, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsLeft, ChevronsUpDown, CircleHelp, ChevronsRight, Home, Moon, RefreshCw, Search, Sun, UserCheck, X } from 'lucide-react';
 import { CATEGORIES, FEATURES, FEATURE_MAP } from '../features/registry';
 import { useAppStore } from '../state/appStore';
 import { useActiveEnv, useActiveImpersonation } from '../hooks/useEnv';
 import { useShortcuts } from '../hooks/useShortcuts';
+import { useSections, type SectionState } from '../hooks/useSections';
 import { Badge, Button, Kbd } from '../components/ui/primitives';
 import { ContextChip, EnvDot, EnvironmentSelector, EnvTypeBadge, ImpersonationBanner, ProductionBanner } from '../components/EnvironmentWidgets';
 import { ErrorState, LoadingState } from '../components/common';
@@ -61,7 +62,31 @@ function Logo({ collapsed }: { collapsed?: boolean }) {
 
 const caption = (t: string) => t.replace(/\.$/, '');
 
+/** Expand all / Collapse all for the tool sections. */
+function SectionControls({ sections, className }: { sections: SectionState; className?: string }) {
+  return (
+    <div className={cn('flex items-center gap-0.5', className)}>
+      <Button size="iconSm" variant="ghost" title="Expand all sections" aria-label="Expand all sections" disabled={sections.allExpanded} onClick={sections.expandAll}><ChevronsUpDown /></Button>
+      <Button size="iconSm" variant="ghost" title="Collapse all sections" aria-label="Collapse all sections" disabled={sections.allCollapsed} onClick={sections.collapseAll}><ChevronsDownUp /></Button>
+    </div>
+  );
+}
+
+/** A section title that collapses and expands its tools. `hint` is shown while collapsed (e.g. a count). */
+function SectionHeader({ name, open, onToggle, hint, className }: { name: string; open: boolean; onToggle: () => void; hint?: React.ReactNode; className?: string }) {
+  const id = `sec-${name.replace(/\W+/g, '-').toLowerCase()}`;
+  return (
+    <button type="button" onClick={onToggle} aria-expanded={open} aria-controls={id} title={open ? `Collapse ${name}` : `Expand ${name}`}
+      className={cn('flex w-full items-center gap-1 rounded-md px-1 py-1 text-left text-[12px] font-medium text-muted-foreground transition-colors hover:bg-secondary/60 hover:text-foreground', className)}>
+      {open ? <ChevronDown className="size-3.5 shrink-0" /> : <ChevronRight className="size-3.5 shrink-0" />}
+      <span className="truncate">{name}</span>
+      {hint !== undefined && !open && <span className="ml-auto shrink-0 font-mono text-[11px]">{hint}</span>}
+    </button>
+  );
+}
+
 function HomeDashboard({ openTool }: { openTool: (id: string) => void }) {
+  const sections = useSections('home', CATEGORIES);
   const env = useActiveEnv();
   const ctx = useAppStore((s) => s.pageContext);
   const identity = useAppStore((s) => (env ? s.identities[env.id] : undefined));
@@ -98,11 +123,18 @@ function HomeDashboard({ openTool }: { openTool: (id: string) => void }) {
             <div className="p-5 text-muted-foreground">No environment selected. Open a Dynamics 365 tab (auto-detected) or add one under <button className="text-primary underline-offset-4 hover:underline" onClick={() => openTool('environments')}>Environments</button>.</div>
           )}
         </section>
-        {CATEGORIES.map((cat) => (
-          <section key={cat} className="mb-8">
-            <h2 className="mb-3 text-[13px] font-medium text-muted-foreground">{cat}</h2>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              {FEATURES.filter((f) => f.category === cat).map((f) => (
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-[13px] font-medium">Tools</h2>
+          <SectionControls sections={sections} />
+        </div>
+        {CATEGORIES.map((cat) => {
+          const open = !sections.isCollapsed(cat);
+          const tools = FEATURES.filter((f) => f.category === cat);
+          return (
+          <section key={cat} className="mb-5">
+            <SectionHeader name={cat} open={open} onToggle={() => sections.toggle(cat)} hint={`${tools.length} tools`} className="mb-2 text-[13px]" />
+            <div id={`sec-${cat.replace(/\W+/g, '-').toLowerCase()}`} hidden={!open} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {tools.map((f) => (
                 <button key={f.id} onClick={() => openTool(f.id)} className="flex items-start gap-3 rounded-lg border border-border bg-panel p-4 text-left transition-colors hover:bg-secondary">
                   <f.icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                   <div className="min-w-0"><div className="text-[13px] font-medium">{f.title}</div><div className="mt-1 text-[12px] leading-snug text-muted-foreground">{caption(f.description)}</div></div>
@@ -110,7 +142,8 @@ function HomeDashboard({ openTool }: { openTool: (id: string) => void }) {
               ))}
             </div>
           </section>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
@@ -120,6 +153,7 @@ export function ConsoleShell() {
   const [tabs, setTabs] = React.useState<WorkspaceTab[]>([]);
   const [active, setActive] = React.useState<string>('home');
   const [collapsed, setCollapsed] = React.useState(false);
+  const sections = useSections('sidebar', CATEGORIES);
   const [paletteOpen, setPaletteOpen] = React.useState(false);
   const [bellOpen, setBellOpen] = React.useState(false);
   const env = useActiveEnv();
@@ -229,24 +263,31 @@ export function ConsoleShell() {
             <button onClick={() => setActive('home')} className={navRow(active === 'home')} title="Home">
               <Home className={cn('size-4 shrink-0', active === 'home' ? 'text-primary' : 'text-muted-foreground')} /> {!collapsed && 'Home'}
             </button>
-            {CATEGORIES.map((cat) => (
-              <div key={cat} className="mt-5">
-                {!collapsed ? <div className="truncate px-2 pb-2 text-[12px] font-medium text-muted-foreground">{cat}</div> : <div className="mx-2 mb-2 h-px bg-border" />}
-                <div className="space-y-0.5">
-                  {FEATURES.filter((f) => f.category === cat).map((f) => {
-                    const isActive = tabs.find((t) => t.key === active)?.featureId === f.id;
-                    const isOpen = tabs.some((t) => t.featureId === f.id);
-                    return (
-                      <button key={f.id} onClick={() => openTool(f.id)} title={collapsed ? f.title : caption(f.description)} className={navRow(isActive)}>
-                        <f.icon className={cn('size-4 shrink-0', isActive ? 'text-primary' : 'text-muted-foreground')} />
-                        {!collapsed && <span className="truncate">{f.title}</span>}
-                        {!collapsed && isOpen && <span className="ml-auto size-1.5 shrink-0 rounded-full bg-muted-foreground/60" aria-label="open in a tab" />}
-                      </button>
-                    );
-                  })}
+            {!collapsed && <SectionControls sections={sections} className="mt-3 justify-end px-1" />}
+            {CATEGORIES.map((cat) => {
+              // The icon-only sidebar always shows every tool: a collapsed section would hide icons with no way to reopen them.
+              const open = collapsed || !sections.isCollapsed(cat);
+              const tools = FEATURES.filter((f) => f.category === cat);
+              const openCount = tools.filter((f) => tabs.some((t) => t.featureId === f.id)).length;
+              return (
+                <div key={cat} className="mt-2">
+                  {!collapsed ? <SectionHeader name={cat} open={open} onToggle={() => sections.toggle(cat)} hint={openCount ? `${openCount} open` : tools.length} /> : <div className="mx-2 my-2 h-px bg-border" />}
+                  <div id={`sec-${cat.replace(/\W+/g, '-').toLowerCase()}`} hidden={!open} className="space-y-0.5">
+                    {tools.map((f) => {
+                      const isActive = tabs.find((t) => t.key === active)?.featureId === f.id;
+                      const isOpen = tabs.some((t) => t.featureId === f.id);
+                      return (
+                        <button key={f.id} onClick={() => openTool(f.id)} title={collapsed ? f.title : caption(f.description)} className={navRow(isActive)}>
+                          <f.icon className={cn('size-4 shrink-0', isActive ? 'text-primary' : 'text-muted-foreground')} />
+                          {!collapsed && <span className="truncate">{f.title}</span>}
+                          {!collapsed && isOpen && <span className="ml-auto size-1.5 shrink-0 rounded-full bg-muted-foreground/60" aria-label="open in a tab" />}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
           <button className="flex h-9 shrink-0 items-center justify-center border-t border-border text-muted-foreground transition-colors hover:text-foreground" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
             {collapsed ? <ChevronsRight className="size-4" /> : <ChevronsLeft className="size-4" />}

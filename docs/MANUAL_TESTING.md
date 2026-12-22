@@ -56,6 +56,12 @@ Use a **non-production** environment. Record results in the "Real-env" column of
 - **Playground**: import a Postman collection containing scripts/auth → warnings shown and nothing executed; export and re-import; paging with `Prefer: odata.maxpagesize=2` and Next page; `$metadata` explorer.
 - **Read-only mode**: enable it → every write is blocked before sending (no network request visible).
 
+- **Sections**: collapse one sidebar section, then **Collapse all** and **Expand all**; reload the console and check the state is remembered; the Home page keeps its own state; the *Power Pages* section holds Code Studio, Site Transfer and the three security tools.
+- **Email Template Properties**: generate for `contact`; copy `{!contact:parentcustomerid/@name;}` into an email template body and send a test email from a contact (value appears); check a date column offers `/@date` and `/@time`; run *All custom tables* and export CSV.
+- **User Security Explorer**: pick a user with a direct role and a team role; both appear (team badge named); compare the table matrix with Access Checker for one table. In *All users*, filter by one role and confirm the user list against Security → Roles.
+- **Users with Table Access**: pick `account`; check a user who only has the role through a team is listed with the team in *Through*.
+- **Power Pages security** (a site with web roles and table permissions; repeat on each data model you have): *Table Permissions by Table* for a table shows the same web roles as the Power Pages Management app; *Web Role Permissions* lists the same permissions as the role's Table Permissions subgrid, and its Contacts tab matches the role's contacts; *Contact Web Roles & Access* for a contact whose account holds a role shows the role as "account".
+
 ## 5. SQL Query, Query Converter and Solution Import Status
 - **SQL Query**: run a SELECT with a join; INSERT, UPDATE and DELETE on test records; check the confirmation word; repeat with **One transaction** and force one failure (nothing changes).
 - **Skipping business logic**: on a table with a plug-in and a flow, tick each option in turn and confirm in plug-in traces and flow run history that only the selected logic is skipped, including inside a transaction.

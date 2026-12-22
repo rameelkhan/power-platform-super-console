@@ -20,7 +20,7 @@ const chunk = <T,>(a: T[], n: number) => { const o: T[][] = []; for (let i = 0; 
 const BU_ANNOTATION = '_businessunitid_value@OData.Community.Display.V1.FormattedValue';
 
 /** Follow @odata.nextLink as the authenticated user (client.getAll cannot force the identity). */
-async function getAllAsMe<T>(client: DataverseClient, path: string, maxRecords = 50_000): Promise<T[]> {
+export async function getAllAsMe<T>(client: DataverseClient, path: string, maxRecords = 50_000): Promise<T[]> {
   const out: T[] = [];
   let next: string | undefined = path;
   while (next && out.length < maxRecords) {

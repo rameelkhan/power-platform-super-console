@@ -51,6 +51,12 @@
 - A role is only assigned from the target's own business unit. If that business unit has no copy of the role the item is reported as *No match in BU* and never assigned.
 - Table privileges are recognised from privilege names (`prv<Verb><table>`); privileges that do not belong to a table are listed under *Other privileges*. If the role-privilege table cannot be queried directly, *Table Permissions by Role* scans roles one by one (slower).
 
+## User security and Power Pages security tools
+- *User Security Explorer* and *Users with Table Access* read users, roles, teams and their associations once (up to 50,000 users); very large environments take a while. Access is computed from role privileges and team membership only: record sharing, hierarchy security, field security and the access check done by Dataverse at run time are not included. Use the Access Checker for a definitive answer for one record.
+- Members of Entra group teams appear in Dataverse team membership only after they have signed in.
+- Power Pages security tools show the permissions as configured. The *Parent* scope chain is shown by name; the effective result for a record also depends on relationships and data. A contact's roles through a parent account are shown, but roles of a *parent account's parent* are not. Table permission to web role links on the enhanced data model are read through `powerpagecomponent_powerpagecomponent`; if your environment returns nothing there, the role column stays empty.
+- *Email Template Properties* follows the documented placeholder syntax. Dataverse does not accept placeholders inside hyperlinks, and related-record (parent lookup) fields are not generated.
+
 ## Query Converter (SQL / FetchXML / OData)
 - Some FetchXML constructs have no SQL form and are refused; see [SQL_QUERY.md](SQL_QUERY.md#query-converter).
 - Inner joins become `$expand`, which behaves like an outer join; N:N links, conditions on joined tables, `distinct`, `page` and `$skip` have no direct equivalent and are reported as notes. Filtering through a navigation path (`parentaccountid/name eq 'x'`) is not converted to FetchXML.

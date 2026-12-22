@@ -40,7 +40,8 @@ In your browser's local extension storage:
 - test-data templates, unsaved code drafts, earlier versions of web resources you saved, and your own code typings;
 - a log of the operations PPSC performed (method, path, status and identity) and a history of record updates (column names and options, not values);
 - impersonation history and the last user you impersonated (name and ID);
-- a draft Data Migrator plan (configuration only, no records or passwords).
+- a draft Data Migrator plan (configuration only, no records or passwords);
+- which tool sections you collapsed in the sidebar and on the Home page (a display preference, saved in the extension page's local browser storage).
 
 Collections, queries and drafts contain whatever you type into them.
 
