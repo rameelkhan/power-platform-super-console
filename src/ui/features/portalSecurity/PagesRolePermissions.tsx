@@ -13,7 +13,7 @@ type View = 'permissions' | 'contacts';
 export default function PagesRolePermissions({ params, openTool, compact }: FeatureProps) {
   const client = useClient();
   const env = useActiveEnv();
-  const { bar, gate, sec, busy, error, reload } = usePagesSecurity(client);
+  const { bar, gate, sec, busy, error, siteKey, reload } = usePagesSecurity(client, params?.site);
   const [roleId, setRoleId] = React.useState(params?.roleId ?? '');
   const [view, setView] = React.useState<View>('permissions');
   const [q, setQ] = React.useState('');
@@ -71,7 +71,7 @@ export default function PagesRolePermissions({ params, openTool, compact }: Feat
             <tbody>
               {shown.map(({ permission: p }) => (
                 <tr key={p.id} className="border-b border-border/50 align-top hover:bg-muted/30">
-                  <td className="px-3 py-1"><button className="font-mono text-[12px] font-medium text-primary hover:underline" title="Show every web role with permissions on this table" onClick={() => openTool?.('pp-table-permissions', { entity: p.table })}>{p.table || '—'}</button></td>
+                  <td className="px-3 py-1"><button className="font-mono text-[12px] font-medium text-primary hover:underline" title="Show every web role with permissions on this table" onClick={() => openTool?.('pp-table-permissions', { entity: p.table, site: siteKey })}>{p.table || '—'}</button></td>
                   <td className="px-2 py-1">{p.name}{!p.active && <Badge variant="secondary" className="ml-1">inactive</Badge>}</td>
                   <td className="px-2 py-1"><ScopeBadge p={p} /> <span className="text-muted-foreground">{describeLogic(p, byId).replace(/^[A-Za-z]+( · )?/, '')}</span></td>
                   <PageVerbCells p={p} />
@@ -84,7 +84,7 @@ export default function PagesRolePermissions({ params, openTool, compact }: Feat
           <table className="w-full text-[12px]">
             <thead className="sticky top-0 bg-panel text-left text-muted-foreground"><tr className="border-b border-border"><th className="px-3 py-1.5 font-medium">Contact</th><th className="px-2 py-1.5 font-medium">E-mail</th></tr></thead>
             <tbody>
-              {shownContacts.map((c) => <tr key={c.id} className="border-b border-border/50 hover:bg-muted/30"><td className="px-3 py-1"><button className="font-medium text-primary hover:underline" title="Show this contact’s web roles and access" onClick={() => openTool?.('pp-contact-access', { contactId: c.id })}>{c.name}</button></td><td className="px-2 py-1 text-muted-foreground">{c.email ?? '—'}</td></tr>)}
+              {shownContacts.map((c) => <tr key={c.id} className="border-b border-border/50 hover:bg-muted/30"><td className="px-3 py-1"><button className="font-medium text-primary hover:underline" title="Show this contact’s web roles and access" onClick={() => openTool?.('pp-contact-access', { contactId: c.id, site: siteKey })}>{c.name}</button></td><td className="px-2 py-1 text-muted-foreground">{c.email ?? '—'}</td></tr>)}
               {!shownContacts.length && <tr><td colSpan={2} className="p-6 text-center text-muted-foreground">{role.authenticated || role.anonymous ? 'This role is given automatically, not assigned to contacts.' : 'No contact holds this role directly (contacts of an account that holds it are not listed).'}</td></tr>}
             </tbody>
           </table>

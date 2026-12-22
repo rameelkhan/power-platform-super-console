@@ -33,6 +33,9 @@ export interface PortalField {
   language: EditorLanguage;
 }
 
+/** Components edited with a form (not a code editor): site markers, table permissions, web roles. */
+export type FormKind = 'sitemarker' | 'webrole' | 'entitypermission';
+
 export interface PortalComponentDef {
   key: string;
   label: string;
@@ -45,6 +48,8 @@ export interface PortalComponentDef {
   extra?: string[];
   /** Web files keep their content in a note (annotation) attachment instead of a column. */
   attachment?: boolean;
+  /** Set for components edited with a form. */
+  form?: FormKind;
   description: string;
 }
 
@@ -57,6 +62,12 @@ export const COMPONENTS: PortalComponentDef[] = [
   { key: 'webformstep', label: 'Advanced form steps (startup script)', table: 'webformstep', hasWebsite: false, fields: [{ col: 'registerstartupscript', label: 'Custom JavaScript', language: 'javascript' }], description: 'JavaScript that runs on an advanced form step.' },
   { key: 'entitylist', label: 'Lists (startup script)', table: 'entitylist', hasWebsite: true, fields: [{ col: 'registerstartupscript', label: 'Custom JavaScript', language: 'javascript' }], description: 'JavaScript that runs when a list loads.' },
   { key: 'sitesetting', label: 'Site settings', table: 'sitesetting', hasWebsite: true, fields: [{ col: 'value', label: 'Value', language: 'plaintext' }], description: 'Key / value configuration of the site.' },
+];
+
+export const FORM_COMPONENTS: PortalComponentDef[] = [
+  { key: 'sitemarker', label: 'Site markers', table: 'sitemarker', hasWebsite: true, fields: [], form: 'sitemarker', description: 'Named shortcuts to a page, used in Liquid as {{ sitemarkers["Name"].url }}.' },
+  { key: 'entitypermission', label: 'Table permissions', table: 'entitypermission', hasWebsite: true, fields: [], form: 'entitypermission', extra: ['entitylogicalname'], description: 'What a web role may do with the records of a table, and for which records (scope).' },
+  { key: 'webrole', label: 'Web roles', table: 'webrole', hasWebsite: true, fields: [], form: 'webrole', description: 'Groups of permissions that are assigned to contacts (and the default roles of anonymous and signed-in visitors).' },
 ];
 
 export const prefixed = (model: PortalModel, suffix: string) => `${model}_${suffix}`;
@@ -124,7 +135,7 @@ export const PortalService = {
 
   /** Components whose table exists (and the fields whose columns exist) in this model. */
   async availableComponents(client: DataverseClient, model: EditorModel): Promise<PortalComponentDef[]> {
-    if (model === 'enhanced') return [ENHANCED_WEBFILE];
+    if (model === 'enhanced') return [ENHANCED_WEBFILE, ...FORM_COMPONENTS.map((c) => ({ ...c, table: 'powerpagecomponent' }))];
     const list = await MetadataService.listEntities(client);
     const have = new Set(list.map((e) => e.LogicalName));
     const out: PortalComponentDef[] = [];
@@ -136,6 +147,7 @@ export const PortalService = {
       if (!c.attachment && !fields.length) continue;
       out.push({ ...c, fields, extra: (c.extra ?? []).filter((e) => attrs.has(prefixed(model, e))), hasWebsite: c.hasWebsite && attrs.has(prefixed(model, 'websiteid')) });
     }
+    for (const c of FORM_COMPONENTS) if (have.has(prefixed(model, c.table))) out.push({ ...c });
     return out;
   },
 

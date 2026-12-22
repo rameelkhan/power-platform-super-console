@@ -10,6 +10,7 @@ import { buildUserRoleIndex, grantsOfUser, mergeMatrices, usersForTable } from '
 import type { RoleInfo, RoleMatrix, TableRoleRow } from '../src/shared/services/security/SecurityRoleService';
 import { readIntersect } from '../src/shared/services/security/UserSecurityService';
 import { DataverseError } from '../src/shared/dataverse/errors';
+import { pickSite } from '../src/ui/features/portalSecurity/shared';
 import { tableStats } from '../src/ui/features/portalSecurity/PagesTablePermissions';
 import { makeEnv } from './helpers';
 
@@ -260,5 +261,13 @@ describe('Power Pages security: one mspp_ model', () => {
     expect(sec.permissions.find((p) => p.id === P0)!.verbs).toMatchObject({ read: true, delete: true, write: false });
     expect(calls.some((c) => c.includes('powerpagecomponent'))).toBe(false); // classic never touches the component table
     expect((await PortalSecurityService.contactRoles(client, sec, C1)).direct.map((r) => r.name)).toEqual(['Authenticated Users']);
+  });
+
+  it('opens a linked Power Pages tool on the same site, not the first one', () => {
+    const sites = [{ id: 'aaa', model: 'adx' }, { id: 'bbb', model: 'mspp' }];
+    expect(pickSite(sites, 'mspp|bbb')).toBe(sites[1]);
+    expect(pickSite(sites, 'bbb')).toBe(sites[1]);
+    expect(pickSite(sites, 'unknown')).toBe(sites[0]);
+    expect(pickSite(sites, undefined)).toBe(sites[0]);
   });
 });

@@ -1,6 +1,6 @@
 # Power Platform Super Console (PPSC): User Guide
 
-PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.22.1**. PPSC puts the tools you normally reach through several portals, the Web API and scripts behind one popup and one workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
+PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.22.2**. PPSC puts the tools you normally reach through several portals, the Web API and scripts behind one popup and one workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
 
 > **How to read this guide**
 > Part 1 gets you running in five minutes. Part 2 explains how the screens and safety features work. Part 3 is a tool-by-tool reference. Part 4 covers deployment tools (Site Transfer, Data Migrator) and connection strings. Part 5 is troubleshooting and FAQ.
@@ -569,6 +569,10 @@ Edit a Power Pages site's code in a real editor.
 - **Classic portals (`adx_`)** and the **standard model (`mspp_`)** keep each component in its own table, and a web file's content is an **attachment** on the record.
 - The **enhanced model** keeps components in `powerpagecomponent`; a web file's content is in that record's **file column**.
 
+**Site markers, table permissions and web roles.** Pick *Site markers*, *Table permissions* or *Web roles* in the Component list to create, read and update them with a form instead of a code editor: **New** adds one, selecting an item opens its form, **Save** writes it. Nothing is ever deleted from the Code Studio; to delete a record use the Power Pages Management app. A table permission has its name, table (type-ahead of the environment's tables), access type (Global, Contact, Account, Parent, Self, Custom), the privileges Create / Read / Write / Delete / Append / Append To, the contact, account and parent relationships, the parent permission and the **web roles** that get it. A web role has its name, description, the Authenticated / Anonymous Users flags and the **table permissions** it carries. A site marker is a name and a page. Classic and standard sites write their tables and the permission↔role relationship; enhanced sites write the site's components, with the roles of a permission stored inside the permission (as the design studio does).
+
+**Parent page.** When you create a web page, web file or site marker, the page pickers list only the **root** web page of each page (not its localized copies for other languages).
+
 If a site exists in several models, components come from the model that offers them (for example web files from the enhanced model, templates from `mspp_`), and a file that exists in both is listed once.
 
 **Components:** web templates, web pages (copy, CSS, JavaScript), web files, content snippets, basic-form, list and advanced-form-step startup scripts, and site settings.
@@ -599,7 +603,7 @@ If a site exists in several models, components come from the model that offers t
 - **Your own typings:** open **IntelliSense**, paste `.d.ts` declarations for your libraries, and optionally switch on JavaScript type-checking.
 
 ### Table Permissions by Table
-A searchable list on the left shows every table that has permissions (display and logical name, number of permissions and web roles, the scopes used); select one and the right side shows every **table permission** on it and the **web roles** that carry it, with the **scope and logic** of each (Global, Contact, Account, Parent, Self, Custom; the relationship used; the parent permission) and the privileges Create, Read, Write, Delete, Append and Append To. Choose the site at the top (classic `adx_`, or Power Pages `mspp_`; standard and enhanced sites are read the same way, and the Authenticated / Anonymous flags are taken from the web role's `mspp_authenticatedusersrole` / `mspp_anonymoususersrole` columns). Click a web role to see everything it may do. Filter, export CSV/JSON.
+A searchable list on the left shows every table that has permissions (display and logical name, number of permissions and web roles, the scopes used); select one and the right side shows every **table permission** on it and the **web roles** that carry it, with the **scope and logic** of each (Global, Contact, Account, Parent, Self, Custom; the relationship used; the parent permission) and the privileges Create, Read, Write, Delete, Append and Append To. Links between the Power Pages tools (a table, a web role or a contact) open the next tool on the same site; choose the site at the top (classic `adx_`, or Power Pages `mspp_`; standard and enhanced sites are read the same way, and the Authenticated / Anonymous flags are taken from the web role's `mspp_authenticatedusersrole` / `mspp_anonymoususersrole` columns). Click a web role to see everything it may do. Filter, export CSV/JSON.
 
 ### Web Role Permissions
 Pick a **web role** and see every table permission it carries with table, scope, logic and privileges, or open the **Contacts** tab to see who holds the role. Roles flagged *authenticated users* or *anonymous users* are given automatically to every signed-in or anonymous visitor. Click a table to see all web roles on it, or a contact to open their access.

@@ -11,6 +11,8 @@ import type { PortalModel } from '../../../shared/services/portal/PortalService'
 import { describeSources, groupSites, mergeComponents, type ComponentEntry, type SiteGroup } from '../../../shared/services/portal/PortalSites';
 import { CLONEABLE, WebFileService, isCreatable, readUploadFile, bytesFromBase64, type WebFileItem, type WebFileStorage } from '../../../shared/services/portal/PortalAuthoring';
 import { FilePreview } from './FilePreview';
+import { PortalFormPane } from './PortalFormPane';
+import { PortalFormService } from '../../../shared/services/portal/PortalFormService';
 import { CloneDialog, CreateDialog, IntellisenseDialog, TranslateSnippetDialog, type IntellisenseSettings } from './PortalDialogs';
 import { createPortalIntel } from '../../../shared/services/portal/PortalIntelSource';
 import { StorageKeys, StorageService } from '../../../shared/storage/StorageService';
@@ -64,6 +66,9 @@ export default function PortalCodeEditor({ compact }: FeatureProps) {
   const [fileId, setFileId] = React.useState('');
   const [storage, setStorage] = React.useState<WebFileStorage>('attachment');
   const [createOpen, setCreateOpen] = React.useState(false);
+  /** Site markers, table permissions and web roles are edited with a form: a new one is being filled in / the form has unsaved edits. */
+  const [creatingForm, setCreatingForm] = React.useState(false);
+  const [formDirty, setFormDirty] = React.useState(false);
   const [cloneOpen, setCloneOpen] = React.useState(false);
   const [translateOpen, setTranslateOpen] = React.useState(false);
   const [uploading, setUploading] = React.useState(false);
@@ -87,7 +92,8 @@ export default function PortalCodeEditor({ compact }: FeatureProps) {
   const opModel: EditorModel = recModel ?? model;
   const group = groups?.find((g) => g.key === groupKey);
   const isFile = !!comp?.attachment;
-  const dirty = isFile ? (!!fileId && draft.__file !== orig.__file) : !!comp && comp.fields.some((f) => (draft[f.col] ?? '') !== (orig[f.col] ?? ''));
+  const isForm = !!comp?.form;
+  const dirty = isForm ? formDirty : isFile ? (!!fileId && draft.__file !== orig.__file) : !!comp && comp.fields.some((f) => (draft[f.col] ?? '') !== (orig[f.col] ?? ''));
 
   // ---- IntelliSense: saved typings, and live knowledge of this environment and site ----
   React.useEffect(() => {
@@ -154,6 +160,7 @@ export default function PortalCodeEditor({ compact }: FeatureProps) {
   /** Records of the current component; web files are read from every data model that holds them. */
   const fetchRows = React.useCallback(async (q: string): Promise<PortalRecord[]> => {
     if (!client || !comp || !entry) return [];
+    if (comp.form) return PortalFormService.list(client, entry.model, comp.form, entry.websiteId || undefined, q);
     // Each data model lists with its own component definition (the enhanced web file is a different table from mspp_webfile).
     const parts = [{ model: entry.model, websiteId: entry.websiteId, def: comp }, ...(entry.also ? [entry.also] : [])];
     const lists = await Promise.all(parts.map(async (p) => (await PortalService.list(client, p.model, p.def, p.websiteId || undefined, q)).map((r) => ({ ...r, model: p.model }))));
@@ -181,10 +188,11 @@ export default function PortalCodeEditor({ compact }: FeatureProps) {
 
   const confirmDiscard = () => !dirty || window.confirm('You have unsaved changes in the open item. Discard them?');
 
-  const open = async (r: PortalRecord) => {
-    if (!comp || !confirmDiscard()) return;
+  const open = async (r: PortalRecord, force = false) => {
+    if (!comp || (!force && !confirmDiscard())) return;
     const rm: EditorModel = r.model ?? model;
     setRecModel(rm);
+    if (comp.form) { setError(null); setCreatingForm(false); setFormDirty(false); setRec(r); return; }
     setOpening(true); setConflict(false); setError(null); setFiles([]); setFileId('');
     try {
       if (comp.attachment) {
@@ -267,7 +275,7 @@ export default function PortalCodeEditor({ compact }: FeatureProps) {
   };
 
   const selectedFile = files.find((f) => f.id === fileId);
-  const creatable = !!comp && isCreatable(comp.key);
+  const creatable = !!comp && (isCreatable(comp.key) || isForm);
   const cloneable = !!comp && CLONEABLE.has(comp.key) && !isFile;
   const translatable = comp?.key === 'contentsnippet' && !!websiteId;
 
@@ -275,7 +283,7 @@ export default function PortalCodeEditor({ compact }: FeatureProps) {
     notify({ tone: 'success', title: `${isFile ? 'Uploaded' : 'Created'} successfully` });
     await loadList();
     const created = (await fetchRows('')).find((r) => r.id === id);
-    if (created) await open(created);
+    if (created) await open(created, true);
   };
 
   const downloadSelected = async () => {
@@ -319,7 +327,7 @@ export default function PortalCodeEditor({ compact }: FeatureProps) {
         </label>
         {entries.length > 0 && <div className="pb-1 text-xs text-muted-foreground" data-testid="detected-model">Detected: <b className="text-foreground">{describeSources(entries)}</b></div>}
         <label className="space-y-0.5 text-xs text-muted-foreground">Component
-          <Select value={compKey} onChange={(e) => { if (confirmDiscard()) { setCompKey(e.target.value); setRec(null); } }} className="w-64" aria-label="Component type">
+          <Select value={compKey} onChange={(e) => { if (confirmDiscard()) { setCompKey(e.target.value); setRec(null); setCreatingForm(false); setFormDirty(false); } }} className="w-64" aria-label="Component type">
             {components.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
           </Select>
         </label>
@@ -349,7 +357,7 @@ export default function PortalCodeEditor({ compact }: FeatureProps) {
           <div className="flex items-center gap-2 border-b border-border bg-panel px-3 py-1.5" data-testid="components-title">
             <h3 className="min-w-0 flex-1 truncate text-[13px] font-semibold">{comp?.label ?? 'Components'}{list ? <span className="ml-1.5 font-normal text-muted-foreground">({list.length})</span> : null}</h3>
             {creatable && comp && (websiteId || !comp.hasWebsite) && (
-              <Button size="xs" variant="outline" onClick={() => setCreateOpen(true)} title={isFile ? 'Upload a new web file' : `Add a new ${comp.label.toLowerCase()}`}>{isFile ? <Upload /> : <FilePlus2 />} {isFile ? 'Upload' : 'New'}</Button>
+              <Button size="xs" variant="outline" onClick={() => { if (isForm) { if (confirmDiscard()) { setError(null); setFormDirty(false); setRec(null); setRecModel(null); setCreatingForm(true); } } else setCreateOpen(true); }} title={isFile ? 'Upload a new web file' : `Add a new ${comp.label.toLowerCase()}`}>{isFile ? <Upload /> : <FilePlus2 />} {isFile ? 'Upload' : 'New'}</Button>
             )}
           </div>
           <div className="flex items-center gap-1 border-b border-border p-2">
@@ -373,8 +381,13 @@ export default function PortalCodeEditor({ compact }: FeatureProps) {
             <h3 className="min-w-0 flex-1 truncate text-[13px] font-semibold">Editor preview{rec ? <span className="ml-1.5 font-normal text-muted-foreground">· {comp?.label} › {rec.name}</span> : null}</h3>
           </div>
           {error ? <div className="p-3"><ErrorState error={error} /></div> : null}
-          {!rec && !error && <EmptyState title="Choose an item to edit" message="Templates, pages, files, snippets, scripts and site settings open in a code editor. Changes are saved straight to Dataverse." icon={<Globe2 className="size-8" />} />}
-          {rec && (
+          {isForm && comp && (rec || creatingForm) && (
+            <PortalFormPane client={client} model={recModel ?? model} comp={comp} websiteId={websiteId} rec={rec} creating={creatingForm} onDirty={setFormDirty}
+              onSaved={(id, created) => { notify({ tone: 'success', title: created ? 'Created' : `Saved “${rec?.name ?? ''}”` }); setCreatingForm(false); void afterCreate(id); }}
+              onCancel={() => { setCreatingForm(false); setFormDirty(false); }} />
+          )}
+          {!rec && !creatingForm && !error && <EmptyState title="Choose an item to edit" message={isForm ? 'Choose an item to edit it, or use New to add one. Changes are saved straight to Dataverse.' : 'Templates, pages, files, snippets, scripts and site settings open in a code editor. Changes are saved straight to Dataverse.'} icon={<Globe2 className="size-8" />} />}
+          {rec && !isForm && (
             <>
               <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-1.5">
                 <span className="text-[13px] font-semibold">{rec.name}</span>
@@ -422,7 +435,7 @@ export default function PortalCodeEditor({ compact }: FeatureProps) {
         </div>
       </div>
       <IntellisenseDialog open={intelOpen} onOpenChange={setIntelOpen} value={intelSettings} onSave={(v) => { setIntelSettings(v); void StorageService.set(StorageKeys.portalIntellisense, v); notify({ tone: 'success', title: 'IntelliSense settings saved' }); }} />
-      {comp && <CreateDialog open={createOpen} onOpenChange={setCreateOpen} client={client} model={model} comp={comp} websiteId={websiteId} onCreated={(id) => void afterCreate(id)} />}
+      {comp && !isForm && <CreateDialog open={createOpen} onOpenChange={setCreateOpen} client={client} model={model} comp={comp} websiteId={websiteId} onCreated={(id) => void afterCreate(id)} />}
       {comp && <CloneDialog open={cloneOpen} onOpenChange={setCloneOpen} client={client} model={model as PortalModel} comp={comp} source={rec} onCloned={(id) => { notify({ tone: 'success', title: 'Copy created' }); void afterCreate(id); }} />}
       {comp && <TranslateSnippetDialog open={translateOpen} onOpenChange={setTranslateOpen} client={client} model={model as PortalModel} comp={comp} websiteId={websiteId} source={rec} sourceValue={orig.value ?? ''} onSaved={(id) => { notify({ tone: 'success', title: 'Translation saved' }); void afterCreate(id); }} />}
       <div className="border-t border-border px-4 py-1 text-[11px] text-muted-foreground">
@@ -433,7 +446,7 @@ export default function PortalCodeEditor({ compact }: FeatureProps) {
   if (compact) return body;
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <PanelHeader icon={<Globe2 className="size-5" />} title="Power Pages Code Studio" subtitle="Edit Power Pages / portal web templates, pages, files, snippets, scripts and site settings — classic (adx_) and enhanced (mspp_) data models —" />
+      <PanelHeader icon={<Globe2 className="size-5" />} title="Power Pages Code Studio" subtitle="Edit Power Pages / portal web templates, pages, files, snippets, scripts and site settings, and manage site markers, table permissions and web roles — classic (adx_) and enhanced (mspp_) data models —" />
       {body}
     </div>
   );

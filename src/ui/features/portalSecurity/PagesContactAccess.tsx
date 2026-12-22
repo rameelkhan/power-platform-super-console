@@ -14,7 +14,7 @@ interface Held { direct: WebRole[]; viaAccount: { account: string; role: WebRole
 export default function PagesContactAccess({ params, openTool, compact }: FeatureProps) {
   const client = useClient();
   const env = useActiveEnv();
-  const { bar, gate, sec, busy, error, reload } = usePagesSecurity(client);
+  const { bar, gate, sec, busy, error, siteKey, reload } = usePagesSecurity(client, params?.site);
   const [view, setView] = React.useState<View>('one');
   const [term, setTerm] = React.useState('');
   const [found, setFound] = React.useState<PagesContact[] | null>(null);
@@ -116,7 +116,7 @@ export default function PagesContactAccess({ params, openTool, compact }: Featur
                       <tbody>
                         {perms.map(({ permission: p, via }) => (
                           <tr key={p.id} className="border-b border-border/50 align-top hover:bg-muted/30">
-                            <td className="px-3 py-1"><button className="font-mono font-medium text-primary hover:underline" onClick={() => openTool?.('pp-table-permissions', { entity: p.table })}>{p.table}</button></td>
+                            <td className="px-3 py-1"><button className="font-mono font-medium text-primary hover:underline" onClick={() => openTool?.('pp-table-permissions', { entity: p.table, site: siteKey })}>{p.table}</button></td>
                             <td className="px-2 py-1">{p.name}</td>
                             <td className="px-2 py-1"><div className="flex flex-wrap gap-1">{via.map((r) => <Badge key={r.id} variant="outline">{r.name}</Badge>)}</div></td>
                             <td className="px-2 py-1"><ScopeBadge p={p} /> <span className="text-muted-foreground">{describeLogic(p, byId).replace(/^[A-Za-z]+( · )?/, '')}</span></td>

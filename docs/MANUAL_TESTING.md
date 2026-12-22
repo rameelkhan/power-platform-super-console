@@ -56,6 +56,7 @@ Use a **non-production** environment. Record results in the "Real-env" column of
 - **Playground**: import a Postman collection containing scripts/auth → warnings shown and nothing executed; export and re-import; paging with `Prefer: odata.maxpagesize=2` and Next page; `$metadata` explorer.
 - **Read-only mode**: enable it → every write is blocked before sending (no network request visible).
 
+- **Code Studio forms**: pick *Table permissions*; create one (Contact scope, Read, a role), save, reopen it and check the role is ticked; edit and save; check there is no Delete button. Do the same for a web role (tick a permission) and a site marker. Check *Table Permissions by Table* shows the change after Reload. On a site with several languages, check the *Parent page* list shows each page once.
 - **Sections**: collapse one sidebar section, then **Collapse all** and **Expand all**; reload the console and check the state is remembered; the Home page keeps its own state; the *Power Pages* section holds Code Studio, Site Transfer and the three security tools.
 - **Sidebar**: section titles look different from tool names; type "web role" in *Find a tool* and only Power Pages remains; clear it.
 - **Email Template Properties**: generate for `contact`; check each row shows a placeholder type and a sample result; copy `{!contact:parentcustomerid/@name;}` into an email template body and send a test email from a contact (value appears); check a date column offers `/@date` and `/@time`; run *All custom tables* and export CSV.

@@ -1,4 +1,4 @@
-import { COMPONENTS, type EditorModel, type PortalComponentDef } from './PortalService';
+import { COMPONENTS, FORM_COMPONENTS, type EditorModel, type PortalComponentDef } from './PortalService';
 
 /**
  * One Power Pages site can exist in several data models at once (for example an enhanced-model site whose environment also
@@ -43,7 +43,7 @@ export function mergeComponents(perMember: { member: SiteMember; comps: PortalCo
       else if (def.key === 'webfile' && cur.model !== member.model && !cur.also) cur.also = { model: member.model, websiteId: member.id, def };
     }
   }
-  const order = COMPONENTS.map((c) => c.key);
+  const order = [...COMPONENTS, ...FORM_COMPONENTS].map((c) => c.key);
   return Array.from(out.values()).sort((a, b) => order.indexOf(a.def.key) - order.indexOf(b.def.key));
 }
 

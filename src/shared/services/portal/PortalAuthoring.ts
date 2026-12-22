@@ -5,7 +5,7 @@ import { normalizeGuid } from '../../utils/guid';
 import { MetadataService } from '../MetadataService';
 import { RecordService } from '../RecordService';
 import { resolveNavigation } from '../CloneService';
-import { PortalService, enhancedComponentType, prefixed, type EditorModel, type PortalComponentDef, type PortalModel } from './PortalService';
+import { PortalService, enhancedComponentType, parseComponentContent, prefixed, type EditorModel, type PortalComponentDef, type PortalModel } from './PortalService';
 
 /**
  * Creating, cloning, uploading and translating Power Pages content.
@@ -66,6 +66,19 @@ export const CLONEABLE = new Set(['webtemplate', 'contentsnippet', 'sitesetting'
 
 export interface LookupOption { id: string; name: string }
 
+/**
+ * Is this web page the root page of its translation group? Every language of a page is a web page of its own
+ * (the content pages point to the root); the page pickers list only the root, as the Portal Management app does.
+ * `isroot` decides; without it, a page that points to a master / root page is a localized copy.
+ */
+export function isRootPageContent(content: Record<string, any> | undefined): boolean {
+  const c = content ?? {};
+  const get = (k: string) => c[k] ?? c[`mspp_${k}`] ?? c[`adx_${k}`];
+  const isroot = get('isroot');
+  if (isroot !== undefined && isroot !== null && isroot !== '') return isroot === true || isroot === 1 || /^(true|1)$/i.test(String(isroot));
+  return !get('masterwebpageid');
+}
+
 export interface PreparedCreate {
   fields: (CreateField & { actualCol: string; options?: { value: number; label: string }[]; lookupOptions?: LookupOption[] })[];
 }
@@ -92,7 +105,11 @@ async function lookupOptions(client: DataverseClient, model: PortalModel, tableS
     const set = await MetadataService.entitySetName(client, table);
     const attrs = new Set((await MetadataService.getAttributes(client, table)).map((a) => a.LogicalName));
     const name = prefixed(model, 'name');
-    const filters = websiteId && attrs.has(prefixed(model, 'websiteid')) ? `&$filter=${encodeURIComponent(`_${prefixed(model, 'websiteid')}_value eq ${normalizeGuid(websiteId)}`)}` : '';
+    const conds: string[] = [];
+    if (websiteId && attrs.has(prefixed(model, 'websiteid'))) conds.push(`_${prefixed(model, 'websiteid')}_value eq ${normalizeGuid(websiteId)}`);
+    // Only the root web page of each translation group, not its localized copies.
+    if (tableSuffix === 'webpage' && attrs.has(prefixed(model, 'isroot'))) conds.push(`${prefixed(model, 'isroot')} eq true`);
+    const filters = conds.length ? `&$filter=${encodeURIComponent(conds.join(' and '))}` : '';
     const rows = await client.getAll<Record<string, any>>(`${set}?$select=${table}id,${name}${filters}&$orderby=${name}`, { pageSize: 500, maxRecords: 2000 });
     return rows.map((r) => ({ id: String(r[`${table}id`]).toLowerCase(), name: String(r[name] ?? '(unnamed)') }));
   } catch {
@@ -302,8 +319,9 @@ export const EnhancedWebFiles = {
   async options(client: DataverseClient, siteId: string | undefined, typeLabel: string, fallback: number): Promise<LookupOption[]> {
     const type = await enhancedComponentType(client, typeLabel, fallback);
     const f = [`powerpagecomponenttype eq ${type}`, ...(siteId ? [`_powerpagesiteid_value eq ${normalizeGuid(siteId)}`] : [])].join(' and ');
-    const rows = await client.getAll<Record<string, any>>(`powerpagecomponents?$select=powerpagecomponentid,name&$filter=${encodeURIComponent(f)}&$orderby=name`, { pageSize: 500, maxRecords: 2000 });
-    return rows.map((r) => ({ id: String(r.powerpagecomponentid).toLowerCase(), name: String(r.name ?? '(unnamed)') }));
+    const rows = await client.getAll<Record<string, any>>(`powerpagecomponents?$select=powerpagecomponentid,name,content&$filter=${encodeURIComponent(f)}&$orderby=name`, { pageSize: 500, maxRecords: 2000 });
+    const keep = typeLabel === 'Web Page' ? rows.filter((r) => isRootPageContent(parseComponentContent(r.content))) : rows;
+    return keep.map((r) => ({ id: String(r.powerpagecomponentid).toLowerCase(), name: String(r.name ?? '(unnamed)') }));
   },
 
   async prepare(client: DataverseClient, siteId: string | undefined): Promise<PreparedCreate> {

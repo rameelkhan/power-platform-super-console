@@ -8,15 +8,26 @@ import { EmptyState, ErrorState } from '../../components/common';
 
 const KEY = (m: string, id: string) => `${m}|${id}`;
 
+/** The site to select first: the preferred one (id or `model|id`) when the environment has it, else the first. */
+export function pickSite<T extends { id: string }>(sites: T[], preferred?: string): T {
+  const want = (preferred ?? '').split('|').pop()?.toLowerCase();
+  return (want && sites.find((s) => s.id === want)) || sites[0];
+}
+
 /** Detect the Power Pages sites of the environment, let the user pick one and load its web roles and table permissions. */
-export function usePagesSecurity(client: DataverseClient | null) {
+/** `preferredSite` (a site id or `model|id`, e.g. from the tool that opened this one) is selected first when the environment has several sites. */
+export function usePagesSecurity(client: DataverseClient | null, preferredSite?: string) {
   const sites = useAsync(client ? () => PortalSecurityService.sites(client) : null, [client]);
   const [key, setKey] = React.useState('');
   const [sec, setSec] = React.useState<PagesSecurity | null>(null);
   const [busy, setBusy] = React.useState('');
   const [error, setError] = React.useState<unknown>(null);
 
-  React.useEffect(() => { if (!key && sites.data?.length) setKey(KEY(sites.data[0].model, sites.data[0].id)); }, [sites.data, key]);
+  React.useEffect(() => {
+    if (key || !sites.data?.length) return;
+    const hit = pickSite(sites.data, preferredSite);
+    setKey(KEY(hit.model, hit.id));
+  }, [sites.data, key, preferredSite]);
 
   const load = React.useCallback(async (k: string) => {
     if (!client || !k) return;
@@ -44,7 +55,7 @@ export function usePagesSecurity(client: DataverseClient | null) {
   );
   const gate = sites.error ? <div className="p-3"><ErrorState error={sites.error} /></div>
     : !sites.loading && !sites.data?.length ? <EmptyState title="No Power Pages site found" message="This environment has no website (adx_, mspp_ or enhanced data model)." /> : null;
-  return { bar, gate, sec, busy, error, reload: () => void load(key) };
+  return { bar, gate, sec, busy, error, siteKey: key, reload: () => void load(key) };
 }
 
 export function ScopeBadge({ p }: { p: PagesPermission }) {

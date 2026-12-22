@@ -42,6 +42,9 @@ Static checks: `npm run typecheck` (strict tsc) passes; `npm run lint` passes wi
 ## Update 2026-12-22 (second round)
 Added tests for placeholder type and sample results, the fallback between association entity-set names (the `teammembershipscollection` 404), the Power Pages table summary and the sidebar search (`tests/powerPagesAndSecurityTools.test.tsx`, now 15 tests). `npm run build` succeeded. Real-environment validation is still pending.
 
+## Update 2026-12-22 (release 2026.12.22.2: Code Studio forms and root parent pages)
+New tests `portalForms` and `portalFormPane` cover: root-page filtering (classic, standard, enhanced), content mapping of table permissions, create / update of table permissions, web roles and site markers on enhanced (component) and standard / classic (table) sites, role↔permission links in both directions, and the form pane (open, edit, save, and that no delete is offered). All with mocked Dataverse responses; not yet run against a live site.
+
 ## Coverage by spec area
 | Spec test area | Suite(s) |
 |---|---|

@@ -16,7 +16,7 @@ import { MetadataService } from '../../../shared/services/MetadataService';
 interface Common { client: DataverseClient; model: PortalModel; comp: PortalComponentDef; websiteId: string }
 
 /** Searchable lookup: a filter box above a list, so thousands of pages stay usable. */
-function LookupPicker({ options, value, onChange, required }: { options: { id: string; name: string }[]; value: string; onChange: (v: string) => void; required?: boolean }) {
+export function LookupPicker({ options, value, onChange, required }: { options: { id: string; name: string }[]; value: string; onChange: (v: string) => void; required?: boolean }) {
   const [q, setQ] = React.useState('');
   const shown = q.trim() ? options.filter((o) => o.name.toLowerCase().includes(q.trim().toLowerCase())) : options;
   return (
