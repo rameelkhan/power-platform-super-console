@@ -200,6 +200,7 @@ describe('Power Pages security: one mspp_ model', () => {
 
   it('works when the mspp_ virtual tables cannot be navigated: links and contacts come through powerpagecomponent', async () => {
     const client = {
+      env: { id: 'https://t2.crm.dynamics.com' },
       get: async (path: string) => (path.startsWith('contacts(') ? { _parentcustomerid_value: null } : { value: [] }),
       request: async ({ path }: { path: string }) => {
         if (path.startsWith('mspp_webroles?')) return { data: { value: [{ mspp_webroleid: 'r1', mspp_name: 'Members', mspp_authenticatedusersrole: true, mspp_anonymoususersrole: false }] } };
@@ -216,5 +217,48 @@ describe('Power Pages security: one mspp_ model', () => {
     expect(sec.roles[0]).toMatchObject({ authenticated: true });
     const r = await PortalSecurityService.contactRoles(client, sec, 'cccccccc-0000-0000-0000-000000000001');
     expect(r.direct.map((x) => x.name)).toEqual(['Members']);
+  });
+
+  it('takes the permission -> role links from the permission content and skips inactive roles (real site shape)', async () => {
+    const calls: string[] = [];
+    const client = {
+      env: { id: 'https://t.crm.dynamics.com' }, get: async () => ({}),
+      request: async ({ path }: { path: string }) => {
+        calls.push(path);
+        if (path.startsWith('mspp_webroles?')) { expect(decodeURIComponent(path)).toContain('statecode eq 0'); return { data: { value: [{ mspp_webroleid: '621a556f-3fc2-49a3-8256-22618619cf70', mspp_name: 'Authenticated Users', mspp_authenticatedusersrole: true, mspp_anonymoususersrole: false }] } }; }
+        if (path.startsWith('mspp_entitypermissions?')) return { data: { value: [{ mspp_entitypermissionid: 'fb3d2b5e-1ed9-f111-a05b-70a8a52ed4ab', mspp_entityname: 'Contact - Read-Update - Self', mspp_entitylogicalname: 'contact', mspp_read: true, mspp_scope: 756150004, statecode: 0 }] } };
+        if (path.startsWith('powerpagecomponents?')) return { data: { value: [{ powerpagecomponentid: 'fb3d2b5e-1ed9-f111-a05b-70a8a52ed4ab', content: JSON.stringify({ scope: 756150004, adx_entitypermission_webrole: ['621a556f-3fc2-49a3-8256-22618619cf70', 'ef375f93-0324-4024-9c5f-7e30ce07aeb1'] }) }] } };
+        return { data: { value: [] } };
+      },
+    } as any;
+    const sec = await PortalSecurityService.load(client, 'mspp', '66acea89-014a-4278-b7f8-2c88bb07ebe8');
+    expect(sec.permissions[0].roleIds).toEqual(['621a556f-3fc2-49a3-8256-22618619cf70']); // the inactive role id is dropped
+    expect(calls.some((c) => c.includes('mspp_entitypermission_webrole'))).toBe(false); // no per-role relationship reads needed
+  });
+
+  it('classic adx_ site: same logic, adx_ columns and relationships', async () => {
+    const calls: string[] = [];
+    const R1 = '888882ed-cb02-ee11-8f6e-000d3abebce2', P1 = '8d811441-35e1-f111-84ea-000d3a237a88', P0 = '0b39ee2e-3fe2-f111-84ea-000d3a237347', C1 = 'a36e6040-52da-f011-8544-7ced8d13a2e6';
+    const client = {
+      env: { id: 'https://adx.crm.dynamics.com' }, get: async (path: string) => (path.startsWith('contacts(') ? { _parentcustomerid_value: null } : {}),
+      request: async ({ path }: { path: string }) => {
+        calls.push(path);
+        if (path.startsWith('adx_webroles?')) { expect(decodeURIComponent(path)).toContain('statecode eq 0'); return { data: { value: [
+          { adx_webroleid: R1, adx_name: 'Authenticated Users', adx_authenticatedusersrole: true, adx_anonymoususersrole: false },
+          { adx_webroleid: '4ac4fdea-cb02-ee11-8f6e-000d3abcf12e', adx_name: 'Anonymous Users', adx_authenticatedusersrole: false, adx_anonymoususersrole: true }] } }; }
+        if (path.startsWith('adx_entitypermissions?')) return { data: { value: [
+          { adx_entitypermissionid: P0, adx_entityname: 'RT Dispute Cases - Global', adx_entitylogicalname: 'mot_disputecase', adx_scope: 756150000, adx_read: true, adx_delete: true, statecode: 0 },
+          { adx_entitypermissionid: P1, adx_entityname: 'Rating - Contact', adx_entitylogicalname: 'mot_operatormonthlyrating', adx_scope: 756150003, adx_read: true, _adx_parententitypermission_value: P0, adx_parentrelationship: 'mot_rating_OperatorId_mot_register', statecode: 0 }] } };
+        if (path.startsWith(`adx_webroles(${R1})/adx_entitypermission_webrole`)) return { data: { value: [{ adx_entitypermissionid: P0 }, { adx_entitypermissionid: P1 }] } };
+        if (path.startsWith(`contacts(${C1})/adx_webrole_contact`)) return { data: { value: [{ adx_webroleid: R1 }] } };
+        return { data: { value: [] } };
+      },
+    } as any;
+    const sec = await PortalSecurityService.load(client, 'adx', '59c4fdea-cb02-ee11-8f6e-000d3abcf12e');
+    expect(sec.roles.map((r) => [r.name, r.authenticated, r.anonymous])).toEqual([['Anonymous Users', false, true], ['Authenticated Users', true, false]]);
+    expect(sec.permissions.find((p) => p.id === P1)).toMatchObject({ scope: 'Parent', table: 'mot_operatormonthlyrating', parentPermissionId: P0, roleIds: [R1] });
+    expect(sec.permissions.find((p) => p.id === P0)!.verbs).toMatchObject({ read: true, delete: true, write: false });
+    expect(calls.some((c) => c.includes('powerpagecomponent'))).toBe(false); // classic never touches the component table
+    expect((await PortalSecurityService.contactRoles(client, sec, C1)).direct.map((r) => r.name)).toEqual(['Authenticated Users']);
   });
 });
