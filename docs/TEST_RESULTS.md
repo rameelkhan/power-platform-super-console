@@ -51,7 +51,7 @@ New suite `tests/portalMoveProblems.test.tsx` (7 tests): failed links, files and
 ## Update 2026-12-24 (import status, portal access checker, Site Transfer grid)
 `importStatus.test` was rewritten for the joined list (matching, status, one source missing, failed refresh). New `portalAccess.test` covers scopes, parent permissions, inherited roles, page rules, parent names and column filters. Mocked responses only; not yet run against a live environment.
 
-## Update 2026-12-24 (plug-in registration, assembly backup, solution component mover)
+## Update 2026-12-24 (release 2026.12.24.1: plug-in registration, assembly backup, solution component mover)
 New suites `pluginTools.test` (16 tests) and `solutionMover.test` (9 tests). The DLL reader was also compared with .NET's own answer on 325 files (324 from the .NET Framework folder, 63 of them not .NET, and one sample plug-in): every normal DLL matched in name, version, culture and key; the 4 differences were 3 precompiled native images and 1 module, which cannot be registered. Everything that talks to Dataverse was tested with mocked responses only.
 
 ## Coverage by spec area
