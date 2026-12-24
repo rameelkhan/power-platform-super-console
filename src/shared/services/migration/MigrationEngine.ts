@@ -83,6 +83,9 @@ export interface EngineEvents {
   onPhase?: (message: string) => void;
 }
 
+/** A target record that the table itself does not show although its id is taken. */
+export type HiddenRecord = { status: 'repaired'; message: string } | { status: 'blocked'; code: string; message: string };
+
 export interface RunOptions {
   plan: MigrationPlan;
   target: DataverseClient;
@@ -100,6 +103,10 @@ export interface RunOptions {
   /** Reuse a GUID map from an earlier run (retry). */
   idMap?: IdMap;
   maxLogEntries?: number;
+  /** Called with the ids of a page that the target table does not show, before they are created (never in a dry run). */
+  adoptHidden?: (table: TableConfig, missing: string[]) => Promise<Map<string, HiddenRecord>>;
+  /** Tables whose records make no sense without this parent table: a record whose parent is not in the target is skipped with a clear reason. */
+  requiredParents?: Map<string, string>;
 }
 
 interface TargetTableContext {
@@ -319,7 +326,10 @@ export class MigrationEngine {
         this.o.events?.onPhase?.(`${t.logicalName}: resolving ${batch.length} record(s)…`);
         if (this.o.records === undefined || this.o.source) await this.resolver.enrich(batch, t.lookupRules).catch(() => undefined);
         const existing = await this.existing(t, tc, batch);
-        await pool(batch, this.o.dryRun ? 8 : t.operation.parallelism, (rec) => this.processRecord(t, tc, s, rec, existing, rulesFor, infos, keyAttrs), this.controller);
+        const missing = batch.filter((r) => r.id && !existing.has(r.id)).map((r) => r.id);
+        // If this check itself fails, carry on: the create then reports the server's own reason.
+        const hidden = this.o.adoptHidden && !this.o.dryRun && missing.length ? await this.o.adoptHidden(t, missing).catch(() => new Map<string, HiddenRecord>()) : new Map<string, HiddenRecord>();
+        await pool(batch, this.o.dryRun ? 8 : t.operation.parallelism, (rec) => this.processRecord(t, tc, s, rec, existing, rulesFor, infos, keyAttrs, hidden.get(rec.id)), this.controller);
         this.o.events?.onTable?.({ ...s });
         if (this.controller.cancelled) break;
       }
@@ -452,6 +462,7 @@ export class MigrationEngine {
     rulesFor: (attr: string) => LookupRule[],
     infos: Map<string, AttributeInfo>,
     keyAttrs: string[] | null,
+    hidden?: HiddenRecord,
   ) {
     const set = tc.meta.EntitySetName;
     const { identity, onExisting } = t.operation;
@@ -464,17 +475,24 @@ export class MigrationEngine {
     const finish = (status: RecordStatus, extra: Partial<RecordLog> = {}) => {
       if (status === 'success') {
         if (op === 'create') s.created++;
-        else if (op === 'update' || op === 'upsert') s.updated++;
+        else if (op === 'update' || op === 'upsert' || op === 'repair') s.updated++;
       } else if (status === 'would-create') s.created++;
       else if (status === 'would-update') s.updated++;
       else if (status === 'skipped' || status === 'would-skip') s.skipped++;
       else if (status === 'failed') s.failed++;
       if (issues.length) s.unresolvedLookups += issues.length;
-      this.log({ table: t.logicalName, sourceId: rec.id, targetId, operation: op, status, lookupIssues: issues.length ? issues : undefined, record: status === 'failed' ? rec : undefined, ...extra });
+      this.log({ table: t.logicalName, sourceId: rec.id, name: rec.values[t.primaryNameAttribute] ? String(rec.values[t.primaryNameAttribute]) : undefined, targetId, operation: op, status, lookupIssues: issues.length ? issues : undefined, record: status === 'failed' ? rec : undefined, ...extra });
       if (status === 'failed' && this.o.plan.options.failFast && !dry) this.controller.cancel(`Fail-fast: ${t.logicalName} ${rec.id} failed.`);
     };
 
     try {
+      if (hidden) {
+        op = 'repair';
+        targetId = rec.id;
+        if (hidden.status === 'blocked') return finish('failed', { errorCode: hidden.code, errorMessage: hidden.message });
+        this.idMap.set(t.logicalName, rec.id, rec.id);
+        return finish('success', { errorMessage: hidden.message });
+      }
       // ---- decide operation
       let mode: 'create-with-id' | 'create-new' | 'update' | 'upsert-id' | 'upsert-key';
       if (Array.isArray(found)) {
@@ -507,12 +525,20 @@ export class MigrationEngine {
       const writeOp: 'create' | 'update' = op === 'update' ? 'update' : 'create';
       const built = await this.buildPayload(t, tc, rec, writeOp, rulesFor, infos);
       issues = built.issues;
+      const parent = this.o.requiredParents?.get(t.logicalName);
+      const orphan = parent ? issues.find((i) => i.entity === parent) : undefined;
+      if (orphan) {
+        op = 'skip';
+        return finish(dry ? 'would-skip' : 'skipped', { errorCode: 'ParentMissing', errorMessage: `Its ${parent} “${orphan.name ?? orphan.sourceId}” is not in the target.` });
+      }
       if (built.fail) return finish('failed', { errorCode: 'LookupUnresolved', errorMessage: built.fail });
       if (built.skip) {
         op = 'skip';
         return finish(dry ? 'would-skip' : 'skipped', { errorMessage: built.skip });
       }
       const payload = built.payload;
+      const long = Object.entries(payload).find(([k, v]) => typeof v === 'string' && v.length > (tc.attrs.get(k)?.maxLength ?? Infinity));
+      if (long) return finish('failed', { errorCode: 'TooLong', errorMessage: `${long[0]} has ${(long[1] as string).length} characters; the target allows ${tc.attrs.get(long[0])!.maxLength}.` });
 
       if (dry) {
         if (op === 'create' || mode === 'create-with-id') this.idMap.plan(t.logicalName, rec.id);
@@ -563,7 +589,7 @@ export class MigrationEngine {
       if (this.controller.cancelled && !(e instanceof DataverseError)) return;
       const ep = errorParts(e);
       if (e instanceof DataverseError && e.status === 412 && op === 'create') {
-        return finish('failed', { errorCode: 'Conflict', errorMessage: 'The record was created by someone else in the meantime (If-None-Match).' });
+        return finish('failed', { errorCode: 'Conflict', errorMessage: `A record with this id already exists in the target, but ${t.logicalName} does not show it. Dataverse said: ${ep.message}` });
       }
       finish('failed', { errorCode: ep.code, errorMessage: ep.message });
     }

@@ -210,8 +210,12 @@ export class LookupResolver {
       await this.target.get(`${set}(${normalizeGuid(id)})?$select=${pk}`, { signal: this.opts.signal, operation: `Lookup by GUID ${set}` });
       return true;
     } catch (e) {
-      if (e instanceof DataverseError && e.status === 404) return false;
-      throw e;
+      if (!(e instanceof DataverseError)) throw e;
+      if (e.status === 404) return false;
+      if (e.status !== 400 && e.status !== 500) throw e;
+      // Virtual tables (mspp_) answer a missing id with a general error instead of 404: ask again with a filter.
+      const r = await this.target.get<{ value: unknown[] }>(`${set}?$select=${pk}&$filter=${encodeURIComponent(`${pk} eq ${normalizeGuid(id)}`)}&$top=1`, { signal: this.opts.signal, operation: `Lookup by GUID ${set}` }).catch(() => { throw e; });
+      return r.value.length > 0;
     }
   }
 }

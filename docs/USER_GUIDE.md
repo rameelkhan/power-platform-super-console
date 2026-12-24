@@ -163,10 +163,10 @@ Tools marked **⚡** run inside the popup as well as in the console. Sections ma
 | Environment and identity | Environments, Impersonation Manager |
 | Record and form | Copy ID, Create / Update Record, Form Inspector, GOD Mode, Logical Names (Toggle), Open List, Open Record by ID, Record Cloner, Record Workbench (Inspector, Editor, Test Data) |
 | Metadata | Logical Names Explorer, Email Template Properties, Option Set Explorer, Polymorphic Lookup Manager, Table Automation Explorer, Translation Manager |
-| Administration | Access Checker, Audit Administration, Audit History, Auditing Manager, Environment Variables, Plugin Trace Logs, Role Tables, Security Role Assignment, Solution Import Status, Table Permissions by Role, User Security Explorer, User Settings, Users with Table Access |
+| Administration | Access Checker, Audit Administration, Audit History, Auditing Manager, Environment Variables, Plugin Trace Logs, Role Tables, Security Role Assignment, Solution Component Mover, Solution Import Status, Table Permissions by Role, User Security Explorer, User Settings, Users with Table Access |
 | Data | Create / Update from JSON, Data Migrator |
-| Development | Clear Cookies & Cache, Dataverse Constant Generator, FetchXML Builder, JavaScript Manager, Query Converter, SQL Query |
-| Power Pages | Contact Web Roles & Access, Power Pages Code Studio, Power Pages Site Transfer, Table Permissions by Table, Web Role Permissions |
+| Development | Clear Cookies & Cache, Dataverse Constant Generator, FetchXML Builder, JavaScript Manager, Plugin Assembly Backup, Plugin Registration Manager, Query Converter, SQL Query |
+| Power Pages | Portal User Access Checker, Contact Web Roles & Access, Power Pages Code Studio, Power Pages Site Transfer, Table Permissions by Table, Web Role Permissions |
 | API | Custom Action & Custom API Tester, Web API Playground |
 | System | Connection Diagnostics, Operation Log, Settings |
 
@@ -503,17 +503,37 @@ Turn auditing on or off for tables and individual columns (including lookup, cus
 
 Turning auditing off stops new entries; it does not delete existing history. Retention and read or user-access auditing are managed in the Power Platform admin center.
 
+### Solution Component Mover
+Copies or moves components from one solution to another **in the same environment**, for example to split a large solution or collect a release. (To take a solution to another environment, export and import it.)
+
+1. Choose the **From** and **To** solutions. The target must be unmanaged and cannot be the default solution.
+2. Choose **Copy** (the component is then in both solutions) or **Move** (it is also removed from the source). From a managed or the default solution you can only copy.
+3. Search or filter by type, tick the components, and press the button. Selections stay when you change the filter.
+
+- The component itself is never changed or deleted: a solution only refers to it.
+- In a move, everything is added first, the target is read again, and only what is really there is removed from the source.
+- Moving a table takes along the columns, forms and other parts listed under it. If one of them cannot be added, the table stays in the source too.
+- A table keeps how it is included (all or selected subcomponents). **Also add required components** lets Dataverse add what the component depends on.
+- The result lists each component, with the reason for anything that failed, and can be saved as CSV.
+
 ### Solution Import Status
-Shows the **latest import of every solution** (switch to **All imports** for history), with status, progress, start and completion time, duration and who imported it. Search by solution name and filter by status (all, pending or in progress, failed). Expand a row for the import job ID, errors and warnings. It is read-only.
+One list that joins two sources: **import jobs** (progress, who imported, the detailed log) and **Solution History**, the list the maker portal shows (real result, error message, version, managed or not, queued imports). Each import is one row. It is read-only.
+
+- **Latest per solution** or **Full history**; **Imports only** or **All operations** (uninstall, export, publish and more).
+- Search by solution, version, person, publisher or error; filter by status; export to CSV.
+- Expand a row for the error message, the errors and warnings of the import log, and the IDs.
+- **Follow running imports** (on by default) reads the list again every 15 seconds while something is pending or in progress and the page is visible. **Refresh** does it at once.
 
 | Status | Meaning |
 |---|---|
-| Pending | The import job has not started |
+| Pending | Queued, or the import job has not started |
 | In progress | Started, not completed |
-| Not finished | No completion after 24 hours; check Solution History in the maker portal |
-| Completed / Completed with warnings / Failed | Read from the import log |
+| Not finished | No completion after 24 hours |
+| Completed / Failed | From Solution History; from the import log when history has no result |
+| Completed with warnings | The import log has warnings. For imports with a history result the log is read when you open the row |
+| Finished, result not checked | Neither source gave a result yet |
 
-The list does not update by itself. Press **Refresh** on a row, **Refresh pending / in progress** for all open imports, or **Reload list** to pick up new ones. An import that has no import job yet is not listed, and the newest 2,000 jobs are shown.
+If one source cannot be read, the other is shown with a note. At most 2,000 entries are read from each.
 
 ## Data tools
 
@@ -608,6 +628,15 @@ A searchable list on the left shows every table that has permissions (display an
 ### Web Role Permissions
 Pick a **web role** and see every table permission it carries with table, scope, logic and privileges, or open the **Contacts** tab to see who holds the role. Roles flagged *authenticated users* or *anonymous users* are given automatically to every signed-in or anonymous visitor. Click a table to see all web roles on it, or a contact to open their access.
 
+### Portal User Access Checker
+Answers "why can this person (not) see this?" for one site visitor.
+
+1. Choose the site, then search for the **contact**, or switch to **Anonymous visitor**. Their web roles are listed (own, through the account, automatic), with a warning when the contact is inactive or locked out.
+2. **Table or record**: enter a table and, if you like, a record ID. For Create, Read, Write, Delete, Append and Append To you see **Yes**, **No**, **Some records** (depends on the record) or **Not certain**. Below, each table permission that applies, the role it comes through, and why it does or does not reach the record (its relationship to the contact or account, or its parent permission).
+3. **Page**: load the pages and pick one to see whether the visitor may open it, and which *restrict read* or *grant change* rule on it or on a page above decides.
+
+*Not certain* is shown when Dataverse does not hold the answer, for example a Custom permission's FetchXML filter. The checker reads the configuration; it does not sign in to the site as the visitor.
+
 ### Contact Web Roles & Access
 - **One contact**: search a contact to see their web roles (assigned to the contact, through the contact's parent account, and every web role whose **Authenticated Users role** flag is on) and the table permissions those roles add up to, with the role each comes through. The tool also lists which roles carry the Authenticated and Anonymous flags, and an **Anonymous visitor** tab shows the permissions of the roles whose **Anonymous Users role** flag is on.
 - **All contacts with web roles**: **Load all contacts** reads the contacts of every web role and lists each contact with their roles; filter by name, e-mail or web role and export CSV/JSON.
@@ -675,6 +704,26 @@ Browse, edit, diff, preview and publish web resources (JS, HTML, CSS, XML, RESX�
 
 **Revert** drops your edits and **Format** tidies the code.
 
+### Plugin Registration Manager
+Registers and maintains plug-ins without the desktop Plug-in Registration Tool. Pick an assembly on the left to see its classes, steps and images. Microsoft's assemblies are hidden until you tick **Show Microsoft assemblies**.
+
+- **Register assembly**: choose the DLL. PPSC reads its name, version, key and plug-in classes in the browser (the code is not run), you tick the classes to register, and can add everything to a solution. It is registered in the sandbox and stored in the database.
+- **Update**: replaces the DLL and keeps the steps. PPSC first checks that it is the same assembly with the same key, lists new classes, and stops if a class that still has steps is missing. By default the current DLL is downloaded first.
+- **Steps**: add, edit, copy, enable, disable or unregister. Set the message, table, stage, mode, order, filtering columns, the user it runs as, and both configurations. To change the message or table of a step, copy it and unregister the old one.
+- **Images**: add, edit or unregister pre- and post-images; only valid combinations can be saved.
+- **Unregister** a class or a whole assembly together with its steps, after confirmation (you type the assembly name).
+
+A stored secure configuration is never shown; leave the field empty to keep it. Managed assemblies are read-only, but you can add your own steps to them.
+
+### Plugin Assembly Backup
+Downloads the plug-in DLLs registered in an environment. **Download** on a row saves one file; tick several and use **Download ZIP** for one archive with a folder per assembly and a `backup.json` overview. Assemblies from a plug-in package are saved as the package (`.nupkg`) when Dataverse does not return the DLL itself.
+
+- **Include steps and images** adds a `registration.json` per assembly, so you know how it was registered.
+- **Include unsecure configuration** is off by default, because it can hold passwords or keys. Secure configuration is never included, only the fact that there is one.
+- Anything that could not be saved is listed by name. The tool only reads.
+
+To restore, register or update the DLL in **Plugin Registration Manager** and re-create the steps from `registration.json`; there is no automatic restore.
+
 ### Dataverse Constant Generator
 Generate **JavaScript** or **C#** constants. Add tables one by one or take a whole **solution**; choose the JavaScript style or C# namespace, a name prefix, and whether to include system columns, choices (with state and status) and relationships. Preview each file, then copy it, download it, or **Download ZIP**.
 
@@ -738,7 +787,7 @@ The screen has three parts:
 
 1. **Top bar.** Pick the **website**, optionally a **date filter** (*Created on* or *Modified on*, from and to, both inclusive), and press **Fetch records**. A progress bar shows each table as it loads.
 2. **Left: tables.** Grouped as Site, Content, Forms and lists, Security. Tick the tables to move. Each shows a count (or `kept/total` after fetching). Click a table to see its records.
-3. **Right: records.** The records of the selected table with created and modified dates. Search by name, untick any record you do not want, or use **Keep all / Keep none**.
+3. **Right: records.** The records of the selected table with created and modified dates. Basic form metadata also shows its **basic form**; advanced form metadata its **step** and **advanced form**; steps their form; web links their link set. Every column has a text filter, and the search box looks in all columns. Untick any record you do not want, or use **Keep all / Keep none**; while a filter is on these become **Keep shown / Untick shown** and change only the rows shown.
 
 Notes:
 
@@ -751,10 +800,15 @@ Notes:
   - re-create links between records (web roles ↔ table permissions ↔ page access rules);
   - keep inactive records inactive;
   - bypass custom plug-ins and flows (needs the privilege);
+  - fill empty records left by an earlier import (`mspp_` only, on by default, see below);
   - end temporary connections when finished.
 
 ### Step 3: Move and results
-A confirmation shows source, target and the size of the move (typing the environment name is required for PROD). Records **keep their IDs**, existing records are updated (or skipped), and **nothing is deleted from the target**. The results table shows read, created, updated, skipped and failed per table, with a CSV log. Fix the cause of any failure and run again: records that already moved are updated, not duplicated.
+Pressing **Move** first checks for problems that can be known in advance: names longer than the target allows, and empty records in the target. A confirmation then shows them with the source, target and size of the move (typing the environment name is required for PROD). Records **keep their IDs**, existing records are updated (or skipped), and **nothing is deleted from the target**. The results table shows read, created, updated, skipped and failed per table, with a CSV log. Fix the cause of any failure and run again: records that already moved are updated, not duplicated.
+
+**Reading the problems.** Records that did not move are grouped by cause, each with what to do. *Not moved because the record they belong to is not in the target* is only a consequence: fix the parent and these move too. Links between records (for example web role ↔ table permission) and web file contents that failed are listed by name with the reason, and a table that stopped completely shows why. The CSV lists problems first, with the record name, the cause, what to do, and Dataverse's own message.
+
+**Empty records in the target.** An interrupted or partial site import can leave rows in `powerpagecomponent` with an id but no name, type, website or content. The `mspp_` tables do not show them, yet the id is taken, so the real record cannot be created. PPSC fills such a row with the source record's name, type, content, website and language. It only writes to rows that are completely empty; a row holding anything is reported and left alone. Turn this off in **Options** if you do not want it.
 
 ## Connection strings (temporary connections)
 
@@ -810,6 +864,8 @@ Optional parts: `TenantId=<guid or domain>` (otherwise found automatically), `Ap
 | Editors stay blank | Close and reopen the console tab; if it persists, reload the extension |
 | Web file shows no preview | Only `.css`, `.js`, `.txt` open in the editor; images, video, audio, fonts and PDFs show a preview; other types show their details only |
 | Site Transfer: a table is greyed out | It does not exist in the target, or PPSC cannot tell which website it belongs to; the reason is shown on hover |
+| Site Transfer: "The target holds an empty record with the same id" | Turn on **Fill empty records left by an earlier import** in Options and move again |
+| Site Transfer: "Not moved because the record they belong to is not in the target" | Fix the parent's problem, or tick its table, and move again |
 | Connection string: "AADSTS50076" or similar | MFA is required: use **Connect with MFA / code sign-in** |
 | Connection string: sign-in rejected for the client secret | The app needs an application user in the target environment with a suitable role |
 | Shortcut does nothing | Check for conflicts at `edge://extensions/shortcuts` (Chrome: `chrome://extensions/shortcuts`) |
@@ -870,6 +926,7 @@ All console shortcuts can be changed in **Settings**.
 | Bypass plug-ins / suppress flows (Record Workbench, SQL Query, JSON, Data Migrator) | Bypass Custom Business Logic |
 | Trace logging setting | System Administrator |
 | Publishing web resources and metadata | System Customizer or System Administrator |
+| Plugin Registration Manager, Solution Component Mover | System Customizer or System Administrator |
 | Security role assignment | Assign role privileges in the target business unit |
 | SQL Query data changes | The normal create, write or delete privilege on the table |
 | Site Transfer / Data Migrator targets | Create and write on the tables moved; application users need a role with the same |

@@ -46,6 +46,11 @@ Status legend
 | US | User Security Explorer, Users with Table Access (roles direct + via team, merged table access) | Tested (mocked) | powerPagesAndSecurityTools.test | Pending |
 | CF | Code Studio forms: site markers, table permissions, web roles (create / read / update, links; no delete) and root-only parent page pickers | Tested (mocked) | portalForms.test, portalFormPane.test | Pending |
 | PS | Power Pages security: Table Permissions by Table, Web Role Permissions, Contact Web Roles & Access | Tested (mocked) | powerPagesAndSecurityTools.test | Pending |
+| PT | Site Transfer: fills empty target records, check before the move, problems grouped by cause | Tested (mocked) | portalMoveProblems.test | Pending |
+| PA | Portal User Access Checker (table, record, page) | Tested (mocked) | portalAccess.test | Pending |
+| PR | Plugin Registration Manager (DLL reader, assemblies, classes, steps, images) | Tested (mocked); DLL reader compared with .NET | pluginTools.test | Pending |
+| PB | Plugin Assembly Backup (DLL / ZIP with steps) | Tested (mocked) | pluginTools.test | Pending |
+| SM | Solution Component Mover (copy / move, verified) | Tested (mocked) | solutionMover.test | Pending |
 | SG | Tool sections: Power Pages section, collapse / expand one or all, remembered | Tested (mocked) | powerPagesAndSecurityTools.test, newAdminToolsUi.test | Pending |
 | PF | Popup favourites (star, drag & drop order, never-disabled tiles; alphabetical until customised; All tools always alphabetical) | Tested (mocked) | accessAndFavorites.test | Pending |
 | OR | Alphabetical tool order in console sidebar, home page and Ctrl+K | Tested (mocked) | createRecordAndOrdering.test | Pending |

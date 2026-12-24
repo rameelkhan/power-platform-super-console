@@ -272,12 +272,13 @@ export function reportCsv(report: MigrationReport): string {
       timestamp: l.at,
       table: l.table,
       sourceId: l.sourceId,
+      name: l.name ?? '',
       targetId: l.targetId ?? '',
       operation: l.operation,
       status: l.status,
       errorCode: l.errorCode ?? '',
       errorMessage: l.errorMessage ?? '',
-      unresolvedLookups: (l.lookupIssues ?? []).map((i) => `${i.attribute}→${i.entity}:${i.reason}(${i.action})`).join('; '),
+      unresolvedLookups: (l.lookupIssues ?? []).map((i) => `${i.attribute}→${i.entity}:${i.reason}(${i.action})${i.detail ? ` ${i.detail}` : ''}`).join('; '),
     })),
   );
 }

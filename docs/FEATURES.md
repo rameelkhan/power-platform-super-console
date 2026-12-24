@@ -72,7 +72,13 @@ Other features: an optional solution with its publisher prefix, eligibility chec
 
 **Data Migrator**: an 11-step wizard for moving records between environments. Modes: direct, export to JSON, import from JSON. The source is the active environment; the target is a saved environment or a temporary in-memory connection by URL. Each table has its own columns, FetchXML/filter builder (AND/OR, related-table conditions), lookup mapping rules (GUID, name, column, alternate key; owner/user/team/customer/polymorphic handling; skip/null/fail behaviour), GUID strategy (preserve, new GUID with run map and duplicate matching, upsert by GUID or alternate key) and operation settings. You set the execution sequence (drag and drop); dependency and cycle warnings come with a recommended order, and a staged relink pass handles circular references. Preview runs validation and a dry run. Execution pages through records with bounded parallelism, pause/resume/cancel, fail-fast or continue, retry of failed records, and JSON/CSV reports including a re-importable failed-records file. The versioned JSON format (`ppsc.datamigration` 1.0) is validated on load. Details: [power-platform-super-console.md](../power-platform-super-console.md).
 
-**Solution Import Status**: every solution import job of the environment (latest per solution, or all), with status, progress, start and completion times, duration, who imported it, and the errors or warnings from the import log. Refresh one pending or in-progress import, or all of them. Read-only. The status is derived, because `importjobs` has no status column: *Pending* (not started), *In progress*, *Not finished* (no completion after 24 hours), *Completed*, *Completed with warnings* or *Failed* (read from the import log).
+**Solution Component Mover**: copy or move components between two solutions of one environment, with names, type filter and search. A move removes a component from the source only after the target was read again and contains it; tables take their listed parts along. Results per component, CSV.
+
+**Plugin Registration Manager**: register, update and unregister plug-in assemblies, classes, steps and images in the browser. Reads the DLL's identity and classes locally, checks an update before sending it, optional solution, enable/disable and copy steps.
+
+**Plugin Assembly Backup**: download registered DLLs one by one or as a ZIP, with their steps and images as JSON. Read-only.
+
+**Solution Import Status**: import jobs and Solution History joined into one row per import: result, error message, version, managed state, progress, duration and who imported it, including queued imports, and other operations (uninstall, export, publish) on request. Running imports are followed automatically. Search, filter, CSV; the import log's errors and warnings open per row. Works with one source when the other cannot be read. Read-only.
 
 ## Access & cache
 **Access Checker ⚡**: pick any user, any record and a model-driven app. Shows the effective record privileges (Read, Write, Delete, Append, Append To, Assign, Share) from `RetrievePrincipalAccess`, the same source as the built-in Check Access. Also shows *why* the user has that access (`RetrieveAccessOrigin`, where available), direct and team-inherited security roles, and whether the user can open the current or selected model-driven app. App access is matched through the app's security roles (root role ids), and System Administrator sees all apps. Runs as the authenticated user.
@@ -88,6 +94,8 @@ The Power Pages tools have their own section: **Power Pages Code Studio** and **
 **Table Permissions by Table**: a searchable list of the tables that have permissions (with counts and scopes); for the selected table, the table permissions on it, the web roles that carry each, the scope and logic (Global / Contact / Account / Parent / Self, relationship, parent permission) and the privileges.
 
 **Web Role Permissions**: for a web role, every table permission with scope, logic and privileges, and the contacts that hold the role.
+
+**Portal User Access Checker**: for a contact or an anonymous visitor, whether they can create, read, write, delete, append on a table or one specific record, and whether they can open a page, with the web role, table permission or page access rule that decides it. Read-only.
 
 **Contact Web Roles & Access**: for a contact, the web roles (own, through the parent account, and the roles flagged Authenticated Users), with an Anonymous visitor view from the Anonymous Users flag, and the table permissions they add up to; or all contacts with their web roles.
 
@@ -120,7 +128,9 @@ The Power Pages tools have their own section: **Power Pages Code Studio** and **
 Searches features, tables, columns (current table), environment variables, global choices, web resources, API requests and collections, and saved environments. Results are grouped by category and keyboard-navigable.
 
 
-**Power Pages Site Transfer — filters**: filter by *Created on* or *Modified on* (from / to, inclusive), press **Fetch records** to list the records of every ticked table (everything when no date is set), then open a table to untick individual records. The move uses exactly what is kept.
+**Power Pages Site Transfer — problems**: known problems (names too long, empty records in the target) are shown before anything is written; records, links and web file contents that do not move, and tables that stop, are grouped by cause with what to do, on screen and in the CSV; empty `powerpagecomponent` rows left by an interrupted import are filled from the source (option, `mspp_` only).
+
+**Power Pages Site Transfer — filters**: filter by *Created on* or *Modified on* (from / to, inclusive), press **Fetch records** to list the records of every ticked table (everything when no date is set), then open a table to untick individual records. Form metadata shows its form (and step), and every column has a text filter. The move uses exactly what is kept.
 
 **User Settings**: edits the personal options (time zone, language, locale, date / time / number / currency formats, records per page …) of the signed-in user, or of the impersonated user when impersonation is on; the screen always names whose settings it is changing.
 

@@ -45,6 +45,15 @@ Added tests for placeholder type and sample results, the fallback between associ
 ## Update 2026-12-22 (release 2026.12.22.2: Code Studio forms and root parent pages)
 New tests `portalForms` and `portalFormPane` cover: root-page filtering (classic, standard, enhanced), content mapping of table permissions, create / update of table permissions, web roles and site markers on enhanced (component) and standard / classic (table) sites, role↔permission links in both directions, and the form pane (open, edit, save, and that no delete is offered). All with mocked Dataverse responses; not yet run against a live site.
 
+## Update 2026-12-24 (Site Transfer: empty target records and readable problems)
+New suite `tests/portalMoveProblems.test.tsx` (7 tests): failed links, files and stopped tables are listed by cause; an empty target record is filled and its children move; a record holding anything is never written; nothing is written when the option is off and children are reported as a consequence; too-long names are stopped before sending. Mocked responses only; the cause was confirmed with read-only queries on real environments, the repair itself has not been run against one.
+
+## Update 2026-12-24 (import status, portal access checker, Site Transfer grid)
+`importStatus.test` was rewritten for the joined list (matching, status, one source missing, failed refresh). New `portalAccess.test` covers scopes, parent permissions, inherited roles, page rules, parent names and column filters. Mocked responses only; not yet run against a live environment.
+
+## Update 2026-12-24 (plug-in registration, assembly backup, solution component mover)
+New suites `pluginTools.test` (16 tests) and `solutionMover.test` (9 tests). The DLL reader was also compared with .NET's own answer on 325 files (324 from the .NET Framework folder, 63 of them not .NET, and one sample plug-in): every normal DLL matched in name, version, culture and key; the 4 differences were 3 precompiled native images and 1 module, which cannot be registered. Everything that talks to Dataverse was tested with mocked responses only.
+
 ## Coverage by spec area
 | Spec test area | Suite(s) |
 |---|---|

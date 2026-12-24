@@ -99,7 +99,7 @@ describe('Tool grouping and collapsible sections', () => {
   it('has a Power Pages section with all Power Pages tools', () => {
     expect(CATEGORIES).toContain('Power Pages');
     const ids = FEATURES.filter((f) => f.category === 'Power Pages').map((f) => f.id).sort((a, b) => a.localeCompare(b));
-    expect(ids).toEqual(['portal-editor', 'portal-mover', 'pp-contact-access', 'pp-role-permissions', 'pp-table-permissions']);
+    expect(ids).toEqual(['portal-editor', 'portal-mover', 'pp-access-checker', 'pp-contact-access', 'pp-role-permissions', 'pp-table-permissions']);
   });
   it('collapses and expands one section, all sections, and remembers the choice', () => {
     const { unmount } = render(<ConsoleShell />);

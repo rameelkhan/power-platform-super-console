@@ -10,9 +10,9 @@ import { createClient } from '../../../shared/services/clientFactory';
 import { TargetConnectionService, type ConnectionInfo } from '../../../shared/services/migration/TargetConnectionService';
 import { MigrationEngine, RunController, sourceRecords } from '../../../shared/services/migration/MigrationEngine';
 import { MigrationMetadata } from '../../../shared/services/migration/MigrationMetadata';
-import { reportCsv } from '../../../shared/services/migration/MigrationPlanService';
+import { problemLogs, moveCsv, moveProblems } from '../../../shared/services/portal/MoveProblems';
 import type { AttributeInfo, MigrationRecord, MigrationReport, TableConfig, TableRunSummary } from '../../../shared/services/migration/types';
-import { DEFAULT_MOVER_OPTIONS, GROUP_LABEL, PortalMover, hasDateFilter, type AvailableTable, type DateFilter, type FetchedRecord, type MoveScope, type MoverGroup, type MoverOptions } from '../../../shared/services/portal/PortalMoverService';
+import { DEFAULT_MOVER_OPTIONS, GROUP_LABEL, filterRecords, parentLabels, PortalMover, hasDateFilter, type AvailableTable, type DateFilter, type FetchedRecord, type MoveScope, type MoverGroup, type MoverOptions, type RecordFilter } from '../../../shared/services/portal/PortalMoverService';
 import { MODEL_LABEL, PortalService, type PortalModel, type PortalWebsite } from '../../../shared/services/portal/PortalService';
 import { TempConnectionClient } from '../../../shared/services/connection/TempConnectionClient';
 import { downloadText, timestampForFile } from '../../../shared/utils/browser';
@@ -129,11 +129,12 @@ export default function PortalRecordsMover(_: FeatureProps) {
   const [excluded, setExcluded] = React.useState<Record<string, Set<string>>>({});
   const [fetching, setFetching] = React.useState(false);
   const [active, setActive] = React.useState<string>('');
-  const [recQuery, setRecQuery] = React.useState('');
+  const [recFilter, setRecFilter] = React.useState<RecordFilter>({});
   const activeDates = hasDateFilter(dates) ? dates : undefined;
 
   // run state
   const [running, setRunning] = React.useState(false);
+  const [checking, setChecking] = React.useState(false);
   const [paused, setPaused] = React.useState(false);
   const [phase, setPhase] = React.useState('');
   const [live, setLive] = React.useState<TableRunSummary[]>([]);
@@ -251,6 +252,8 @@ export default function PortalRecordsMover(_: FeatureProps) {
     setFetching(true);
     try {
       const r = await PortalMover.listRecords(sourceClient, model as PortalModel, t.def, websiteId, activeDates);
+      // The parent names are extra information: without them the records are still listed.
+      try { r.rows = await PortalMover.addParents(sourceClient, model as PortalModel, t.def, websiteId, r.rows); } catch (e) { r.note = [r.note, `parent names could not be read: ${(e as Error).message}`].filter(Boolean).join('; '); }
       setFetched((m) => ({ ...m, [suffix]: r }));
       setCounts((m) => ({ ...m, [suffix]: { count: r.rows.length, capped: r.truncated } }));
       setFetchErrors((m) => { const n = { ...m }; delete n[suffix]; return n; });
@@ -283,6 +286,23 @@ export default function PortalRecordsMover(_: FeatureProps) {
   const run = async () => {
     if (!sourceClient || !targetClient || !website || !pickedDefs.length) return;
     const isProd = target?.info.env.type === 'PROD';
+    // Look for known problems first, so they are seen before anything is written.
+    let pre: Awaited<ReturnType<typeof PortalMover.preflight>> | null = null;
+    let preError = '';
+    setChecking(true);
+    try {
+      const lists: { def: (typeof pickedDefs)[number]; rows: FetchedRecord[] }[] = [];
+      for (const def of pickedDefs) {
+        const f = fetched[def.suffix];
+        const r = typeof f === 'object' ? f : await PortalMover.listRecords(sourceClient, model, def, websiteId, activeDates);
+        lists.push({ def, rows: r.rows.filter((x) => !excluded[def.suffix]?.has(x.id)) });
+      }
+      pre = await PortalMover.preflight(targetClient, model, lists);
+    } catch (e) {
+      preError = (e as Error).message;
+    } finally {
+      setChecking(false);
+    }
     const ok = await confirm({
       title: `Move “${website.name}” into ${target!.info.env.name}?`,
       confirmLabel: 'Start moving',
@@ -291,6 +311,9 @@ export default function PortalRecordsMover(_: FeatureProps) {
         <div className="space-y-2 text-[13px]">
           {isProd && <Notice tone="danger" title="PRODUCTION target">{target!.info.env.url}. Existing records with the same ids {options.existing === 'update' ? 'will be updated' : 'will be left as they are'}.</Notice>}
           <p><b>{source!.info.env.name}</b> <ArrowRight className="inline size-3.5" /> <b>{target!.info.env.name}</b> · {MODEL_LABEL[model]} · about {total.toLocaleString()} records in {pickedDefs.length} tables{options.fileContents && pickedDefs.some((d) => d.hasFileContent) ? ', plus web file contents' : ''}.</p>
+          {!!pre?.empty && <Notice tone={options.fillEmpty ? 'info' : 'warning'} title={`${pre.empty.toLocaleString()} empty records in the target`}>An earlier import left these ids in the target with no name, type or website. {options.fillEmpty ? 'They will be filled from the source.' : 'They cannot be moved while “Fill empty records left by an earlier import” is off in Options.'}</Notice>}
+          {!!pre?.tooLong.length && <Notice tone="warning" title={`${pre.tooLong.length} name(s) are too long and will fail`}>{pre.tooLong.slice(0, 5).map((x, i) => <div key={i} className="break-words text-xs">{x.table}: {x.name} ({x.name.length} of {x.max})</div>)}{pre.tooLong.length > 5 && <div className="text-xs">…and {pre.tooLong.length - 5} more</div>}</Notice>}
+          {preError && <Notice tone="warning" title="The check before the move did not finish">{preError}</Notice>}
           <p className="text-xs text-muted-foreground">Records keep their ids. Nothing is deleted from the target. You can pause or stop at any time; what has been moved stays moved.</p>
         </div>
       ),
@@ -325,24 +348,38 @@ export default function PortalRecordsMover(_: FeatureProps) {
       };
       const engine = new MigrationEngine({
         plan, target: targetClient, source: sourceClient, controller, records,
+        ...PortalMover.engineOptions(sourceClient, targetClient, model, pickedDefs, options, controller.signal),
         events: { onTable: (s) => { liveRef.current.set(s.table, s); scheduleFlush(); }, onPhase: setPhase },
       });
       const r = await engine.run();
       setLive(Array.from(liveRef.current.values()));
       setReport(r);
+      // These steps run after the records; one that stops is reported with the rest instead of hiding the results.
+      const stopped = (name: string, e: unknown) => { if (!controller.cancelled) r.logs.push({ at: new Date().toISOString(), table: '', sourceId: '', name, operation: 'table', status: 'failed', errorMessage: (e as Error).message }); };
 
       if (!controller.cancelled && options.fileContents && pickedDefs.some((d) => d.hasFileContent)) {
         setPhase('Copying web file contents…');
-        const f = await PortalMover.copyFileContents(sourceClient, targetClient, model as PortalModel, websiteId, controller, (d, t) => setPhase(`Copying web file contents ${d}/${t}…`), scope);
-        notes.push(`Web file contents: ${f.copied} copied (${f.storage === 'filecolumn' ? 'file column' : 'attachments'})${f.failed.length ? `, ${f.failed.length} failed: ${f.failed.slice(0, 3).map((x) => `${x.id} (${x.error})`).join('; ')}` : ''}.`);
+        try {
+          const f = await PortalMover.copyFileContents(sourceClient, targetClient, model as PortalModel, websiteId, controller, (d, t) => setPhase(`Copying web file contents ${d}/${t}…`), scope);
+          r.logs.push(...f.failed);
+          notes.push(`Web file contents: ${f.copied} copied (${f.storage === 'filecolumn' ? 'file column' : 'attachments'})${f.failed.length ? `, ${f.failed.length} failed (listed below)` : ''}.`);
+        } catch (e) {
+          stopped('Web file contents', e);
+        }
       }
       if (!controller.cancelled && options.associations) {
-        const a = await PortalMover.copyAssociations(sourceClient, targetClient, model as PortalModel, websiteId, pickedDefs, controller, (m) => setPhase(m), scope);
-        notes.push(`Links between records (${a.relationships} relationships): ${a.linked} created, ${a.alreadyLinked} already present${a.failed ? `, ${a.failed} failed` : ''}.`);
+        try {
+          const a = await PortalMover.copyAssociations(sourceClient, targetClient, model as PortalModel, websiteId, pickedDefs, controller, (m) => setPhase(m), scope);
+          r.logs.push(...a.failed);
+          notes.push(`Links between records (${a.relationships} relationships): ${a.linked} created, ${a.alreadyLinked} already present${a.failed.length ? `, ${a.failed.length} failed (listed below)` : ''}.`);
+        } catch (e) {
+          stopped('Links between records', e);
+        }
       }
       setExtra(notes);
-      const failed = r.tables.reduce((n, t) => n + t.failed, 0);
-      notify({ tone: failed ? 'warning' : 'success', title: controller.cancelled ? 'Move stopped' : 'Move finished', message: `${r.tables.reduce((n, t) => n + t.created, 0)} created · ${r.tables.reduce((n, t) => n + t.updated, 0)} updated · ${failed} failed` });
+      setReport({ ...r });
+      const failed = problemLogs(r).length;
+      notify({ tone: failed ? 'warning' : 'success', title: controller.cancelled ? 'Move stopped' : 'Move finished', message: `${r.tables.reduce((n, t) => n + t.created, 0)} created · ${r.tables.reduce((n, t) => n + t.updated, 0)} updated · ${failed} problem(s)` });
     } catch (e) {
       notifyError('The move failed', e);
     } finally {
@@ -435,7 +472,7 @@ export default function PortalRecordsMover(_: FeatureProps) {
                                 return (
                                   <div key={t.def.suffix} className={cn('flex items-center gap-2 border-l-2 px-3 py-1.5 text-[13px]', isActive ? 'border-primary bg-secondary' : 'border-transparent hover:bg-secondary/60', t.reason && 'opacity-60')}>
                                     <input type="checkbox" aria-label={`Move ${t.def.label}`} className="accent-[hsl(var(--primary))]" disabled={!!t.reason} checked={picked.has(t.def.suffix)} onChange={(e) => setPicked((p) => { const n = new Set(p); if (e.target.checked) n.add(t.def.suffix); else n.delete(t.def.suffix); return n; })} />
-                                    <button className="min-w-0 flex-1 truncate text-left disabled:cursor-not-allowed" disabled={!!t.reason} title={t.reason} onClick={() => { setActive(t.def.suffix); setRecQuery(''); if (!fetched[t.def.suffix] && !fetching) void fetchOne(t.def.suffix); }}>{t.def.label}</button>
+                                    <button className="min-w-0 flex-1 truncate text-left disabled:cursor-not-allowed" disabled={!!t.reason} title={t.reason} onClick={() => { setActive(t.def.suffix); setRecFilter({}); if (!fetched[t.def.suffix] && !fetching) void fetchOne(t.def.suffix); }}>{t.def.label}</button>
                                     <span className="shrink-0 font-mono text-xs text-muted-foreground" title={t.reason ?? fetchErrors[t.def.suffix]}>
                                       {t.reason ? 'n/a' : fetched[t.def.suffix] === 'error' ? 'failed' : kept !== undefined ? `${kept}/${(fetched[t.def.suffix] as { rows: unknown[] }).rows.length}` : c === undefined ? <Loader2 className="size-3 animate-spin" /> : c === 'error' ? '—' : fmt(c.count, c.capped)}
                                     </span>
@@ -455,8 +492,12 @@ export default function PortalRecordsMover(_: FeatureProps) {
                         if (!def) return <EmptyState title="Select a table" message="Its records appear here, so you can untick the ones you do not want to move." />;
                         if (f === 'error') return <div className="p-4"><Notice tone="danger" title={`Could not read ${def.label}`}>{fetchErrors[active]}<div className="mt-2"><Button size="xs" variant="outline" onClick={() => void fetchOne(active)}>Try again</Button></div></Notice></div>;
                         if (!f) return <LoadingState label={`Fetching ${def.label}…`} className="h-full" />;
-                        const q = recQuery.trim().toLowerCase();
-                        const rows = q ? f.rows.filter((r) => r.name.toLowerCase().includes(q)) : f.rows;
+                        const rows = filterRecords(f.rows, recFilter);
+                        const filtered = rows.length !== f.rows.length;
+                        const parents = parentLabels(def);
+                        const span = 4 + parents.length;
+                        const tick = (on: boolean) => { const n = new Set(excluded[active] ?? []); for (const r of rows) { if (on) n.delete(r.id); else n.add(r.id); } setExcluded({ ...excluded, [active]: n }); };
+                        const filterCell = (label: string, value: string | undefined, set: (v: string) => void) => <th className="px-2 pb-1.5 font-normal"><Input value={value ?? ''} onChange={(e) => set(e.target.value)} placeholder="Filter" className="h-6 min-w-20 text-xs" aria-label={`Filter ${label}`} /></th>;
                         const ex = excluded[active] ?? new Set<string>();
                         return (
                           <>
@@ -465,23 +506,34 @@ export default function PortalRecordsMover(_: FeatureProps) {
                               <Badge variant="secondary">{f.rows.length - ex.size} of {f.rows.length} kept</Badge>
                               {f.truncated && <span className="text-xs text-warning">first 5,000 shown</span>}
                               {f.note && <span className="text-xs text-warning">{f.note}</span>}
-                              <Input value={recQuery} onChange={(e) => setRecQuery(e.target.value)} placeholder="Search names" className="ml-auto h-7 w-44" aria-label="Search records" />
-                              <Button size="xs" variant="outline" onClick={() => setExcluded({ ...excluded, [active]: new Set() })}>Keep all</Button>
-                              <Button size="xs" variant="outline" onClick={() => setExcluded({ ...excluded, [active]: new Set(f.rows.map((r) => r.id)) })}>Keep none</Button>
+                              {filtered && <span className="text-xs text-muted-foreground">{rows.length} shown</span>}
+                              <Input value={recFilter.any ?? ''} onChange={(e) => setRecFilter({ ...recFilter, any: e.target.value })} placeholder="Search all columns" className="ml-auto h-7 w-44" aria-label="Search records" />
+                              <Button size="xs" variant="outline" onClick={() => tick(true)}>{filtered ? 'Keep shown' : 'Keep all'}</Button>
+                              <Button size="xs" variant="outline" onClick={() => tick(false)}>{filtered ? 'Untick shown' : 'Keep none'}</Button>
                             </div>
                             <div className="min-h-0 flex-1 overflow-auto">
                               <table className="w-full text-[12px]">
-                                <thead className="sticky top-0 bg-panel text-left text-muted-foreground"><tr><th className="w-8 px-3 py-1.5" /><th className="px-2">Name</th><th className="px-2">Created</th><th className="px-2">Modified</th></tr></thead>
+                                <thead className="sticky top-0 bg-panel text-left text-muted-foreground">
+                                  <tr><th className="w-8 px-3 py-1.5" /><th className="px-2">Name</th>{parents.map((p) => <th key={p} className="px-2">{p}</th>)}<th className="px-2">Created</th><th className="px-2">Modified</th></tr>
+                                  <tr>
+                                    <th />
+                                    {filterCell('Name', recFilter.name, (v) => setRecFilter({ ...recFilter, name: v }))}
+                                    {parents.map((p, i) => <React.Fragment key={p}>{filterCell(p, recFilter.parents?.[i], (v) => setRecFilter({ ...recFilter, parents: parents.map((_, k) => (k === i ? v : recFilter.parents?.[k] ?? '')) }))}</React.Fragment>)}
+                                    {filterCell('Created', recFilter.createdon, (v) => setRecFilter({ ...recFilter, createdon: v }))}
+                                    {filterCell('Modified', recFilter.modifiedon, (v) => setRecFilter({ ...recFilter, modifiedon: v }))}
+                                  </tr>
+                                </thead>
                                 <tbody>
                                   {rows.slice(0, 500).map((r) => (
                                     <tr key={r.id} className="border-t border-border/50 hover:bg-secondary/50">
                                       <td className="px-3 py-1"><input type="checkbox" aria-label={`Keep ${r.name}`} className="accent-[hsl(var(--primary))]" checked={!ex.has(r.id)} onChange={(e) => toggleRecord(active, r.id, e.target.checked)} /></td>
                                       <td className="px-2">{r.name}</td>
+                                      {parents.map((p, i) => <td key={p} className="px-2">{r.parents?.[i] || <span className="text-muted-foreground">—</span>}</td>)}
                                       <td className="px-2 font-mono text-muted-foreground">{r.createdon?.slice(0, 10) ?? ''}</td>
                                       <td className="px-2 font-mono text-muted-foreground">{r.modifiedon?.slice(0, 10) ?? ''}</td>
                                     </tr>
                                   ))}
-                                  {!rows.length && <tr><td colSpan={4} className="p-6 text-center text-xs text-muted-foreground">No records{hasDateFilter(dates) ? ' in this date range' : ''}.</td></tr>}
+                                  {!rows.length && <tr><td colSpan={span} className="p-6 text-center text-xs text-muted-foreground">{f.rows.length ? 'Nothing matches the filters.' : `No records${hasDateFilter(dates) ? ' in this date range' : ''}.`}</td></tr>}
                                 </tbody>
                               </table>
                               {rows.length > 500 && <div className="p-2 text-center text-xs text-muted-foreground">Showing 500 of {rows.length}. Search to narrow.</div>}
@@ -503,11 +555,12 @@ export default function PortalRecordsMover(_: FeatureProps) {
                       <Checkbox checked={options.associations} onChange={(v) => setOptions({ ...options, associations: v })} label="Re-create links between records (web roles ↔ permissions ↔ rules)" />
                       <Checkbox checked={options.applyState} onChange={(v) => setOptions({ ...options, applyState: v })} label="Keep inactive records inactive" />
                       <Checkbox checked={options.bypassCustomLogic} onChange={(v) => setOptions({ ...options, bypassCustomLogic: v })} label="Bypass custom plug-ins and flows (needs the privilege)" />
+                      {model === 'mspp' && <Checkbox checked={options.fillEmpty} onChange={(v) => setOptions({ ...options, fillEmpty: v })} label="Fill empty records left by an earlier import" />}
                       {(source?.temp || target?.temp) && <Checkbox checked={disconnectAfter} onChange={setDisconnectAfter} label="End the temporary connection(s) when finished" />}
                     </div>
                   </details>
                   <span className="text-[13px] text-muted-foreground"><b className="text-foreground">{pickedDefs.length}</b> tables · about <b className="text-foreground">{total.toLocaleString()}</b> records</span>
-                  <Button className="ml-auto" disabled={!pickedDefs.length || !website || running || sameEnv} onClick={() => void run()}><Play /> Move {total ? `~${total.toLocaleString()} records` : ''}</Button>
+                  <Button className="ml-auto" disabled={!pickedDefs.length || !website || running || checking || sameEnv} onClick={() => void run()}>{checking ? <Loader2 className="animate-spin" /> : <Play />} {checking ? 'Checking…' : 'Move'} {total ? `~${total.toLocaleString()} records` : ''}</Button>
                 </Card>
               </>
             ) : !loadingSel && !selError ? <EmptyState title="Connect both environments first" /> : null}
@@ -527,7 +580,7 @@ export default function PortalRecordsMover(_: FeatureProps) {
               )}
               {!running && report && (
                 <span className="ml-auto flex gap-1">
-                  <Button size="sm" variant="outline" onClick={() => downloadText(`portal-move-${timestampForFile()}.csv`, reportCsv(report), 'text/csv;charset=utf-8', true)}><Download /> Log (CSV)</Button>
+                  <Button size="sm" variant="outline" onClick={() => downloadText(`portal-move-${timestampForFile()}.csv`, moveCsv(report), 'text/csv;charset=utf-8', true)}><Download /> Log (CSV)</Button>
                   <Button size="sm" variant="outline" onClick={() => setStep('select')}>Back</Button>
                 </span>
               )}
@@ -548,12 +601,7 @@ export default function PortalRecordsMover(_: FeatureProps) {
               </table>
             </Card>
             {extra.map((x) => <Notice key={x} tone="info">{x}</Notice>)}
-            {report && report.logs.some((l) => l.status === 'failed') && (
-              <Notice tone="warning" title={`${report.logs.filter((l) => l.status === 'failed').length} record(s) failed`}>
-                {report.logs.filter((l) => l.status === 'failed').slice(0, 8).map((l, i) => <div key={i} className="text-xs"><code>{l.table}</code> {l.sourceId.slice(0, 8)}…: {l.errorMessage}</div>)}
-                <div className="mt-1 text-xs text-muted-foreground">Download the log for every failure. Fix the cause and run the move again: records that already moved are updated, not duplicated.</div>
-              </Notice>
-            )}
+            {report && <MoveProblemList report={report} />}
           </div>
         )}
       </div>
@@ -566,3 +614,26 @@ const pickedOrder = (defs: { suffix: string }[], table: string) => {
   const i = defs.findIndex((d) => table.endsWith(`_${d.suffix}`));
   return i < 0 ? 999 : i;
 };
+
+/** Problems grouped by cause: what happened, what to do, and which records. */
+export function MoveProblemList({ report }: { report: MigrationReport }) {
+  const problems = moveProblems(report);
+  if (!problems.length) return null;
+  const n = problems.reduce((sum, p) => sum + p.logs.length, 0);
+  return (
+    <Card className="space-y-3 p-3" data-testid="move-problems">
+      <div className="text-[13px] font-semibold">{n.toLocaleString()} problem(s), {problems.length} cause(s)</div>
+      {problems.map((p) => (
+        <Notice key={p.key} tone={p.followUp ? 'info' : 'warning'} title={`${p.title} (${p.logs.length})`}>
+          <div className="text-xs">{p.fix}</div>
+          <details className="mt-1 text-xs">
+            <summary className="cursor-pointer">Show records</summary>
+            {p.logs.slice(0, 50).map((l, i) => <div key={i} className="break-words">{l.table && <code>{l.table} </code>}{l.name ?? l.sourceId}: {l.errorMessage}</div>)}
+            {p.logs.length > 50 && <div>…and {p.logs.length - 50} more in the log</div>}
+          </details>
+        </Notice>
+      ))}
+      <div className="text-xs text-muted-foreground">The log lists every record with its cause. Running the move again updates what already moved; it does not duplicate it.</div>
+    </Card>
+  );
+}

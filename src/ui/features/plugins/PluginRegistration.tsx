@@ -1,0 +1,167 @@
+import * as React from 'react';
+import { Copy, Download, Image as ImageIcon, Pencil, Plug, Plus, Power, RefreshCw, Trash2, Upload } from 'lucide-react';
+import type { FeatureProps } from '../types';
+import type { DataverseClient } from '../../../shared/dataverse/DataverseClient';
+import type { DataverseEnvironment } from '../../../shared/types/environment';
+import { SolutionMoverService, canReceive } from '../../../shared/services/SolutionMoverService';
+import { IMAGE_TYPES, ISOLATION, PluginRegistrationService as Reg, STAGES, type PluginAssembly, type PluginStep, type PluginType, type StepImage } from '../../../shared/services/plugins/PluginRegistrationService';
+import { AssemblyBackupService } from '../../../shared/services/plugins/AssemblyBackupService';
+import { downloadBlob } from '../../../shared/utils/browser';
+import { Badge, Button, Checkbox } from '../../components/ui/primitives';
+import { EmptyState, ErrorState, LoadingState, Notice, PanelHeader, SearchInput } from '../../components/common';
+import { useConfirm } from '../../components/Dialog';
+import { useAction, useActiveEnv, useAsync, useClient } from '../../hooks/useEnv';
+import { useAppStore } from '../../state/appStore';
+import { cn } from '../../lib/cn';
+import { AssemblyDialog, ImageDialog, StepDialog } from './PluginDialogs';
+
+type Open =
+  | { kind: 'assembly'; update: boolean }
+  | { kind: 'step'; type: PluginType; step?: PluginStep; copy?: boolean }
+  | { kind: 'image'; step: PluginStep; image?: StepImage };
+
+export default function PluginRegistration(_: FeatureProps) {
+  const env = useActiveEnv();
+  const client = useClient();
+  if (!env || !client) return <EmptyState title="No environment" message="Select a Dataverse environment first." />;
+  return <Registration key={env.id} env={env} client={client} />;
+}
+
+const IconButton = ({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: React.ReactNode }) => (
+  <Button variant="ghost" size="iconSm" aria-label={label} title={label} disabled={disabled} onClick={onClick}>{children}</Button>
+);
+
+function Registration({ env, client }: { env: DataverseEnvironment; client: DataverseClient }) {
+  const notify = useAppStore((s) => s.notify);
+  const { confirm, dialog } = useConfirm();
+  const [search, setSearch] = React.useState('');
+  const [typeSearch, setTypeSearch] = React.useState('');
+  const [microsoft, setMicrosoft] = React.useState(false);
+  const [selectedId, setSelectedId] = React.useState('');
+  const [open, setOpen] = React.useState<Open | null>(null);
+  const assemblies = useAsync(() => Reg.assemblies(client), [client]);
+  const solutions = useAsync(() => SolutionMoverService.solutions(client).then((l) => l.filter(canReceive)), [client]);
+  // The id travels with the rows, so the classes of the assembly chosen before are never shown under another one.
+  const loaded = useAsync(selectedId ? () => Reg.types(client, selectedId).then((types) => ({ id: selectedId, types })) : null, [client, selectedId]);
+
+  const text = search.trim().toLowerCase();
+  const list = (assemblies.data ?? []).filter((a) => (microsoft || !a.microsoft) && (!text || a.name.toLowerCase().includes(text)));
+  const current = assemblies.data?.find((a) => a.id === selectedId);
+  const types = loaded.data && loaded.data.id === selectedId ? loaded.data.types : undefined;
+  const wanted = typeSearch.trim().toLowerCase();
+  const shown = types?.map((t) => ({ ...t, visible: !wanted || t.typeName.toLowerCase().includes(wanted) ? t.steps : t.steps.filter((s) => [s.name, s.message, s.table].some((v) => v.toLowerCase().includes(wanted))) }))
+    .filter((t) => !wanted || t.visible.length || t.typeName.toLowerCase().includes(wanted));
+
+  const act = useAction(async (done: string, fn: () => Promise<unknown>) => {
+    try { await fn(); notify({ tone: 'success', title: done }); }
+    // Also after a failure: part of it may have been done.
+    finally { loaded.reload(); }
+  }, 'The change was not completed');
+
+  const finish = (message: string) => { setOpen(null); notify({ tone: 'success', title: message }); loaded.reload(); };
+
+  const removeAssembly = async (a: PluginAssembly, all: PluginType[]) => {
+    const steps = all.reduce((n, t) => n + t.steps.length, 0);
+    const ok = await confirm({
+      title: `Unregister ${a.name}?`, destructive: true, confirmLabel: 'Unregister assembly', typeToConfirm: a.name,
+      message: `This deletes the assembly, ${all.length} class(es) and ${steps} step(s) with their images from ${env.name}. It cannot be undone. Use Plugin Assembly Backup first to keep the DLL and a list of the steps.`,
+    });
+    if (!ok) return;
+    await act.run(`${a.name} was unregistered`, async () => { await Reg.unregister(client, all, a); setSelectedId(''); });
+    assemblies.reload();
+  };
+  const removeType = async (t: PluginType) => {
+    if (await confirm({ title: `Unregister ${t.typeName}?`, destructive: true, confirmLabel: 'Unregister class', message: `This deletes the class and its ${t.steps.length} step(s) with their images. It cannot be undone.` })) await act.run('The class was unregistered', () => Reg.unregister(client, [t]));
+  };
+  const removeStep = async (s: PluginStep) => {
+    if (await confirm({ title: 'Unregister this step?', destructive: true, confirmLabel: 'Unregister step', message: `${s.name}: the step, its ${s.images.length} image(s) and its secure configuration are deleted. Disable it instead if you may need it again.` })) await act.run('The step was unregistered', () => Reg.deleteStep(client, s));
+  };
+  const toggle = async (s: PluginStep) => {
+    if (s.enabled && !(await confirm({ title: 'Disable this step?', destructive: true, confirmLabel: 'Disable step', message: `${s.name} no longer runs until it is enabled again.` }))) return;
+    await act.run(s.enabled ? 'The step was disabled' : 'The step was enabled', () => Reg.setEnabled(client, s, !s.enabled));
+  };
+  const removeImage = async (i: StepImage) => {
+    if (await confirm({ title: `Unregister image ${i.name}?`, destructive: true, confirmLabel: 'Unregister image', message: `Code that reads the alias “${i.alias}” no longer finds it.` })) await act.run('The image was unregistered', () => Reg.deleteImage(client, i));
+  };
+  const download = useAction(async (a: PluginAssembly) => { const f = await AssemblyBackupService.file(client, a); downloadBlob(f.name, new Blob([f.bytes as BlobPart])); }, 'The file could not be downloaded');
+  const busy = act.busy;
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <PanelHeader title="Plugin Registration Manager" icon={<Plug className="size-4" />} subtitle={`${env.name} · assemblies, classes, steps and images`}
+        actions={<><Button size="sm" variant="outline" disabled={assemblies.loading || loaded.loading} onClick={() => { assemblies.reload(); loaded.reload(); }}><RefreshCw /> Refresh</Button><Button size="sm" onClick={() => setOpen({ kind: 'assembly', update: false })}><Plus /> Register assembly</Button></>} />
+      <div className="flex min-h-0 flex-1">
+        <div className="flex w-72 shrink-0 flex-col border-r border-border">
+          <div className="space-y-2 border-b border-border p-2"><SearchInput value={search} onChange={setSearch} placeholder="Search assemblies…" /><Checkbox checked={microsoft} onChange={setMicrosoft} label="Show Microsoft assemblies" /></div>
+          <div className="min-h-0 flex-1 overflow-auto">
+            {assemblies.error ? <ErrorState error={assemblies.error} onRetry={assemblies.reload} /> : !assemblies.data ? <LoadingState label="Reading assemblies…" /> : !list.length ? <EmptyState title="No assemblies" message={text ? 'Nothing matches the search.' : 'Register your first assembly.'} /> : list.map((a) => (
+              <button key={a.id} type="button" onClick={() => setSelectedId(a.id)} className={cn('block w-full border-b border-border px-3 py-2 text-left text-[13px] hover:bg-secondary', a.id === selectedId && 'bg-secondary')}>
+                <div className="truncate font-medium">{a.name}</div>
+                <div className="text-xs text-muted-foreground">{a.version}{a.managed ? ' · managed' : ''}{a.packageId ? ' · package' : ''}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="min-h-0 min-w-0 flex-1 overflow-auto p-4">
+          {!current ? <EmptyState title="Choose an assembly" message="Its plug-in classes, steps and images are shown here." /> : (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[15px] font-semibold">{current.name}</div>
+                  <div className="text-xs text-muted-foreground">{[`Version ${current.version}`, `Key ${current.publicKeyToken || 'none'}`, `Isolation: ${ISOLATION[current.isolation] ?? current.isolation}`, current.modifiedOn && `Modified ${new Date(current.modifiedOn).toLocaleString()}`].filter(Boolean).join(' · ')}</div>
+                </div>
+                <Button size="sm" variant="outline" disabled={download.busy} onClick={() => void download.run(current)}><Download /> Download</Button>
+                <Button size="sm" variant="outline" disabled={!types || busy || current.managed || !!current.packageId} onClick={() => setOpen({ kind: 'assembly', update: true })}><Upload /> Update</Button>
+                <Button size="sm" variant="outline" disabled={!types || busy || current.managed || !!current.packageId} onClick={() => void removeAssembly(current, types!)}><Trash2 /> Unregister</Button>
+              </div>
+              {current.managed && <Notice>This assembly comes from a managed solution. It is updated or removed through that solution; you can still add your own steps.</Notice>}
+              {current.packageId && !current.managed && <Notice>This assembly belongs to a plug-in package. Its steps can be managed here; the package itself is updated with the pac CLI or Visual Studio.</Notice>}
+              <SearchInput value={typeSearch} onChange={setTypeSearch} placeholder="Search class, step, message, table…" className="max-w-sm" />
+              {loaded.error ? <ErrorState error={loaded.error} onRetry={loaded.reload} /> : !shown ? <LoadingState label="Reading classes and steps…" /> : !shown.length ? <EmptyState title="No classes" message={wanted ? 'Nothing matches the search.' : 'No class of this assembly is registered. Use Update to register them.'} /> : shown.map((t) => (
+                <section key={t.id} className="rounded-md border border-border" aria-label={t.typeName}>
+                  <div className="flex items-center gap-2 bg-panel/50 px-3 py-1.5">
+                    <span className="min-w-0 flex-1 truncate font-mono text-xs font-medium">{t.typeName}</span>
+                    {t.workflow ? <Badge variant="secondary">Workflow activity</Badge> : <Button size="xs" variant="outline" disabled={busy} onClick={() => setOpen({ kind: 'step', type: t })}><Plus /> Step</Button>}
+                    <IconButton label={`Unregister class ${t.typeName}`} disabled={busy || t.managed || !!current.packageId} onClick={() => void removeType(t)}><Trash2 /></IconButton>
+                  </div>
+                  {t.visible.map((s) => (
+                    <div key={s.id} className={cn('border-t border-border px-3 py-1.5 text-[13px]', !s.enabled && 'opacity-60')}>
+                      <div className="flex items-center gap-1">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2"><span className="font-medium">{s.message} · {s.table || 'any table'}</span><Badge variant={s.enabled ? 'success' : 'secondary'}>{s.enabled ? 'Enabled' : 'Disabled'}</Badge>{s.managed && <Badge variant="secondary">Managed</Badge>}</div>
+                          <div className="truncate text-xs text-muted-foreground" title={s.name}>{s.name}</div>
+                          <div className="text-xs text-muted-foreground">{[STAGES[s.stage] ?? `Stage ${s.stage}`, s.mode === 1 ? 'Asynchronous' : 'Synchronous', `Order ${s.rank}`, s.filteringAttributes && `On ${s.filteringAttributes}`, s.runAsId && `Runs as ${s.runAsName ?? s.runAsId}`, s.secureConfigId && 'Secure configuration'].filter(Boolean).join(' · ')}</div>
+                        </div>
+                        <IconButton label="Add image" disabled={busy || s.managed} onClick={() => setOpen({ kind: 'image', step: s })}><ImageIcon /></IconButton>
+                        <IconButton label="Edit step" disabled={busy || s.managed} onClick={() => setOpen({ kind: 'step', type: t, step: s })}><Pencil /></IconButton>
+                        <IconButton label="Copy step" disabled={busy} onClick={() => setOpen({ kind: 'step', type: t, step: s, copy: true })}><Copy /></IconButton>
+                        <IconButton label={s.enabled ? 'Disable step' : 'Enable step'} disabled={busy} onClick={() => void toggle(s)}><Power /></IconButton>
+                        <IconButton label="Unregister step" disabled={busy || s.managed} onClick={() => void removeStep(s)}><Trash2 /></IconButton>
+                      </div>
+                      {s.images.map((i) => (
+                        <div key={i.id} className="ml-4 flex items-center gap-1 text-xs">
+                          <span className="min-w-0 flex-1 truncate">{IMAGE_TYPES[i.type]} “{i.name}” · alias {i.alias} · {i.attributes || 'all columns'}</span>
+                          <IconButton label={`Edit image ${i.name}`} disabled={busy || s.managed} onClick={() => setOpen({ kind: 'image', step: s, image: i })}><Pencil /></IconButton>
+                          <IconButton label={`Unregister image ${i.name}`} disabled={busy || s.managed} onClick={() => void removeImage(i)}><Trash2 /></IconButton>
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                  {!t.workflow && !t.steps.length && <div className="border-t border-border px-3 py-1.5 text-xs text-muted-foreground">No steps: this plug-in never runs.</div>}
+                </section>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+      {open?.kind === 'assembly' && <AssemblyDialog client={client} current={open.update ? current : undefined} types={types ?? []} solutions={solutions.data ?? []} onClose={() => { setOpen(null); loaded.reload(); }}
+        onDone={(id, failed) => {
+          setOpen(null); setSelectedId(id); assemblies.reload(); loaded.reload();
+          notify(failed.length ? { tone: 'warning', title: `${failed.length} class(es) were not registered`, message: failed.join('\n') } : { tone: 'success', title: open.update ? 'The assembly was updated' : 'The assembly was registered' });
+        }} />}
+      {open?.kind === 'step' && <StepDialog client={client} type={open.type} step={open.step} copy={open.copy} solutions={solutions.data ?? []} onClose={() => setOpen(null)} onDone={() => finish('The step was saved')} />}
+      {open?.kind === 'image' && <ImageDialog client={client} step={open.step} image={open.image} onClose={() => setOpen(null)} onDone={() => finish('The image was saved')} />}
+      {dialog}
+    </div>
+  );
+}

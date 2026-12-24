@@ -56,6 +56,7 @@ export function toAttributeInfo(a: AttributeMetadata): AttributeInfo {
     validForUpdate: a.IsValidForUpdate,
     validForRead: a.IsValidForRead,
     sourceType: a.SourceType ?? null,
+    ...(a.MaxLength ? { maxLength: a.MaxLength } : {}),
     category: c.category,
     note: c.note,
   };

@@ -68,6 +68,7 @@
 - Password sign-in uses the public Microsoft client id unless `AppId=` is given; the tenant must allow it. Accounts with MFA use the code sign-in (open the page in a private window). Sovereign clouds other than Dynamics US/China hosts are untested.
 - Client id + secret needs an application user in the target environment with a security role that can write the portal tables.
 - A temporary connection cannot be reused after the tool tab is closed or the extension reloads: connect again.
+- Empty target records are filled only for the records being moved: with a date filter or unticked tables, the others stay empty. The website must have the same id in both environments. Filling needs write access to `powerpagecomponent` and has been tested with mocked responses only.
 - The mover handles the `adx_` and `mspp_` models; the enhanced (`powerpagecomponent`) model is not moved yet.
 - The enhanced model is supported in the code studio for web files only (list, edit css/js/txt, upload, replace, download). Creating an enhanced web file writes `partialurl`, parent page and publishing state into the component content; check the result in the design studio.
 - File column uploads use a single request, so a file larger than the column's maximum size fails and is reported.
@@ -129,7 +130,26 @@ Polymorphic lookups: only *Remove link* / *Restrict* delete behaviour is offered
 
 ## SQL Query and Solution Import Status
 - SQL is a subset translated to FetchXML / Web API; data changes are transactional only with "One transaction" (≤ 1,000 records). See [SQL_QUERY.md](SQL_QUERY.md).
-- Import status is read from `importjobs`: an import that is queued but has no import job yet is not listed, and the newest 2,000 jobs are shown. Results are read from the import log, 50 jobs at a time.
+- Solution Import Status reads at most 2,000 import jobs and 2,000 history entries. The two are joined by a shared id, else by solution name and a start within 10 minutes of each other; an import that cannot be joined appears once per source. Import logs are read automatically (50 at a time) only when history has no result, so *Completed* may become *Completed with warnings* after the row is opened.
+
+## Plugin Registration Manager and Plugin Assembly Backup
+- Plug-in packages (`.nupkg`) cannot be registered or updated; use the pac CLI or Visual Studio. Their steps can be managed and the package can be downloaded.
+- Service endpoints, webhooks, custom APIs, data providers and the plug-in profiler are not included.
+- Only public, top-level classes are offered. A class whose base class is in another DLL is listed but not ticked, because the DLL alone does not show whether it is a plug-in.
+- The message and table of an existing step cannot be changed; copy the step instead.
+- An update that changes the major or minor version is allowed with a warning; Dataverse may refuse it.
+- A backup cannot be restored automatically. Assemblies stored on disk or in the GAC cannot be downloaded.
+
+## Solution Component Mover
+- Works inside one environment and does not create solutions.
+- A table included as *shell only* is added without its subcomponents, because Dataverse offers no way to ask for a shell.
+- A component whose name cannot be read is shown with its ID.
+- These three tools have not been run against a live environment yet.
+
+## Portal User Access Checker
+- Custom permissions (FetchXML filter) are not evaluated and are shown as *Not certain*. Column permissions, Web API site settings and custom code (Liquid, plug-ins) are not considered.
+- A child permission without web roles of its own is taken to use those of its parent permission.
+- When a page and a page above it both restrict reading and only the nearer rule lets the visitor in, the answer is *Not certain*: test it on the site.
 - Neither has been run against a live environment yet.
 
 ## Third round

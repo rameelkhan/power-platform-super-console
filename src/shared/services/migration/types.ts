@@ -107,6 +107,8 @@ export interface AttributeInfo {
   validForUpdate?: boolean;
   validForRead?: boolean;
   sourceType?: number | null;
+  /** Text columns: the longest value Dataverse accepts. */
+  maxLength?: number;
   /** Classification computed by MigrationMetadata. */
   category: AttributeCategory;
   /** Why it is not writable / not selected by default. */
@@ -197,7 +199,7 @@ export interface MigrationFile {
 
 // ---------------------------------------------------------------- results
 
-export type RecordOperation = 'create' | 'update' | 'upsert' | 'skip' | 'state' | 'relink' | 'none';
+export type RecordOperation = 'create' | 'update' | 'upsert' | 'skip' | 'state' | 'relink' | 'repair' | 'file' | 'link' | 'table' | 'none';
 export type RecordStatus = 'success' | 'skipped' | 'failed' | 'would-create' | 'would-update' | 'would-skip';
 
 export interface LookupIssue {
@@ -214,6 +216,8 @@ export interface RecordLog {
   at: string;
   table: string;
   sourceId: string;
+  /** Primary name of the source record. */
+  name?: string;
   targetId?: string;
   operation: RecordOperation;
   status: RecordStatus;

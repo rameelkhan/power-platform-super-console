@@ -1,6 +1,6 @@
 # Privacy Policy: Power Platform Super Console (PPSC)
 
-_Last updated: 20 December 2026_
+_Last updated: 24 December 2026_
 
 Power Platform Super Console ("PPSC", "the extension") is a browser extension for people who develop and administer Microsoft Dataverse, Dynamics 365 and Power Platform. This policy explains what data the extension handles, where it goes and how you control it.
 
@@ -17,6 +17,7 @@ Power Platform Super Console ("PPSC", "the extension") is a browser extension fo
 | Data | Why |
 |---|---|
 | Dataverse records, metadata, audit history, plug-in traces and code you open | To show, edit, export or move them at your request |
+| Plug-in files (DLL) you choose or download, and the settings of their steps | To register, update or back up plug-ins. A file you choose is read in your browser and sent only to the environment you selected |
 | Personal information inside that data, such as user names, email addresses, business units and security roles | To run tools such as Impersonation, Access Checker and Security Role Assignment |
 | Details of open Dynamics 365 and Power Platform tabs: address, environment, table, record ID and signed-in user | To detect the environment and record you are working on and to show the environment banner |
 | Sign-in information: your existing browser session, Microsoft Entra tokens, and any user name, password or client secret you enter in a connection string | To send requests to your environment under your identity or the one you connect with |
@@ -49,7 +50,7 @@ In memory only, cleared when the browser closes: sign-in tokens, passwords and c
 
 Passwords and client secrets are never written to disk or to the operation log.
 
-Files you export (CSV, JSON, ZIP) are saved where you choose and are then under your control.
+Files you export (CSV, JSON, ZIP, DLL, NUPKG) are saved where you choose and are then under your control.
 
 ## Actions that change your browser or environment
 

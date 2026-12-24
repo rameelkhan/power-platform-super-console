@@ -4,9 +4,10 @@ import { normalizeGuid } from '../../utils/guid';
 import { MetadataService } from '../MetadataService';
 import { RecordService } from '../RecordService';
 import { FetchXmlService, escapeXml, withPaging } from '../migration/FetchXmlService';
-import { RunController } from '../migration/MigrationEngine';
+import { RunController, type RunOptions } from '../migration/MigrationEngine';
 import { createTableConfig, newPlan, resequence } from '../migration/MigrationPlanService';
-import type { MigrationPlan, TableConfig } from '../migration/types';
+import type { MigrationPlan, RecordLog, TableConfig } from '../migration/types';
+import { PortalShellRepair } from './PortalShellRepair';
 import { WebFileService, type WebFileStorage } from './PortalAuthoring';
 import { PortalService, prefixed, type PortalModel } from './PortalService';
 
@@ -110,7 +111,22 @@ export function websiteFilterFetchXml(model: PortalModel, def: MoverTableDef, we
 /** What is being moved beyond the tables: the date range and, per table, the exact records the user kept ticked. */
 export interface MoveScope { dates?: DateFilter; allowed?: Map<string, Set<string>> }
 
-export interface FetchedRecord { id: string; name: string; createdon?: string; modifiedon?: string }
+export interface FetchedRecord { id: string; name: string; createdon?: string; modifiedon?: string; /** Names of the records it belongs to, nearest first (same order as `parentLabels`). */ parents?: string[] }
+
+const PARENT_LABEL: Record<string, string> = { entityform: 'Basic form', webformstep: 'Advanced form step', webform: 'Advanced form', weblinkset: 'Web link set' };
+/** Column titles for the parents of a table: advanced form metadata has a step and a form. */
+export const parentLabels = (def: MoverTableDef): string[] => (def.via ?? []).map((v) => PARENT_LABEL[v.table] ?? v.table);
+
+export interface RecordFilter { any?: string; name?: string; parents?: string[]; createdon?: string; modifiedon?: string }
+
+/** Text filter over the columns as shown: `any` looks in every column, the others in their own; all given filters must match. Pure. */
+export function filterRecords(rows: FetchedRecord[], f: RecordFilter): FetchedRecord[] {
+  const has = (value: string | undefined, want: string | undefined) => !want?.trim() || (value ?? '').toLowerCase().includes(want.trim().toLowerCase());
+  const day = (v?: string) => v?.slice(0, 10) ?? '';
+  return rows.filter((r) => has(r.name, f.name) && has(day(r.createdon), f.createdon) && has(day(r.modifiedon), f.modifiedon)
+    && (f.parents ?? []).every((want, i) => has(r.parents?.[i], want))
+    && (!f.any?.trim() || [r.name, day(r.createdon), day(r.modifiedon), ...(r.parents ?? [])].some((v) => has(v, f.any))));
+}
 
 export interface AvailableTable { def: MoverTableDef; logicalName: string; reason?: string }
 
@@ -125,9 +141,11 @@ export interface MoverOptions {
   associations: boolean;
   /** Skip custom plug-ins / flows during the import when the user has the privilege. */
   bypassCustomLogic: boolean;
+  /** mspp_ only: fill records that exist in the target with an id but no data (left by an interrupted import). */
+  fillEmpty: boolean;
 }
 
-export const DEFAULT_MOVER_OPTIONS: MoverOptions = { existing: 'update', applyState: true, fileContents: true, associations: true, bypassCustomLogic: false };
+export const DEFAULT_MOVER_OPTIONS: MoverOptions = { existing: 'update', applyState: true, fileContents: true, associations: true, bypassCustomLogic: false, fillEmpty: true };
 
 export const PortalMover = {
   /** Tables of the model that exist in BOTH environments, in dependency order (one metadata request per environment). */
@@ -160,7 +178,8 @@ export const PortalMover = {
     for (const h of def.via) {
       const parent = prefixed(model, h.table);
       const rels = (await MetadataService.getManyToOne(client, child)).filter((r) => r.ReferencedEntity === parent && r.ReferencingAttribute);
-      const rel = rels.find((r) => r.ReferencingAttribute!.includes(h.table)) ?? rels[0];
+      // The plain lookup (mspp_entityform) before longer variants of it (mspp_entityformforcreate).
+      const rel = rels.filter((r) => r.ReferencingAttribute!.includes(h.table)).sort((a, b) => a.ReferencingAttribute!.length - b.ReferencingAttribute!.length)[0] ?? rels[0];
       if (!rel) return undefined;
       out.push({ lookup: rel.ReferencingAttribute!, table: parent });
       child = parent;
@@ -233,6 +252,36 @@ export const PortalMover = {
   },
 
   /**
+   * Adds the names of the records each row belongs to (basic form metadata → form; advanced form metadata → step → form).
+   * Read from the parent tables themselves, so it does not depend on formatted lookup values, which virtual tables may omit.
+   */
+  async addParents(client: DataverseClient, model: PortalModel, def: MoverTableDef, websiteId: string, rows: FetchedRecord[], signal?: AbortSignal): Promise<FetchedRecord[]> {
+    if (!def.via?.length || !rows.length) return rows;
+    const tableDef = (suffix: string) => MOVER_TABLES.find((d) => d.suffix === suffix)!;
+    const linksOf = async (d: MoverTableDef) => {
+      const hop = d.via?.length ? (await PortalMover.resolveHops(client, model, d))?.[0] : undefined;
+      const primary = (await MetadataService.getEntity(client, prefixed(model, d.suffix))).PrimaryNameAttribute;
+      const f = await PortalMover.fetchXmlFor(client, model, d, websiteId, undefined, [primary, ...(hop ? [hop.lookup] : [])]);
+      const out = new Map<string, { name: string; parent?: string }>();
+      for await (const page of FetchXmlService.pages<Record<string, any>>(client, f.set, f.xml, { pageSize: 1000, signal })) {
+        for (const r of page) out.set(String(r[f.primaryId]).toLowerCase(), { name: String(r[primary] ?? '(no name)'), parent: hop && r[`_${hop.lookup}_value`] ? String(r[`_${hop.lookup}_value`]).toLowerCase() : undefined });
+      }
+      return out;
+    };
+    const levels = await Promise.all([def, ...def.via.map((v) => tableDef(v.table))].map(linksOf));
+    return rows.map((row) => {
+      const parents: string[] = [];
+      let id: string | undefined = levels[0].get(row.id)?.parent;
+      for (let i = 1; i < levels.length; i++) {
+        const p: { name: string; parent?: string } | undefined = id ? levels[i].get(id) : undefined;
+        parents.push(p?.name ?? '');
+        id = p?.parent;
+      }
+      return { ...row, parents };
+    });
+  },
+
+  /**
    * Record count for one table of the website. Reads at most one page of ids (aggregate queries are refused by some
    * environments), so it is fast and never freezes the page; "5,000+" means more than one page.
    */
@@ -272,14 +321,39 @@ export const PortalMover = {
     return { ...plan, tables: resequence(tables) };
   },
 
+  /** Portal-specific engine behaviour: empty records in the target, and children whose parent did not make it. */
+  engineOptions(source: DataverseClient, target: DataverseClient, model: PortalModel, defs: MoverTableDef[], options: MoverOptions, signal?: AbortSignal): Pick<RunOptions, 'adoptHidden' | 'requiredParents'> {
+    return {
+      requiredParents: new Map(defs.filter((d) => d.via?.length).map((d) => [prefixed(model, d.suffix), prefixed(model, d.via![0].table)])),
+      adoptHidden: model === 'mspp' ? (_t, missing) => PortalShellRepair.adopt(source, target, missing, { repair: options.fillEmpty, applyState: options.applyState, signal }) : undefined,
+    };
+  },
+
+  /** What can be known before anything is written: names too long for the target, and empty records that will be filled. */
+  async preflight(target: DataverseClient, model: PortalModel, tables: { def: MoverTableDef; rows: FetchedRecord[] }[]): Promise<{ empty: number; tooLong: { table: string; name: string; max: number }[] }> {
+    const emptyIds = model === 'mspp' ? await PortalShellRepair.emptyIds(target).catch(() => new Set<string>()) : new Set<string>();
+    const tooLong: { table: string; name: string; max: number }[] = [];
+    let empty = 0;
+    for (const { def, rows } of tables) {
+      const table = prefixed(model, def.suffix);
+      const meta = await MetadataService.getEntity(target, table);
+      const max = (await MetadataService.getAttributes(target, table)).find((a) => a.LogicalName === meta.PrimaryNameAttribute)?.MaxLength;
+      for (const r of rows) {
+        if (emptyIds.has(r.id)) empty++;
+        else if (max && r.name.length > max) tooLong.push({ table: def.label, name: r.name, max });
+      }
+    }
+    return { empty, tooLong };
+  },
+
   // ---------------- web file contents ----------------
 
-  async webFileIds(client: DataverseClient, model: PortalModel, websiteId: string, signal?: AbortSignal, scope: MoveScope = {}): Promise<string[]> {
+  async webFileIds(client: DataverseClient, model: PortalModel, websiteId: string, signal?: AbortSignal, scope: MoveScope = {}): Promise<{ id: string; name: string }[]> {
     const def = MOVER_TABLES.find((d) => d.suffix === 'webfile')!;
-    const f = await PortalMover.fetchXmlFor(client, model, def, websiteId, scope.dates);
+    const f = await PortalMover.fetchXmlFor(client, model, def, websiteId, scope.dates, [(await MetadataService.getEntity(client, prefixed(model, 'webfile'))).PrimaryNameAttribute]);
     const allowed = scope.allowed?.get('webfile');
-    const ids: string[] = [];
-    for await (const rows of FetchXmlService.pages<Record<string, any>>(client, f.set, f.xml, { pageSize: 500, signal })) for (const r of rows) { const id = String(r[f.primaryId]).toLowerCase(); if (!allowed || allowed.has(id)) ids.push(id); }
+    const ids: { id: string; name: string }[] = [];
+    for await (const rows of FetchXmlService.pages<Record<string, any>>(client, f.set, f.xml, { pageSize: 500, signal })) for (const r of rows) { const id = String(r[f.primaryId]).toLowerCase(); if (!allowed || allowed.has(id)) ids.push({ id, name: String(r[f.primaryName] ?? id) }); }
     return ids;
   },
 
@@ -288,16 +362,16 @@ export const PortalMover = {
    * the enhanced model keeps it in the web file's file column. Files are moved one at a time (they can be large) and the
    * loop checks for cancel between files.
    */
-  async copyFileContents(source: DataverseClient, target: DataverseClient, model: PortalModel, websiteId: string, controller: RunController, onProgress: (done: number, total: number, name: string) => void, scope: MoveScope = {}): Promise<{ copied: number; failed: { id: string; name: string; error: string }[]; storage: WebFileStorage }> {
+  async copyFileContents(source: DataverseClient, target: DataverseClient, model: PortalModel, websiteId: string, controller: RunController, onProgress: (done: number, total: number, name: string) => void, scope: MoveScope = {}): Promise<{ copied: number; failed: RecordLog[]; storage: WebFileStorage }> {
     const storage = await WebFileService.storage(source, model);
     const ids = await PortalMover.webFileIds(source, model, websiteId, controller.signal, scope);
-    const failed: { id: string; name: string; error: string }[] = [];
+    const failed: RecordLog[] = [];
     let copied = 0;
     let done = 0;
-    for (const id of ids) {
+    for (const { id, name } of ids) {
       if (controller.cancelled) break;
       await controller.checkpoint();
-      onProgress(done, ids.length, id);
+      onProgress(done, ids.length, name);
       try {
         const { items } = await WebFileService.items(source, model, id);
         for (const item of items) {
@@ -310,7 +384,8 @@ export const PortalMover = {
           copied++;
         }
       } catch (e) {
-        failed.push({ id, name: id, error: (e as Error).message });
+        if (controller.cancelled) break;
+        failed.push(failure(prefixed(model, 'webfile'), 'file', id, name, e));
       }
       done++;
       // Yield so progress can render between large downloads.
@@ -323,22 +398,22 @@ export const PortalMover = {
   // ---------------- many-to-many links ----------------
 
   /** Links between moved tables, e.g. web role ↔ table permission. Both ends keep their ids, so the link is re-created by id. */
-  async copyAssociations(source: DataverseClient, target: DataverseClient, model: PortalModel, websiteId: string, defs: MoverTableDef[], controller: RunController, onProgress: (message: string) => void, scope: MoveScope = {}): Promise<{ linked: number; alreadyLinked: number; failed: number; relationships: number }> {
+  async copyAssociations(source: DataverseClient, target: DataverseClient, model: PortalModel, websiteId: string, defs: MoverTableDef[], controller: RunController, onProgress: (message: string) => void, scope: MoveScope = {}): Promise<{ linked: number; alreadyLinked: number; failed: RecordLog[]; relationships: number }> {
     const names = new Set(defs.map((d) => prefixed(model, d.suffix)));
     const seen = new Set<string>();
-    const idsByTable = new Map<string, Set<string>>();
-    const idsOf = async (suffix: string): Promise<Set<string>> => {
+    const idsByTable = new Map<string, Map<string, string>>();
+    const idsOf = async (suffix: string): Promise<Map<string, string>> => {
       const def = MOVER_TABLES.find((d) => d.suffix === suffix)!;
       const logical = prefixed(model, suffix);
       if (idsByTable.has(logical)) return idsByTable.get(logical)!;
-      const f = await PortalMover.fetchXmlFor(source, model, def, websiteId, scope.dates);
+      const f = await PortalMover.fetchXmlFor(source, model, def, websiteId, scope.dates, [(await MetadataService.getEntity(source, logical)).PrimaryNameAttribute]);
       const allowed = scope.allowed?.get(suffix);
-      const set = new Set<string>();
-      for await (const rows of FetchXmlService.pages<Record<string, any>>(source, f.set, f.xml, { pageSize: 1000, signal: controller.signal })) for (const r of rows) { const id = String(r[f.primaryId]).toLowerCase(); if (!allowed || allowed.has(id)) set.add(id); }
+      const set = new Map<string, string>();
+      for await (const rows of FetchXmlService.pages<Record<string, any>>(source, f.set, f.xml, { pageSize: 1000, signal: controller.signal })) for (const r of rows) { const id = String(r[f.primaryId]).toLowerCase(); if (!allowed || allowed.has(id)) set.set(id, String(r[f.primaryName] ?? id)); }
       idsByTable.set(logical, set);
       return set;
     };
-    const stats = { linked: 0, alreadyLinked: 0, failed: 0, relationships: 0 };
+    const stats = { linked: 0, alreadyLinked: 0, failed: [] as RecordLog[], relationships: 0 };
     for (const def of defs) {
       const rels = await MetadataService.getManyToMany(source, prefixed(model, def.suffix));
       for (const rel of rels) {
@@ -348,33 +423,42 @@ export const PortalMover = {
         seen.add(rel.SchemaName);
         stats.relationships++;
         onProgress(`Linking ${rel.SchemaName}…`);
-        const e1 = await MetadataService.getEntity(source, rel.Entity1LogicalName);
-        const e2 = await MetadataService.getEntity(source, rel.Entity2LogicalName);
-        const ids1 = await idsOf(rel.Entity1LogicalName.slice(model.length + 1));
-        const ids2 = await idsOf(rel.Entity2LogicalName.slice(model.length + 1));
-        const intersectSet = await intersectSetName(source, rel.IntersectEntityName);
-        const rows = await source.getAll<Record<string, any>>(`${intersectSet}?$select=${e1.PrimaryIdAttribute},${e2.PrimaryIdAttribute}`, { pageSize: 5000, maxRecords: 200_000, signal: controller.signal });
-        const t1 = await MetadataService.entitySetName(target, rel.Entity1LogicalName);
-        const t2 = await MetadataService.entitySetName(target, rel.Entity2LogicalName);
-        const nav = rel.Entity1NavigationPropertyName ?? rel.SchemaName;
-        for (const row of rows) {
-          if (controller.cancelled) return stats;
-          const a = String(row[e1.PrimaryIdAttribute]).toLowerCase();
-          const b = String(row[e2.PrimaryIdAttribute]).toLowerCase();
-          if (!ids1.has(a) || !ids2.has(b)) continue;
-          try {
-            await target.request({ method: 'POST', path: `${t1}(${a})/${nav}/$ref`, body: { '@odata.id': `${target.env.url}/api/data/${target.env.apiVersion}/${t2}(${b})` }, operation: `Link ${rel.SchemaName}`, noRetry: false });
-            stats.linked++;
-          } catch (e) {
-            if (isAlreadyLinked(e)) stats.alreadyLinked++;
-            else stats.failed++;
+        try {
+          const e1 = await MetadataService.getEntity(source, rel.Entity1LogicalName);
+          const e2 = await MetadataService.getEntity(source, rel.Entity2LogicalName);
+          const ids1 = await idsOf(rel.Entity1LogicalName.slice(model.length + 1));
+          const ids2 = await idsOf(rel.Entity2LogicalName.slice(model.length + 1));
+          const intersectSet = await intersectSetName(source, rel.IntersectEntityName);
+          const rows = await source.getAll<Record<string, any>>(`${intersectSet}?$select=${e1.PrimaryIdAttribute},${e2.PrimaryIdAttribute}`, { pageSize: 5000, maxRecords: 200_000, signal: controller.signal });
+          const t1 = await MetadataService.entitySetName(target, rel.Entity1LogicalName);
+          const t2 = await MetadataService.entitySetName(target, rel.Entity2LogicalName);
+          const nav = rel.Entity1NavigationPropertyName ?? rel.SchemaName;
+          for (const row of rows) {
+            if (controller.cancelled) return stats;
+            const a = String(row[e1.PrimaryIdAttribute]).toLowerCase();
+            const b = String(row[e2.PrimaryIdAttribute]).toLowerCase();
+            if (!ids1.has(a) || !ids2.has(b)) continue;
+            try {
+              await target.request({ method: 'POST', path: `${t1}(${a})/${nav}/$ref`, body: { '@odata.id': `${target.env.url}/api/data/${target.env.apiVersion}/${t2}(${b})` }, operation: `Link ${rel.SchemaName}`, noRetry: false });
+              stats.linked++;
+            } catch (e) {
+              if (isAlreadyLinked(e)) stats.alreadyLinked++;
+              else if (!controller.cancelled) stats.failed.push(failure(rel.Entity1LogicalName, 'link', a, `${ids1.get(a)} ↔ ${ids2.get(b)}`, e, b));
+            }
           }
+        } catch (e) {
+          if (controller.cancelled) return stats;
+          stats.failed.push(failure(rel.Entity1LogicalName, 'link', '', `All links of ${rel.SchemaName}`, e));
         }
       }
     }
     return stats;
   },
 };
+
+function failure(table: string, operation: 'file' | 'link', id: string, name: string, e: unknown, targetId?: string): RecordLog {
+  return { at: new Date().toISOString(), table, sourceId: id, targetId, name, operation, status: 'failed', errorCode: e instanceof DataverseError ? e.code ?? `HTTP ${e.status}` : undefined, errorMessage: (e as Error).message };
+}
 
 function isAlreadyLinked(e: unknown): boolean {
   const msg = `${(e as Error).message ?? ''} ${e instanceof DataverseError ? e.code ?? '' : ''}`;

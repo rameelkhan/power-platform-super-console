@@ -21,6 +21,14 @@
 | Web roles show no table permissions | The links are read from each permission's content (`adx_entitypermission_webrole`), then from the `mspp_entitypermission_webrole` relationship. Neither could be read. Reload the tool and check your privilege to read the `mspp_` (or `adx_`) web role and table permission tables. |
 | User Security Explorer / Users with Table Access load slowly | They read every user, team and role association once. Leave *Include disabled users* off, and wait for the progress message. |
 | "Resource not found for the segment 'teammembershipscollection'" (or teamroles / systemuserroles) | The association tables are exposed under different names in different environments. PPSC now asks the metadata for the name and tries the known spellings; if every one fails, report the environment type. |
+| Site Transfer: "already exists in the target, but … does not show it", or "The given key was not present in the dictionary" in an older log | The target's `powerpagecomponent` table holds empty rows with the same ids (left by an interrupted import), and child records fail with their parent. Run the move again with **Fill empty records left by an earlier import** on, all tables ticked and no date filter. |
+| Site Transfer: "Text is longer than the target allows" | Shorten the name in the source; `mspp_name` usually allows 100 characters. |
+| Site Transfer: "Links between records could not be created" | A web role may lack a table permission or page access rule in the target. Open *Show records* for the names and reason, fix it and move again. |
+| Solution Import Status says "Solution History could not be read" | Your role cannot read `msdyn_solutionhistory`; import jobs are still shown, without versions and queued imports. |
+| Plugin Registration Manager: "This file is not a .NET assembly" | The file is not a .NET DLL or is incomplete. Choose the DLL from the build output, not the `.nupkg` |
+| Plugin Registration Manager: Update is blocked | The dialog says why: another assembly or key, managed, part of a package, or a class with steps is missing from the new DLL |
+| Plugin Assembly Backup: "Dataverse returned no content" | Dataverse does not give out the DLL of some managed assemblies. Get it from the vendor or the solution file |
+| Solution Component Mover: "Copied, still in the source" | The target has the component but it was not removed from the source; the reason is in Details. Nothing is lost |
 | A section disappeared from the sidebar | It is collapsed: click its title or **Expand all** (the arrow icons above the tool list). |
 | Logical names stay after closing PPSC | Toggle again (Alt+Shift+L) or reload the page. Labels are never saved. |
 | Keyboard shortcut does nothing | Check for conflicts at `chrome://extensions/shortcuts`. |
