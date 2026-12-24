@@ -1,6 +1,7 @@
 // Store listing images: opens the built extension (dist/) in headless Chrome or Edge with made-up
 // sample data, captures the real screens and frames them with captions. Writes docs/store/*.png.
 // No Dataverse environment, no network and no user profile is used. Needs Node 22+ and `npm run build` first.
+// `npm run screenshots -- 09 12` makes only the images whose names start with 09 or 12.
 import http from 'node:http';
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -9,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const only = process.argv.slice(2);
 const dist = resolve(root, 'dist');
 const out = resolve(root, 'docs/store');
 const browser = [
@@ -63,10 +65,115 @@ function sample() {
     PicklistAttributeMetadata: [{ LogicalName: 'industrycode', DisplayName: L('Industry'), OptionSet: { Options: [option(6, 'Construction'), option(7, 'Consulting'), option(8, 'Energy')] } }],
     BooleanAttributeMetadata: [{ LogicalName: 'creditonhold', DisplayName: L('Credit Hold'), OptionSet: { TrueOption: option(1, 'Yes'), FalseOption: option(0, 'No') } }],
   };
+  // Second environment and Power Pages tables: only for the tools that use them, so the other images stay as they are.
+  const toolId = new URLSearchParams(location.hash.slice(1)).get('tool');
+  const uat = { ...env, id: 'https://contoso-uat.crm.dynamics.com', url: 'https://contoso-uat.crm.dynamics.com', name: 'Contoso UAT', type: 'UAT', color: '#f59e0b' };
+  const twoEnvs = toolId === 'portal-mover' || toolId === 'data-migrator';
+  const portal = {
+    website: ['Website', ['Contoso Permits Portal']],
+    websitelanguage: ['Website Language', ['English', 'Arabic']],
+    webtemplate: ['Web Template', ['Breadcrumbs', 'Footer', 'Header', 'Home', 'Inspection Booking', 'Permit Card', 'Permit Details', 'Permit List', 'Search Results', 'Supplier Profile']],
+    pagetemplate: ['Page Template', ['Home', 'Permit Details', 'Permit List', 'Profile', 'Search']],
+    webpage: ['Web Page', ['Home', 'Permits', 'Permit Details', 'New Permit', 'Inspections', 'Book an Inspection', 'Suppliers', 'Contact Us', 'Profile', 'Search', 'Access Denied', 'Page Not Found']],
+    webfile: ['Web File', ['contoso.css', 'favicon.ico', 'hero.jpg', 'logo.svg', 'permits.js', 'portal.js']],
+    contentsnippet: ['Content Snippet', ['Browser Title Suffix', 'Footer', 'Home/Welcome', 'Permits/Empty', 'Permits/Help', 'Profile/Intro', 'Search/Title']],
+    sitesetting: ['Site Setting', ['Authentication/Registration/Enabled', 'Header/OutputCache/Enabled', 'Search/Enabled', 'Webapi/new_permit/enabled', 'Webapi/new_permit/fields']],
+    weblinkset: ['Web Link Set', ['Footer', 'Primary Navigation']],
+    weblink: ['Web Link', ['Home', 'Permits', 'Inspections', 'Suppliers', 'Contact Us']],
+    sitemarker: ['Site Marker', ['Home', 'Login', 'Permit Details', 'Permits', 'Profile']],
+    entityform: ['Basic Form', ['Book an Inspection', 'New Permit', 'Profile']],
+    entitylist: ['List', ['My Inspections', 'My Permits']],
+    webrole: ['Web Role', ['Administrators', 'Anonymous Users', 'Authenticated Users', 'Permit Officers']],
+    entitypermission: ['Table Permission', ['Inspection: own', 'Permit: account', 'Permit: officer', 'Supplier: read']],
+    webpageaccesscontrolrule: ['Page Access Rule', ['Officers only', 'Signed-in visitors']],
+  };
+  if (toolId?.startsWith('portal-')) Object.entries(portal).forEach(([n, [d]], i) => entities.push({ ...ent(`mspp_${n}`, d, `${d}s`, true, 70 + i), PrimaryNameAttribute: 'mspp_name', EntitySetName: `mspp_${n}s` }));
+  const liquid = `{% fetchxml permits %}
+<fetch count="12">
+  <entity name="new_permit">
+    <attribute name="new_name" />
+    <attribute name="new_status" />
+    <attribute name="new_expireson" />
+    <filter>
+      <condition attribute="new_account" operator="eq" value="{{ user.parentcustomerid.id }}" />
+    </filter>
+    <order attribute="new_expireson" />
+  </entity>
+</fetch>
+{% endfetchxml %}
+
+<section class="permits" aria-labelledby="permits-title">
+  <h1 id="permits-title">{{ page.title | escape }}</h1>
+  {% if permits.results.entities.size > 0 %}
+    <div class="permit-grid">
+      {% for permit in permits.results.entities %}
+        {% include 'Permit Card' permit: permit %}
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="empty">{{ snippets["Permits/Empty"] | default: "No permits yet." }}</p>
+  {% endif %}
+</section>
+`;
+  const portalRows = Object.fromEntries(Object.entries(portal).map(([n, [, names]], k) => [n, names.map((name, i) => ({ '@odata.etag': 'W/"1"', [`mspp_${n}id`]: g(20000 + k * 100 + i), mspp_name: name, mspp_source: liquid, ...(n === 'webtemplate' ? { mspp_mimetype: 'text/html' } : {}), mspp_createdon: `2026-0${(i % 5) + 3}-1${i % 9}T08:00:00Z`, mspp_modifiedon: `2026-12-${String(20 - i).padStart(2, '0')}T09:30:00Z` }))]));
+  const portalAttributes = (n) => [at(`mspp_${n}id`, 'Id', 'Uniqueidentifier', { IsPrimaryId: true }), at('mspp_name', 'Name', 'String', { IsPrimaryName: true }), at('mspp_websiteid', 'Website', 'Lookup'), at('mspp_createdon', 'Created On', 'DateTime'), at('mspp_modifiedon', 'Modified On', 'DateTime'),
+    ...({ webtemplate: ['mspp_source', 'mspp_mimetype'], webpage: ['mspp_copy', 'mspp_customcss', 'mspp_customjavascript'], contentsnippet: ['mspp_value'], sitesetting: ['mspp_value'], entityform: ['mspp_registerstartupscript'], entitylist: ['mspp_registerstartupscript'] }[n] ?? []).map((c) => at(c, c, 'Memo'))];
+  // Data Migrator: each table has its own columns.
+  const migrated = {
+    contact: [at('contactid', 'Contact', 'Uniqueidentifier', { IsPrimaryId: true }), at('fullname', 'Full Name', 'String', { IsPrimaryName: true }), at('emailaddress1', 'Email', 'String'), at('parentcustomerid', 'Company Name', 'Customer', { Targets: ['account'] }), at('ownerid', 'Owner', 'Owner', { Targets: ['systemuser', 'team'] })],
+    new_project: [at('new_projectid', 'Project', 'Uniqueidentifier', { IsPrimaryId: true }), at('new_name', 'Name', 'String', { IsPrimaryName: true }), at('new_customer', 'Customer', 'Lookup', { Targets: ['account'] }), at('new_sitecontact', 'Site Contact', 'Lookup', { Targets: ['contact'] }), at('new_supplier', 'Main Supplier', 'Lookup', { Targets: ['new_supplier'] }), at('new_parentproject', 'Parent Project', 'Lookup', { Targets: ['new_project'] }), at('new_budget', 'Budget', 'Money'), at('new_startdate', 'Start Date', 'DateTime'), at('ownerid', 'Owner', 'Owner', { Targets: ['systemuser', 'team'] })],
+  };
+  // Plug-ins, processes, flows, form scripts and Custom APIs.
+  const assembly = (i, name, version, on) => ({ pluginassemblyid: g(3000 + i), name, version, culture: 'neutral', publickeytoken: 'a1f4c2d97b3e6058', isolationmode: 2, sourcetype: 0, ismanaged: false, modifiedon: on });
+  const assemblies = [assembly(1, 'Contoso.Core.Plugins', '1.4.0.0', '2026-12-18T10:15:00Z'), assembly(2, 'Contoso.Integration.Plugins', '1.2.0.0', '2026-12-10T08:40:00Z'), assembly(3, 'Contoso.Permits.Plugins', '2.0.0.0', '2026-12-04T13:05:00Z'), assembly(4, 'Contoso.Workflow.Activities', '1.1.0.0', '2026-11-20T09:25:00Z')];
+  const type = (i, typename, asm = 1) => ({ plugintypeid: g(3100 + i), typename, friendlyname: typename, isworkflowactivity: false, ismanaged: false, _pluginassemblyid_value: g(3000 + asm) });
+  const types = [type(1, 'Contoso.Core.Plugins.AccountNumbering'), type(2, 'Contoso.Core.Plugins.AccountValidation'), type(3, 'Contoso.Core.Plugins.ProjectBudgetCheck'), type(4, 'Contoso.Integration.Plugins.SendAccountToErp', 2)];
+  const step = (i, t, message, table, stage, mode, rank, columns, on = true) => ({ sdkmessageprocessingstepid: g(3200 + i), name: `${types[t - 1].typename}: ${message} of ${table}`, stage, mode, rank, filteringattributes: columns, statecode: on ? 0 : 1, supporteddeployment: 0, ismanaged: false, asyncautodelete: mode === 1, _plugintypeid_value: g(3100 + t), _sdkmessageid_value: g(3300 + i), _sdkmessagefilterid_value: g(3400 + i), sdkmessageid: { name: message }, sdkmessagefilterid: { primaryobjecttypecode: table, secondaryobjecttypecode: 'none' } });
+  const steps = [step(1, 1, 'Create', 'account', 20, 0, 1, null), step(2, 2, 'Create', 'account', 10, 0, 1, null), step(3, 2, 'Update', 'account', 20, 0, 1, 'name,creditonhold,revenue'), step(4, 3, 'Update', 'new_project', 40, 0, 10, 'new_budget'), step(5, 4, 'Update', 'account', 40, 1, 20, 'name,telephone1,address1_city')];
+  const image = (i, s, name, imagetype, columns) => ({ sdkmessageprocessingstepimageid: g(3500 + i), name, entityalias: name, imagetype, attributes: columns, messagepropertyname: 'Target', _sdkmessageprocessingstepid_value: g(3200 + s) });
+  const images = [image(1, 3, 'PreImage', 0, 'name,creditonhold,revenue'), image(2, 4, 'PostImage', 1, 'new_budget,new_customer')];
+  const owner = { _ownerid_value: g(400), [`_ownerid_value${F}`]: 'Alex Morgan', ismanaged: false, modifiedon: '2026-12-12T09:00:00Z' };
+  const processes = [{ workflowid: g(3601), name: 'Account: set credit review date', category: 0, mode: 0, statecode: 1, statuscode: 2, scope: 4, triggeroncreate: false, triggerondelete: false, triggeronupdateattributelist: 'creditonhold', primaryentity: 'account', ...owner }, { workflowid: g(3602), name: 'Account: lock name after approval', category: 2, mode: 0, statecode: 1, statuscode: 2, scope: 4, primaryentity: 'account', ...owner }];
+  const flow = (i, name, message, columns) => ({ workflowid: g(3700 + i), name, statecode: 1, ...owner, clientdata: JSON.stringify({ properties: { connectionReferences: {}, definition: { triggers: { t: { inputs: { parameters: { 'subscriptionRequest/entityname': 'account', 'subscriptionRequest/message': message, 'subscriptionRequest/scope': 4, 'subscriptionRequest/filteringattributes': columns } } } }, actions: {} } } }) });
+  const flows = [flow(1, 'Notify finance about credit hold', 3, 'creditonhold'), flow(2, 'Welcome new customer', 1, '')];
+  const formxml = '<form><formLibraries><Library name="new_/scripts/account.js" /></formLibraries><events><event name="onload"><Handlers><Handler functionName="Contoso.Account.onLoad" libraryName="new_/scripts/account.js" enabled="true" passExecutionContext="true" /></Handlers></event><event name="onchange" attribute="creditonhold"><Handlers><Handler functionName="Contoso.Account.onCreditHoldChange" libraryName="new_/scripts/account.js" enabled="true" passExecutionContext="true" /></Handlers></event></events></form>';
+  const customApis = [{ customapiid: g(3801), uniquename: 'new_RecalculateAccountRating', name: 'Recalculate account rating', displayname: 'Recalculate account rating', boundentitylogicalname: 'account', bindingtype: 1, isfunction: false, isprivate: false, statecode: 0 }];
+  const automation = (p) => {
+    const byId = (rows, ...columns) => rows.filter((r) => columns.some((c) => r[c] && p.includes(`${c} eq ${r[c]}`)));
+    if (p.startsWith('pluginassemblies')) return p.includes('$filter') ? byId(assemblies, 'pluginassemblyid') : assemblies;
+    if (p.startsWith('plugintypes')) return byId(types, 'plugintypeid', '_pluginassemblyid_value');
+    if (p.startsWith('sdkmessageprocessingsteps?')) return p.includes('primaryobjecttypecode eq') ? steps.filter((x) => p.includes(`primaryobjecttypecode eq '${x.sdkmessagefilterid.primaryobjecttypecode}'`)) : byId(steps, '_plugintypeid_value');
+    if (p.startsWith('sdkmessageprocessingstepimages')) return byId(images, '_sdkmessageprocessingstepid_value');
+    if (p.startsWith('workflows')) return p.includes('category eq 5') ? flows : processes;
+    if (p.startsWith('systemforms')) return [{ formid: g(3900), name: 'Account main form', type: 2, formxml, formactivationstate: 1 }];
+    if (p.startsWith('customapis?')) return customApis;
+    return undefined;
+  };
   const nav = (table, column, target, name) => ({ SchemaName: name, ReferencedEntity: target, ReferencedAttribute: `${target}id`, ReferencingEntity: table, ReferencingAttribute: column, ReferencingEntityNavigationPropertyName: column });
   const answer = (request) => {
     const p = decodeURIComponent(request.url).split(/\/api\/data\/v[\d.]+\//)[1] ?? '';
     const cast = p.match(/Microsoft\.Dynamics\.CRM\.(\w+)/)?.[1];
+    const isUat = request.url.startsWith(uat.url);
+    const named = p.match(/mspp_([a-z]+)/)?.[1];
+    const portalTable = portal[named] ? named : named?.replace(/s$/, '');
+    if (portalTable && portal[portalTable]) {
+      const full = `mspp_${portalTable}`;
+      if (p.startsWith('EntityDefinitions(')) return { value: cast ? [] : p.includes('/ManyToOneRelationships') ? (portalTable === 'weblink' ? [nav(full, 'mspp_weblinksetid', 'mspp_weblinkset', 'mspp_weblinkset_weblink')] : []) : p.includes('/Attributes') ? portalAttributes(portalTable) : [] };
+      const rows = portalRows[portalTable];
+      return p.startsWith(`${full}s(`) ? rows.find((r) => p.includes(r[`${full}id`])) : { value: rows };
+    }
+    if (twoEnvs) {
+      if (p.startsWith('WhoAmI')) return { UserId: g(400), BusinessUnitId: g(600), OrganizationId: g(isUat ? 910 : 900) };
+      if (p.startsWith('organizations')) return { value: [{ languagecode: 1033, name: isUat ? 'Contoso UAT' : 'Contoso DEV' }] };
+      if (p.startsWith('RetrieveVersion')) return { Version: '9.2.26121.00170' };
+      const table = Object.keys(migrated).find((t) => p.startsWith(`EntityDefinitions(LogicalName='${t}')/Attributes`));
+      if (table) return { value: cast === 'LookupAttributeMetadata' ? migrated[table].filter((a) => a.Targets).map((a) => ({ LogicalName: a.LogicalName, Targets: a.Targets })) : cast ? [] : migrated[table] };
+    }
+    if (toolId === 'plugin-registration' || toolId === 'table-automation') {
+      const rows = automation(p);
+      if (rows) return { value: rows };
+      if (p.includes('/OneToManyRelationships')) return { value: [nav('contact', 'parentcustomerid', 'account', 'contact_customer_accounts'), nav('new_project', 'new_customer', 'account', 'new_account_project'), nav('new_permit', 'new_account', 'account', 'new_account_permit')] };
+    }
     if (p.startsWith('WhoAmI')) return { UserId: g(400), BusinessUnitId: g(600), OrganizationId: g(900) };
     if (p.startsWith('EntityDefinitions?')) return { value: entities };
     if (p.startsWith('EntityDefinitions(')) {
@@ -103,7 +210,7 @@ function sample() {
   const context = { tabId: 1, url: `${url}/main.aspx`, origin: url, isCrmPage: true, hasXrm: true, pageType: 'entityrecord', entityName: 'account', recordId: g(1) };
   const ok = (data) => ({ ok: true, data });
   const api = {
-    storage: { local: area({ 'ppsc.environments': [env], 'ppsc.activeEnvironmentId': url }), session: area({}), onChanged: { addListener: (l) => listeners.push(l), removeListener() {} } },
+    storage: { local: area({ 'ppsc.environments': twoEnvs ? [env, uat] : [env], 'ppsc.activeEnvironmentId': url }), session: area({}), onChanged: { addListener: (l) => listeners.push(l), removeListener() {} } },
     tabs: { async query() { return []; }, async create() {}, async getCurrent() { return { id: 1 }; }, onUpdated: event, onActivated: event, onRemoved: event },
     windows: { async getCurrent() { return { id: 1 }; } }, permissions: { async contains() { return true; } }, commands: { async getAll() { return []; } }, identity: { getRedirectURL: () => '' },
     runtime: {
@@ -166,8 +273,9 @@ const HELPERS = `
   window.$has = (t) => $vis('body *').some((e) => e.childElementCount === 0 && e.textContent.includes(t));
   window.$btn = (t) => $vis('button,[role=tab]').findLast((b) => (b.getAttribute('aria-label') ?? b.textContent.trim()).startsWith(t));
   window.$click = (t) => { const b = $btn(t); if (!b || b.disabled) throw new Error('No enabled button: ' + t); b.click(); };
+  window.$pick = (label, value) => { const e = $vis('select').find((x) => (x.getAttribute('aria-label') ?? x.closest('label')?.textContent ?? x.parentElement.textContent).startsWith(label)); const o = [...(e?.options ?? [])].find((x) => x.text.includes(value)); if (!o) throw new Error('No option ' + value + ' in ' + label); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(e, o.value); e.dispatchEvent(new Event('change', { bubbles: true })); };
   window.$row = (t) => $vis('tr').find((r) => r.innerText.includes(t));
-  window.$box = (e) => { if (!e) throw new Error('Marker target missing'); const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; };`;
+  window.$box = (e) => { const r = [].concat(e).map((x) => { if (!x) throw new Error('Marker target missing'); return x.getBoundingClientRect(); }); const x = Math.min(...r.map((b) => b.left)), y = Math.min(...r.map((b) => b.top)); return { x, y, w: Math.max(...r.map((b) => b.right)) - x, h: Math.max(...r.map((b) => b.bottom)) - y }; };`;
 const has = (t) => until(`$has(${JSON.stringify(t)})`, t);
 const click = async (t) => { await js(`$click(${JSON.stringify(t)})`); await sleep(250); };
 const open = async (path, width, height, scale) => {
@@ -189,7 +297,7 @@ const APP = { w: 1200, h: 610 };
 const RECORD = '7c1e4a90-5b2d-4f36-9a10-000000000001';
 const SQL = 'SELECT name, address1_city, revenue, numberofemployees, primarycontactid\nFROM account\nWHERE revenue > 1000000\nORDER BY revenue DESC';
 
-/** `points[].at` is a page expression for the element the numbered marker belongs to. */
+/** `points[].at` is a page expression for the element (or list of elements) the numbered marker belongs to. */
 const scenes = [
   {
     file: '01-console', title: 'Everything Dataverse. One powerful console.',
@@ -201,7 +309,7 @@ const scenes = [
     run: async () => { await open('console.html', APP.w, APP.h); await has('Impersonation Manager'); },
   },
   {
-    file: '05-record-workbench', title: 'Inspect and edit every column of a record',
+    file: '11-record-workbench', title: 'Inspect and edit every column of a record',
     points: [
       { t: 'Any table, any record', d: 'Use the record open in your tab, or enter a table and ID.', at: `$btn('Retrieve all attributes')` },
       { t: 'The right editor per type', d: 'Lookups, choices, dates and money are edited from metadata.', at: `$row('address1_city')` },
@@ -210,7 +318,7 @@ const scenes = [
     run: async () => { await tool('all-attributes', { entity: 'account', id: RECORD }); await has('address1_city'); },
   },
   {
-    file: '04-sql-query', title: 'Query Dataverse with the SQL you already know',
+    file: '03-sql-query', title: 'Query Dataverse with the SQL you already know',
     points: [
       { t: 'Write SQL', d: 'With highlighting and formatting. PPSC translates it to FetchXML.', at: `$vis('.monaco-editor')[0]` },
       { t: 'Convert it', d: 'See the generated FetchXML and Web API call, ready to reuse.', at: `$btn('Convert to FetchXML')` },
@@ -219,7 +327,7 @@ const scenes = [
     run: async () => { await tool('sql-query', { sql: SQL }); await until(`$vis('.monaco-editor .view-line').length >= 4`, 'SQL editor'); await click('Execute'); await has('Northwind Traders'); },
   },
   {
-    file: '03-impersonation', title: 'Test what another user can see',
+    file: '12-impersonation', title: 'Test what another user can see',
     points: [
       { t: 'Search users', d: 'Find a person by name, email or ID and check their status.', at: `$vis('input').find((i) => i.placeholder.startsWith('Name, email'))` },
       { t: 'Check before you switch', d: 'Review the business unit, security roles and teams first.', at: `$vis('body *').find((e) => e.childElementCount === 0 && e.textContent.includes('Salesperson'))`, right: true },
@@ -246,13 +354,71 @@ const scenes = [
     run: async () => { await tool('table-icons', {}, 0.88); await has('new_workorder'); await js(`$row('new_workorder').querySelector('input').click()`); await sleep(150); await click('Choose icon'); await click('clipboard'); },
   },
   {
-    file: '06-modern-theme', zoom: 0.88, title: 'Design a modern theme and preview it live',
+    file: '10-modern-theme', zoom: 0.88, title: 'Design a modern theme and preview it live',
     points: [
       { t: 'Start from your colour', d: 'Set the base colour, font, logo and app header.', at: `$vis('input[type=color]')[0].parentElement.parentElement`, right: true },
       { t: 'Preview as you edit', d: 'See an approximate header, form and full colour palette.', at: `$vis('body *').find((e) => e.childElementCount === 0 && e.textContent.startsWith('Preview (approximate'))` },
       { t: 'Apply where you want', d: 'Use it for the whole environment or only one app.', at: `$vis('select').find((e) => e.innerText.includes('Whole environment'))` },
     ],
     run: async () => { await tool('modern-theme', {}, 0.88); await has('new_/themes/contoso_green.xml'); await click('open'); await until(`document.body.innerText.includes('Editing new_/themes')`, 'theme opened'); },
+  },
+  {
+    file: '09-power-pages-code-studio', title: 'Edit Power Pages code in a real code editor',
+    points: [
+      { t: 'All site code in one place', d: 'Templates, pages, files, snippets, scripts and site settings.', at: `$vis('select[aria-label="Component type"]')[0]`, right: true },
+      { t: 'Find and open', d: 'Search the list, or add a new item to the website.', at: `$vis('button').find((b) => b.textContent.startsWith('Permit List')).parentElement`, right: true },
+      { t: 'Write Liquid with help', d: 'Highlighting and IntelliSense for Liquid, FetchXML and your site.', at: `$vis('.monaco-editor')[0]`, right: true },
+    ],
+    run: async () => { await tool('portal-editor'); await has('Permit List'); await js(`$vis('button').find((b) => b.textContent.startsWith('Permit List')).click()`); await until(`$vis('.monaco-editor .view-line').length > 10`, 'template editor'); await js(`$vis('button').find((b) => b.textContent.startsWith('Permit List')).scrollIntoView({ block: 'center' })`); await sleep(800); },
+  },
+  {
+    file: '05-power-pages-site-transfer', zoom: 0.8, title: 'Move a Power Pages site between environments',
+    points: [
+      { t: 'Choose what to move', d: 'Tick tables by group. Each one shows its record count.', at: `$vis('[data-testid="table-list"]')[0]` },
+      { t: 'Review every record', d: 'Filter by date or name and untick what should stay behind.', at: `$vis('[data-testid="record-list"]')[0]`, right: true },
+      { t: 'Move with the same ids', d: 'Known problems are shown first. Nothing in the target is deleted.', at: `$btn('Move ~')` },
+    ],
+    run: async () => {
+      await tool('portal-mover', {}, 0.8); await has('Saved environment');
+      await js(`$pick('Source environment', 'Current')`); await js(`$pick('Target environment', 'Contoso UAT')`);
+      await until(`!$btn('Continue').disabled`, 'both connections'); await click('Continue'); await has('Web templates');
+      await until(`!$vis('[data-testid="table-list"] .animate-spin').length`, 'record counts');
+      await js(`$vis('[data-testid="table-list"] button').find((b) => b.textContent === 'Web templates').click()`); await has('Permit Card');
+    },
+  },
+  {
+    file: '02-plugin-registration-manager', zoom: 0.9, title: 'Register and manage plug-ins in the browser',
+    points: [
+      { t: 'Register or update a DLL', d: 'Its plug-in classes are read on your computer first.', at: `$btn('Register assembly')`, right: true },
+      { t: 'See what runs and when', d: 'Message, table, stage, order, filtering columns and images.', at: `$vis('section[aria-label="Contoso.Core.Plugins.AccountValidation"]')[0]` },
+      { t: 'Manage every step', d: 'Add, edit, copy, enable, disable or unregister it.', at: `['Add image', 'Unregister step'].map((t) => $vis('button[aria-label="' + t + '"]')[0])`, right: true },
+    ],
+    run: async () => { await tool('plugin-registration', {}, 0.9); await has('Contoso.Core.Plugins'); await js(`$vis('button').find((b) => b.innerText.startsWith('Contoso.Core.Plugins')).click()`); await has('AccountValidation'); },
+  },
+  {
+    file: '06-data-migrator', zoom: 0.9, title: 'Migrate records and keep their relationships',
+    points: [
+      { t: 'Eleven guided steps', d: 'From connections and columns to a dry run and a full report.', at: `$vis('nav[aria-label="Migration steps"]')[0]` },
+      { t: 'Direct or through JSON', d: 'Copy between environments, or export a file and import it later.', at: `$vis('body *').findLast((e) => e.childElementCount === 0 && e.textContent === 'Direct migration').parentElement` },
+      { t: 'Lookups that still match', d: 'Match by ID, name, column or alternate key, for each lookup.', at: `$row('new_sitecontact').closest('table')`, right: true },
+    ],
+    run: async () => {
+      await tool('data-migrator', {}, 0.9); await has('Source & target');
+      await js(`$pick('Saved environment', 'Contoso UAT')`); await until(`$vis('body *').filter((e) => e.textContent === 'Connected').length >= 2`, 'both connections');
+      await click('3Tables'); await has('new_project');
+      for (const t of ['account', 'contact', 'new_project']) { await js(`$vis('label').find((l) => l.querySelector('code')?.textContent === '${t}').querySelector('input').click()`); await sleep(150); }
+      await click('Add (3)'); await has('Migration plan (3)');
+      await click('6Lookup mapping'); await js(`$vis('button').find((b) => b.textContent.startsWith('3.')).click()`); await has('new_sitecontact');
+    },
+  },
+  {
+    file: '04-table-automation-explorer', zoom: 0.8, title: 'See everything that runs on a table',
+    points: [
+      { t: 'Every kind of automation', d: 'Plug-ins, processes, flows, form scripts and Custom APIs.', at: `['All 18', 'Relationship'].map((t) => $vis('button').findLast((b) => b.textContent.trim() === t))` },
+      { t: 'All in one list', d: 'Search, open, copy or export what acts on the table.', at: `$row('SendAccountToErp')` },
+      { t: 'Follow the dependencies', d: 'Trace a column, or see how the components connect in a graph.', at: `['Field dependencies', 'Graph'].map($btn)`, right: true },
+    ],
+    run: async () => { await tool('table-automation', { entity: 'account' }, 0.8); await click('Explore'); await has('Loaded sources:'); await click('Load all remaining'); await has('SendAccountToErp'); await sleep(500); },
   },
 ];
 
@@ -282,7 +448,7 @@ try {
   await send('Page.enable');
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `if (location.protocol === 'http:') (${sample})()` });
   const shots = {};
-  for (const s of scenes) {
+  for (const s of scenes.filter((x) => !only.length || only.some((o) => x.file.startsWith(o)))) {
     try {
       await s.run();
       await js('document.activeElement?.blur()');
@@ -302,30 +468,32 @@ try {
     } catch (e) { throw new Error(`${s.file}: ${e.message}`); }
   }
 
-  // Toolbar popup: the main view next to one of its quick tools.
-  const P = { w: 400, h: 700 };
-  await open('popup.html?detached=1', P.w, P.h);
-  await has('Alex Morgan');
-  const popup = await capture();
-  await click('All IDs');
-  await sleep(500);
-  const panel = await capture();
-  const pop = (img, left) => `<div class="shot" style="left:${left}px;top:50px;width:${P.w}px;height:${P.h}px;border-radius:10px"><img src="data:image/png;base64,${img}"></div>`;
-  await page(1280, 800, `<div style="position:absolute;left:40px;top:50px;width:350px;height:700px;display:flex;flex-direction:column">${BRAND}
-    <h1 style="font-size:38px;line-height:46px;margin:56px 0 36px">Quick actions on the record you have open</h1><div style="display:grid;gap:26px">${[
-    { t: 'Context first', d: 'Environment, signed-in user and current record at a glance.' },
-    { t: 'Your favourites on top', d: 'Star the tools you use most. All others stay one scroll away.' },
-    { t: 'Copy what you need', d: 'Record ID, table names and URLs without leaving the page.' }].map(point).join('')}</div></div>${pop(popup, 420)}${pop(panel, 840)}`);
-  save('02-popup', await capture());
+  if (!only.length) {
+    // Toolbar popup: the main view next to one of its quick tools.
+    const P = { w: 400, h: 700 };
+    await open('popup.html?detached=1', P.w, P.h);
+    await has('Alex Morgan');
+    const popup = await capture();
+    await click('All IDs');
+    await sleep(500);
+    const panel = await capture();
+    const pop = (img, left) => `<div class="shot" style="left:${left}px;top:50px;width:${P.w}px;height:${P.h}px;border-radius:10px"><img src="data:image/png;base64,${img}"></div>`;
+    await page(1280, 800, `<div style="position:absolute;left:40px;top:50px;width:350px;height:700px;display:flex;flex-direction:column">${BRAND}
+      <h1 style="font-size:38px;line-height:46px;margin:56px 0 36px">Quick actions on the record you have open</h1><div style="display:grid;gap:26px">${[
+      { t: 'Context first', d: 'Environment, signed-in user and current record at a glance.' },
+      { t: 'Your favourites on top', d: 'Star the tools you use most. All others stay one scroll away.' },
+      { t: 'Copy what you need', d: 'Record ID, table names and URLs without leaving the page.' }].map(point).join('')}</div></div>${pop(popup, 420)}${pop(panel, 840)}`);
+    save('13-popup', await capture());
 
-  await page(440, 280, `<div style="height:280px;padding:36px 32px;display:flex;flex-direction:column;justify-content:space-between"><div style="width:76px">${LOGO}</div><div><h1 style="font-size:31px;line-height:36px">Power Platform<br>Super Console</h1><p style="font-size:17px;margin-top:8px;color:#36404f">The Dataverse toolkit for your browser</p></div></div>`);
-  save('promo-small-440x280', await capture());
-  await page(1400, 560, `<div style="position:absolute;left:72px;top:0;width:470px;height:560px;display:flex;flex-direction:column;justify-content:center"><div style="width:92px">${LOGO}</div><h1 style="font-size:50px;line-height:56px;margin:32px 0 16px">Power Platform Super Console</h1><p style="font-size:22px;line-height:31px;color:#36404f">Everything Dataverse and Dynamics 365 developers and admins need, in one place</p></div>
-    <div class="shot" style="left:600px;top:64px;width:${APP.w}px;height:${APP.h}px;border-radius:10px"><img src="data:image/png;base64,${shots['01-console']}"></div>`);
-  save('promo-large-1400x560', await capture());
-  await page(300, 300, `<style>body{background:transparent}</style><div style="width:300px;height:300px">${LOGO}</div>`);
-  await send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
-  save('logo-300x300', await capture());
+    await page(440, 280, `<div style="height:280px;padding:36px 32px;display:flex;flex-direction:column;justify-content:space-between"><div style="width:76px">${LOGO}</div><div><h1 style="font-size:31px;line-height:36px">Power Platform<br>Super Console</h1><p style="font-size:17px;margin-top:8px;color:#36404f">The Dataverse toolkit for your browser</p></div></div>`);
+    save('promo-small-440x280', await capture());
+    await page(1400, 560, `<div style="position:absolute;left:72px;top:0;width:470px;height:560px;display:flex;flex-direction:column;justify-content:center"><div style="width:92px">${LOGO}</div><h1 style="font-size:50px;line-height:56px;margin:32px 0 16px">Power Platform Super Console</h1><p style="font-size:22px;line-height:31px;color:#36404f">Everything Dataverse and Dynamics 365 developers and admins need, in one place</p></div>
+      <div class="shot" style="left:600px;top:64px;width:${APP.w}px;height:${APP.h}px;border-radius:10px"><img src="data:image/png;base64,${shots['01-console']}"></div>`);
+    save('promo-large-1400x560', await capture());
+    await page(300, 300, `<style>body{background:transparent}</style><div style="width:300px;height:300px">${LOGO}</div>`);
+    await send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
+    save('logo-300x300', await capture());
+  }
 } catch (e) {
   console.error(e.message);
   const debug = resolve(tmpdir(), 'ppsc-store-failure.png');

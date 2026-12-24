@@ -105,9 +105,28 @@ PPSC detects an environment from the CRM tabs you open (organization, version, s
 - **Previews before writes.** Anything that changes many records (role assignment, translations, migrations, site transfer, user settings) shows a preview or summary first.
 - **Verification.** After changing metadata (translations, auditing, polymorphic lookups) PPSC re-reads the result and only says *done* when it is confirmed. If something is not confirmed, it tells you which item.
 - **Nothing hidden.** Every request PPSC makes is written to the **Operation Log** (status, identity, time). Secrets are never logged.
-- **Your session, your rights.** PPSC runs requests through a signed-in tab of the same environment, so Dataverse applies your security roles. It never bypasses field security, plug-ins or validation.
+- **Your session, your rights.** PPSC runs requests through a signed-in tab of the same environment, so Dataverse applies your security roles, column security, plug-ins and validation. See [Security roles and permissions](#23-security-roles-and-permissions).
 
-## 2.3 Impersonation
+## 2.3 Security roles and permissions
+
+PPSC has no permissions of its own. **Dataverse checks the security role on every request**, so you can only read, create, update or delete what your account could anyway. If a privilege is missing, Dataverse rejects the request and PPSC shows the error.
+
+Whose permissions apply depends on how you connect:
+
+| Situation | Whose permissions apply |
+|---|---|
+| Normal use, or Entra sign-in | The signed-in user's |
+| [Impersonation](#24-impersonation) | The impersonated user's, limited to what you are also allowed to do |
+| [Connection string](#connection-strings-temporary-connections) (for example Site Transfer, Data Migrator, copying document templates) | The account or app in the connection string, **not yours** |
+
+- **Connection strings.** If the account is a System Administrator, anyone using that connection has administrator rights in that environment. Use an account with only the roles it needs.
+- **GOD Mode** only shows and unlocks fields on your screen. Dataverse still checks your permissions when you save, but rules that exist only on the form, such as hidden or read-only fields, are bypassed.
+- **Bypass custom business logic** is optional and off by default. It skips plug-ins and workflows, not security roles, and Dataverse allows it only for users with the bypass privilege (System Administrators have it by default).
+- **Admin tools** can be opened by anyone, but Dataverse rejects changes from users without the needed role. See [Privileges that unlock features](#62-privileges-that-unlock-features).
+
+Read-only mode and production confirmations help prevent mistakes; the security roles are the actual protection. To check your own setup, sign in to a DEV environment as a user with a limited role and try to edit a record they cannot change: Dataverse refuses it.
+
+## 2.4 Impersonation
 
 **Impersonation Manager** lets you run PPSC's own requests *as another user* (using the `CallerObjectId` header) to see what they see or to test their access.
 
@@ -118,11 +137,11 @@ PPSC detects an environment from the CRM tabs you open (organization, version, s
 - Tools that follow impersonation: **User Settings** edits the impersonated user's settings while it is on, and the signed-in user's when it is off.
 - A **connection-string connection** (Part 4) is always its own identity. An active impersonation is never applied to it.
 
-## 2.4 Progress indicators
+## 2.5 Progress indicators
 
 Whenever PPSC is talking to Dataverse, a thin animated bar appears at the top of the window and, in the console, a small **Working…** pill names what is running. Long operations (fetching records, moving data, loading metadata) also show their own progress, such as "Fetching Web pages, 3 of 12".
 
-## 2.5 Favourites in the popup
+## 2.6 Favourites in the popup
 
 The popup opens with your **Favourites**. Until you change them, they are (alphabetically):
 
@@ -130,14 +149,14 @@ The popup opens with your **Favourites**. Until you change them, they are (alpha
 
 To change them press **Customize** and click the star on a tile to add or remove it. Favourites are always shown alphabetically. **All tools (including Favourites)** below lists every tool, alphabetically. Your favourites stay in both places; the star in Customize mode shows and changes a tool's favourite status from either list.
 
-## 2.6 Finding tools and working in the console
+## 2.7 Finding tools and working in the console
 
 - **Global search** (`Ctrl/⌘ + K`) finds tools, tables, columns of the current table, environment variables, global choices, web resources, saved API requests and collections, and environments. Use the arrow keys and `Enter`.
 - **Workspace tabs** keep several tools open at once; `Alt + W` closes the current one.
 - **Right-click menu** on a Dynamics page, under *Power Platform Super Console*: Copy record ID, Copy table logical name, Copy record URL, Logical Names (Toggle), Open All Attributes, Toggle GOD Mode and Open Form Inspector.
 - **Popup size** (**Settings**): *Auto* (from your screen), *Custom size* (width 360–800, height 420–600, the browser's limit) or *Resizable window*, which remembers its size and position.
 
-## 2.7 CSV exports
+## 2.8 CSV exports
 
 Related values sit in neighbouring columns, always in the same order: the **label or record name** first, then the **numeric choice value or GUID**, then the **table name**.
 
@@ -149,7 +168,7 @@ Related values sit in neighbouring columns, always in the same order: the **labe
 
 This applies to SQL Query and FetchXML Builder results. Audit History uses the same pattern for old and new values, and the other exports place each name next to its GUID.
 
-## 2.8 Dates, calendars and editors
+## 2.9 Dates, calendars and editors
 
 - Date and date-time fields use a calendar picker with month and year selection, **Today / Now**, and a **Clear** button. Date-time fields have hour and minute selectors.
 - Code editors (Monaco) support `Ctrl+S` to save, `Ctrl+Space` for suggestions, `Ctrl+F` to search.
@@ -925,6 +944,9 @@ No. Normal use relies on your own browser session. For connection strings, crede
 
 **Does GOD Mode change my form for other users?**
 No. It only changes the form in your browser tab. Reload or **Restore form** brings it back.
+
+**Does PPSC respect my security role?**
+Yes. Dataverse checks every request against the account that makes it. See [Security roles and permissions](#23-security-roles-and-permissions).
 
 **Can I use PPSC on a production environment?**
 Yes, with care. Writes ask for confirmation and the heaviest ask for the environment name. You can mark an environment **read-only** to make every write impossible.

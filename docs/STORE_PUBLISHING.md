@@ -21,12 +21,12 @@ Both stores accept the **same ZIP**: `release/ppsc-<version>.zip`, built by `npm
 
 | File | Use |
 |---|---|
-| `01-console.png` … `08-table-icons.png` | Screenshots, 1280×800. Edge takes all eight. Chrome takes five: suggested 01, 02, 03, 04 and 05 |
+| `01-console.png` … `13-popup.png` | Screenshots, 1280×800. There are 13: Edge takes up to ten, Chrome takes five (suggested 01, 02, 03, 04 and 05). The file names say which tool each one shows |
 | `promo-small-440x280.png` | Small promo tile (both stores) |
 | `promo-large-1400x560.png` | Chrome marquee tile, Edge large promo tile |
 | `logo-300x300.png` | Edge logo |
 
-They show the real extension with made-up Contoso data. After a visible change, run `npm run build` and then `npm run screenshots` to make them again (needs Node 22+ and Chrome or Edge; captions are in `scripts/store-screenshots.mjs`), and look at every image before uploading. Never use real customer data.
+They show the real extension with made-up Contoso data. After a visible change, run `npm run build` and then `npm run screenshots` to make them again, or `npm run screenshots -- 09 12` for only the images whose names start with those numbers (needs Node 22+ and Chrome or Edge; captions are in `scripts/store-screenshots.mjs`), and look at every image before uploading. Never use real customer data.
 
 **Privacy policy**: publish `docs/PRIVACY_POLICY.md` at a public URL (for example GitHub Pages, a GitHub repo file, or your website). Replace the contact placeholder first.
 
