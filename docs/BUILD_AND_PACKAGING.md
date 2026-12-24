@@ -25,6 +25,12 @@ npm run zip         # zip an existing dist/
 ```
 Creates `release/ppsc-<manifest version>.zip` with `manifest.json` at the root (Chrome Web Store / enterprise deployment ready). Bump the version in `public/manifest.json` and `package.json` together.
 
+## Store images
+```bash
+npm run screenshots # after a build: writes docs/store/*.png
+```
+Opens `dist/` in headless Chrome or Edge with sample data (no Dataverse, no user profile) and stops with an error if a screen or a marked element is missing. Set `CHROME_PATH` if the browser is not found. See [STORE_PUBLISHING.md](STORE_PUBLISHING.md) section 1.
+
 ## Verification checklist
 - `npm run lint && npm run typecheck && npm test` all pass.
 - `dist/manifest.json` present; `background.js` imports only DOM-free chunks.

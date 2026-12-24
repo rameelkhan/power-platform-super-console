@@ -74,6 +74,12 @@ Other features: an optional solution with its publisher prefix, eligibility chec
 
 **Solution Component Mover**: copy or move components between two solutions of one environment, with names, type filter and search. A move removes a component from the source only after the target was read again and contains it; tables take their listed parts along. Results per component, CSV.
 
+**Document Template Manager**: list, filter, download (one or ZIP), upload, edit, activate, deactivate and delete organization and personal Word / Excel templates, and copy them to another environment (saved or connection string). Word files get the table type code of the target; the template ID is kept for new copies; existing ones are skipped or replaced. Results per template, CSV.
+
+**Table Icon Manager**: assign one SVG icon to one or many custom tables, from a gallery of 60 icons, an SVG file or an existing web resource, or remove it. SVG files are checked for scripts and external links. Optional solution; each change is read back, then icon and tables are published.
+
+**Modern Theme Designer**: create, open and edit modern themes (`CustomTheme` XML web resources): base colour, font, logo, header colours with contrast check, single palette slots, approximate preview, XML copy / download / import. Apply to the whole environment or one app through the *Custom theme definition* setting, and see which theme is in use.
+
 **Plugin Registration Manager**: register, update and unregister plug-in assemblies, classes, steps and images in the browser. Reads the DLL's identity and classes locally, checks an update before sending it, optional solution, enable/disable and copy steps.
 
 **Plugin Assembly Backup**: download registered DLLs one by one or as a ZIP, with their steps and images as JSON. Read-only.

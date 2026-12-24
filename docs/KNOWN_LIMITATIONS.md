@@ -146,6 +146,25 @@ Polymorphic lookups: only *Remove link* / *Restrict* delete behaviour is offered
 - A component whose name cannot be read is shown with its ID.
 - These three tools have not been run against a live environment yet.
 
+## Document Template Manager
+- Only Word files are adapted to the target. Excel templates are copied unchanged; if one was built on a view or column that the target does not have, create it again there.
+- PPSC checks that the tables exist in the target, not every column or relationship the Word file uses.
+- Personal templates become the property of the user connected in the target; owner and sharing are not copied. Role-based access to templates is not copied either.
+- A template with a language that is not installed in the target can be refused by Dataverse.
+
+## Table Icon Manager
+- Custom tables only: Dataverse does not support own icons for standard tables. Tables whose publisher forbids changes are locked.
+- Only SVG is offered, because the current look of model-driven apps ignores PNG table icons. Older PNG icon settings are left alone.
+- An icon set for a table inside an app's site map takes precedence over the table icon.
+
+## Modern Theme Designer
+- The preview is approximate; the app calculates the palette with Microsoft's own algorithm.
+- Microsoft documents only the display name of the *Custom theme definition* setting, so PPSC finds the setting by name in each environment. Without it a theme can be saved but not applied.
+- Going back to *no* theme is done in the maker portal (delete the setting's environment or app value). Going back to an earlier theme: open it and apply it.
+- The separate *Override app header color* setting is not managed; Dataverse ignores it when a custom theme is set. Classic themes are not supported.
+- Attributes that PPSC does not know are dropped when an existing theme is saved.
+- These three tools have not been run against a live environment yet.
+
 ## Portal User Access Checker
 - Custom permissions (FetchXML filter) are not evaluated and are shown as *Not certain*. Column permissions, Web API site settings and custom code (Liquid, plug-ins) are not considered.
 - A child permission without web roles of its own is taken to use those of its parent permission.

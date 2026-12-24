@@ -54,6 +54,9 @@ New suite `tests/portalMoveProblems.test.tsx` (7 tests): failed links, files and
 ## Update 2026-12-24 (release 2026.12.24.1: plug-in registration, assembly backup, solution component mover)
 New suites `pluginTools.test` (16 tests) and `solutionMover.test` (9 tests). The DLL reader was also compared with .NET's own answer on 325 files (324 from the .NET Framework folder, 63 of them not .NET, and one sample plug-in): every normal DLL matched in name, version, culture and key; the 4 differences were 3 precompiled native images and 1 module, which cannot be registered. Everything that talks to Dataverse was tested with mocked responses only.
 
+## Update 2026-12-24 (release 2026.12.24.2: Document Template Manager, Table Icon Manager, Modern Theme Designer)
+`npm test`: 53 files, 640 tests passed. New suites `documentTemplates.test` (9 tests), `tableIcons.test` (13 tests) and `modernTheme.test` (11 tests). The Word file repair is tested on compressed files built in the test and read back with Node's own zlib, not on a file from a real environment. Everything that talks to Dataverse was tested with mocked responses only. The built extension was also opened in headless Chrome with sample data: all 55 tools opened without errors.
+
 ## Coverage by spec area
 | Spec test area | Suite(s) |
 |---|---|

@@ -18,6 +18,7 @@ Power Platform Super Console ("PPSC", "the extension") is a browser extension fo
 |---|---|
 | Dataverse records, metadata, audit history, plug-in traces and code you open | To show, edit, export or move them at your request |
 | Plug-in files (DLL) you choose or download, and the settings of their steps | To register, update or back up plug-ins. A file you choose is read in your browser and sent only to the environment you selected |
+| Word and Excel document templates, icons and theme files you choose, download or copy | To manage them at your request. A file you choose is read in your browser and sent only to the environment you selected; a copied template goes only to the target environment you choose |
 | Personal information inside that data, such as user names, email addresses, business units and security roles | To run tools such as Impersonation, Access Checker and Security Role Assignment |
 | Details of open Dynamics 365 and Power Platform tabs: address, environment, table, record ID and signed-in user | To detect the environment and record you are working on and to show the environment banner |
 | Sign-in information: your existing browser session, Microsoft Entra tokens, and any user name, password or client secret you enter in a connection string | To send requests to your environment under your identity or the one you connect with |
@@ -26,7 +27,7 @@ Power Platform Super Console ("PPSC", "the extension") is a browser extension fo
 
 | Destination | What is sent | When |
 |---|---|---|
-| Your Dataverse / Dynamics 365 environments | The requests needed for the tool you use. When you move data, records go from the source environment to the target you choose | Whenever you use a tool |
+| Your Dataverse / Dynamics 365 environments | The requests needed for the tool you use. When you move data or copy document templates, they go from the source environment to the target you choose | Whenever you use a tool |
 | Microsoft sign-in (login.microsoftonline.com, or the matching government or China cloud address) | Your sign-in details: the app registration and, for a connection string, the user name, password or client secret you entered | Only if you choose Entra sign-in or a connection string |
 | MyMemory (api.mymemory.translated.net), a third-party service | The label text to translate and the language pair | Only if you pick this engine in Translation Manager or Code Studio and give consent |
 
@@ -50,7 +51,7 @@ In memory only, cleared when the browser closes: sign-in tokens, passwords and c
 
 Passwords and client secrets are never written to disk or to the operation log.
 
-Files you export (CSV, JSON, ZIP, DLL, NUPKG) are saved where you choose and are then under your control.
+Files you export (CSV, JSON, ZIP, DLL, NUPKG, DOCX, XLSX, XML) are saved where you choose and are then under your control.
 
 ## Actions that change your browser or environment
 

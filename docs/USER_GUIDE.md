@@ -1,9 +1,15 @@
 # Power Platform Super Console (PPSC): User Guide
 
-PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.24.1**. PPSC puts the tools you normally reach through several portals, the Web API and scripts behind one popup and one workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
+PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.24.2**. PPSC puts the tools you normally reach through several portals, the Web API and scripts behind one popup and one workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
 
 > **How to read this guide**
 > Part 1 gets you running in five minutes. Part 2 explains how the screens and safety features work. Part 3 is a tool-by-tool reference. Part 4 covers deployment tools (Site Transfer, Data Migrator) and connection strings. Part 5 is troubleshooting and FAQ.
+
+**New in 2026.12.24.2**
+
+- [Document Template Manager](#document-template-manager): manage Word and Excel templates and copy them to another environment.
+- [Table Icon Manager](#table-icon-manager): give custom tables their own icon.
+- [Modern Theme Designer](#modern-theme-designer): create a theme for model-driven apps, preview it and apply it.
 
 ---
 
@@ -162,10 +168,10 @@ Tools marked **âš¡** run inside the popup as well as in the console. Sections ma
 |---|---|
 | Environment and identity | Environments, Impersonation Manager |
 | Record and form | Copy ID, Create / Update Record, Form Inspector, GOD Mode, Logical Names (Toggle), Open List, Open Record by ID, Record Cloner, Record Workbench (Inspector, Editor, Test Data) |
-| Metadata | Logical Names Explorer, Email Template Properties, Option Set Explorer, Polymorphic Lookup Manager, Table Automation Explorer, Translation Manager |
-| Administration | Access Checker, Audit Administration, Audit History, Auditing Manager, Environment Variables, Plugin Trace Logs, Role Tables, Security Role Assignment, Solution Component Mover, Solution Import Status, Table Permissions by Role, User Security Explorer, User Settings, Users with Table Access |
+| Metadata | Logical Names Explorer, Email Template Properties, Option Set Explorer, Polymorphic Lookup Manager, Table Automation Explorer, Table Icon Manager, Translation Manager |
+| Administration | Access Checker, Audit Administration, Audit History, Auditing Manager, Document Template Manager, Environment Variables, Plugin Trace Logs, Role Tables, Security Role Assignment, Solution Component Mover, Solution Import Status, Table Permissions by Role, User Security Explorer, User Settings, Users with Table Access |
 | Data | Create / Update from JSON, Data Migrator |
-| Development | Clear Cookies & Cache, Dataverse Constant Generator, FetchXML Builder, JavaScript Manager, Plugin Assembly Backup, Plugin Registration Manager, Query Converter, SQL Query |
+| Development | Clear Cookies & Cache, Dataverse Constant Generator, FetchXML Builder, JavaScript Manager, Modern Theme Designer, Plugin Assembly Backup, Plugin Registration Manager, Query Converter, SQL Query |
 | Power Pages | Portal User Access Checker, Contact Web Roles & Access, Power Pages Code Studio, Power Pages Site Transfer, Table Permissions by Table, Web Role Permissions |
 | API | Custom Action & Custom API Tester, Web API Playground |
 | System | Connection Diagnostics, Operation Log, Settings |
@@ -405,6 +411,16 @@ Power Automate and Maker links need the Power Platform environment ID (set it in
 
 Each source is read when you open its tab; use **Load all remaining** before judging impact, because the combined views only include what has loaded. A failed source has its own **Retry**. Tables export to CSV or JSON. Flows outside solutions are not visible to this tool.
 
+### Table Icon Manager
+Gives custom tables their own icon in model-driven apps.
+
+1. Optionally choose a **Solution**; the icon and the tables are added to it, and its publisher prefix is used for the name.
+2. Tick one or more tables (**Only without an icon** helps) and select **Choose icon**.
+3. Take an icon from the **gallery**, **upload an SVG**, or pick an **existing web resource**. For a new icon, check the web resource name.
+4. **Assign**, then confirm. PPSC changes the tables one by one, checks each, and publishes them. Reload the app to see the icon.
+
+**Remove icon** brings back the default icon; the web resource is not deleted. Standard tables cannot have their own icon, and tables locked by their publisher are marked.
+
 ## Administration tools
 
 ### Security Role Assignment
@@ -502,6 +518,22 @@ Turn auditing on or off for tables and individual columns (including lookup, cus
 4. Results show *Updated and verified* or the Dataverse error. **Retry failed** re-runs only failures; **Export** saves the results as JSON.
 
 Turning auditing off stops new entries; it does not delete existing history. Retention and read or user-access auditing are managed in the Power Platform admin center.
+
+### Document Template Manager
+Manages Word and Excel **document templates** and copies them between environments. (Solutions do not carry these templates.) **Organization** and **personal** templates have their own tab.
+
+- **Download** one file, or tick several and **Download ZIP** (with a `templates.json` overview).
+- **Upload** a .docx or .xlsx. For a Word file the table is read from the file and adapted to this environment, so a file from another environment works. A new template is activated; if that fails, PPSC tells you.
+- **Edit** the name and description or replace the file. **Activate**, **Deactivate** or **Delete** the ticked templates.
+
+**Copy to another environment**
+
+1. Tick the templates and select **Copy to environment**.
+2. Choose a saved environment or connect with a connection string.
+3. Choose whether templates that are already there are **replaced** or skipped. A template counts as the same when the ID matches, or the name, type and table.
+4. **Copy** and confirm. The result per template can be saved as CSV.
+
+A Word template contains the type code of its table, which differs per environment for custom tables; that is why a hand-copied template often fails. PPSC corrects it in the copy; the source is not changed. New copies keep the template ID, so flows that refer to it keep working.
 
 ### Solution Component Mover
 Copies or moves components from one solution to another **in the same environment**, for example to split a large solution or collect a release. (To take a solution to another environment, export and import it.)
@@ -703,6 +735,21 @@ Browse, edit, diff, preview and publish web resources (JS, HTML, CSS, XML, RESXâ
 4. **Save & publish**. A snapshot of the server version is taken first; load it back into the editor from the snapshot list to undo.
 
 **Revert** drops your edits and **Format** tidies the code.
+
+### Modern Theme Designer
+Creates a **modern theme** (colours, font, logo, app header) for model-driven apps and applies it. A theme is an XML web resource that an app setting points to; PPSC handles both.
+
+1. Start with **New**, open a theme by name, open the one **in use now**, or load an XML file.
+2. **Theme**: base colour, font, logo and tooltip. Dataverse builds an accessible palette around the base colour; tick **Use exactly this colour** to force it.
+3. **App header**: follow the theme or set your own colours; the contrast is checked against 4.5:1. **Palette**: override single shades. **XML**: copy or download.
+4. **Save** creates or updates the web resource and publishes it. **Save and apply** also makes it the theme of the **whole environment** or of **one app**.
+
+- The preview is approximate. Try a theme on one app first.
+- **Theme applied, but not confirmed** means Dataverse accepted the setting but still returned the old value. Select **Refresh** after a moment and check *In use now*.
+- If publishing fails, the theme stays saved. Select **Save** or **Save and apply** again to publish it.
+- An app with its own theme ignores the environment's theme.
+- For the whole environment, Microsoft's steps end with publishing *all* customizations, which includes other people's unpublished changes. PPSC says so before you confirm; untick the option to skip it.
+- The confirmation names the theme in use now, so you can go back to it. Updated themes also keep a snapshot in **JavaScript Manager**.
 
 ### Plugin Registration Manager
 Registers and maintains plug-ins without the desktop Plug-in Registration Tool. Pick an assembly on the left to see its classes, steps and images. Microsoft's assemblies are hidden until you tick **Show Microsoft assemblies**.
@@ -926,7 +973,8 @@ All console shortcuts can be changed in **Settings**.
 | Bypass plug-ins / suppress flows (Record Workbench, SQL Query, JSON, Data Migrator) | Bypass Custom Business Logic |
 | Trace logging setting | System Administrator |
 | Publishing web resources and metadata | System Customizer or System Administrator |
-| Plugin Registration Manager, Solution Component Mover | System Customizer or System Administrator |
+| Plugin Registration Manager, Solution Component Mover, Table Icon Manager, Modern Theme Designer | System Customizer or System Administrator |
+| Document Template Manager | Create, write and delete on Document Template (or Personal Document Template), in the target too |
 | Security role assignment | Assign role privileges in the target business unit |
 | SQL Query data changes | The normal create, write or delete privilege on the table |
 | Site Transfer / Data Migrator targets | Create and write on the tables moved; application users need a role with the same |

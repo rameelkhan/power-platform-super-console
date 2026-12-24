@@ -2,7 +2,7 @@
   "name": "power-platform-super-console",
   "displayName": "Power Platform Super Console (PPSC)",
   "description": "PPSC — Everything Dataverse. One Powerful Console.",
-  "version": "2026.12.24.1",
+  "version": "2026.12.24.2",
   "private": true,
   "type": "module",
   "scripts": {
@@ -15,7 +15,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "package": "npm run build && node scripts/package.mjs",
-    "zip": "node scripts/package.mjs"
+    "zip": "node scripts/package.mjs",
+    "screenshots": "node scripts/store-screenshots.mjs"
   },
   "dependencies": {
     "@monaco-editor/react": "4.6.0",

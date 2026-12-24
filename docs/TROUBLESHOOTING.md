@@ -29,6 +29,14 @@
 | Plugin Registration Manager: Update is blocked | The dialog says why: another assembly or key, managed, part of a package, or a class with steps is missing from the new DLL |
 | Plugin Assembly Backup: "Dataverse returned no content" | Dataverse does not give out the DLL of some managed assemblies. Get it from the vendor or the solution file |
 | Solution Component Mover: "Copied, still in the source" | The target has the component but it was not removed from the source; the reason is in Details. Nothing is lost |
+| Document Template Manager: "uses a table that does not exist in the environment" | Import the solution with that table into the target first, then copy again |
+| Document Template Manager: "several templates with this name" | The target has duplicates, so PPSC does not guess. Rename or delete the extra ones |
+| A copied template is not offered in the app | Check that it is *Activated*, that it belongs to the right table, and that your role may use document templates |
+| Table Icon Manager: icon not visible in the app | Reload the app without cache (**Clear Cookies & Cache**). An icon set in the app's site map wins over the table icon |
+| Table Icon Manager: "The SVG refers to another file" or "contains <script>" | Export the icon again as a plain, self-contained SVG |
+| Modern Theme Designer: no "Custom theme definition" setting | The environment does not have the setting yet, or your role cannot read setting definitions |
+| Modern Theme Designer: "applied, but not confirmed" | The setting was accepted but Dataverse still returned the old value. Select **Refresh** after a moment; apply again if *In use now* has not changed |
+| Modern Theme Designer: theme applied but not visible | Reload the app; make sure it uses the new look; an app with its own theme ignores the environment's; publish all customizations |
 | A section disappeared from the sidebar | It is collapsed: click its title or **Expand all** (the arrow icons above the tool list). |
 | Logical names stay after closing PPSC | Toggle again (Alt+Shift+L) or reload the page. Labels are never saved. |
 | Keyboard shortcut does nothing | Check for conflicts at `chrome://extensions/shortcuts`. |

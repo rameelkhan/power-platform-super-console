@@ -51,6 +51,9 @@ Status legend
 | PR | Plugin Registration Manager (DLL reader, assemblies, classes, steps, images) | Tested (mocked); DLL reader compared with .NET | pluginTools.test | Pending |
 | PB | Plugin Assembly Backup (DLL / ZIP with steps) | Tested (mocked) | pluginTools.test | Pending |
 | SM | Solution Component Mover (copy / move, verified) | Tested (mocked) | solutionMover.test | Pending |
+| DT | Document Template Manager (manage, back up, copy with type code repair) | Tested (mocked) | documentTemplates.test | Pending |
+| TI | Table Icon Manager (gallery, SVG file, web resource) | Tested (mocked) | tableIcons.test | Pending |
+| MT | Modern Theme Designer (create, edit, apply to environment or app) | Tested (mocked) | modernTheme.test | Pending |
 | SG | Tool sections: Power Pages section, collapse / expand one or all, remembered | Tested (mocked) | powerPagesAndSecurityTools.test, newAdminToolsUi.test | Pending |
 | PF | Popup favourites (star, drag & drop order, never-disabled tiles; alphabetical until customised; All tools always alphabetical) | Tested (mocked) | accessAndFavorites.test | Pending |
 | OR | Alphabetical tool order in console sidebar, home page and Ctrl+K | Tested (mocked) | createRecordAndOrdering.test | Pending |

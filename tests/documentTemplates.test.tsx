@@ -1,0 +1,184 @@
+// @ts-expect-error the project has no Node typings; the tests run in Node
+import { deflateRawSync, inflateRawSync } from 'node:zlib';
+import { afterEach, describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { OfficePackage } from '../src/shared/services/documents/OfficePackage';
+import { DocumentTemplateService, findExisting, templateFileName, type DocumentTemplate } from '../src/shared/services/documents/DocumentTemplateService';
+import { crc32, createZip } from '../src/shared/services/codegen/zip';
+import { base64ToBytes, bytesToBase64 } from '../src/shared/utils/encoding';
+import { setTransport } from '../src/shared/services/clientFactory';
+import { useAppStore } from '../src/ui/state/appStore';
+import DocumentTemplateManager from '../src/ui/features/documentTemplates/DocumentTemplateManager';
+import { MockTransport, dvError, json, makeClient, makeEnv } from './helpers';
+import { guid } from './fakeDataverse';
+
+declare const Buffer: any;
+type Bytes = any;
+const urn = (table: string, code: number) => `urn:microsoft-crm/document-template/${table}/${code}/`;
+const enc = (s: string) => new TextEncoder().encode(s);
+
+/** Compress the entries of a stored ZIP, as Word does. */
+function word(parts: Record<string, string | Uint8Array>): Uint8Array {
+  const chunks: Bytes[] = []; const central: Bytes[] = []; let offset = 0;
+  for (const [name, c] of Object.entries(parts)) {
+    const data = typeof c === 'string' ? enc(c) : c; const raw = deflateRawSync(data); const n = Buffer.from(name);
+    const l = Buffer.alloc(30); l.writeUInt32LE(0x04034b50, 0); l.writeUInt16LE(20, 4); l.writeUInt16LE(8, 8); l.writeUInt32LE(crc32(data), 14); l.writeUInt32LE(raw.length, 18); l.writeUInt32LE(data.length, 22); l.writeUInt16LE(n.length, 26);
+    const d = Buffer.alloc(46); d.writeUInt32LE(0x02014b50, 0); d.writeUInt16LE(20, 4); d.writeUInt16LE(20, 6); d.writeUInt16LE(8, 10); d.writeUInt32LE(crc32(data), 16); d.writeUInt32LE(raw.length, 20); d.writeUInt32LE(data.length, 24); d.writeUInt16LE(n.length, 28); d.writeUInt32LE(offset, 42);
+    chunks.push(l, n, raw); central.push(d, n); offset += 30 + n.length + raw.length;
+  }
+  const cd = Buffer.concat(central); const e = Buffer.alloc(22); const count = Object.keys(parts).length;
+  e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(count, 8); e.writeUInt16LE(count, 10); e.writeUInt32LE(cd.length, 12); e.writeUInt32LE(offset, 16);
+  return new Uint8Array(Buffer.concat([...chunks, cd, e]));
+}
+/** Independent reader: checks sizes, offsets and checksums of what we wrote. */
+function unzip(bytes: Uint8Array): Record<string, Uint8Array> {
+  const b = Buffer.from(bytes); const e = b.length - 22; expect(b.readUInt32LE(e)).toBe(0x06054b50);
+  let p = b.readUInt32LE(e + 16); const out: Record<string, Uint8Array> = {};
+  for (let i = b.readUInt16LE(e + 10); i > 0; i--) {
+    const n = b.readUInt16LE(p + 28); const name = b.subarray(p + 46, p + 46 + n).toString(); const o = b.readUInt32LE(p + 42); const size = b.readUInt32LE(p + 20);
+    expect(b.readUInt32LE(o)).toBe(0x04034b50);
+    const raw = b.subarray(o + 30 + b.readUInt16LE(o + 26) + b.readUInt16LE(o + 28)).subarray(0, size);
+    const data = b.readUInt16LE(p + 10) === 8 ? inflateRawSync(raw) : raw;
+    expect(crc32(data)).toBe(b.readUInt32LE(p + 16)); expect(data.length).toBe(b.readUInt32LE(p + 24));
+    out[name] = new Uint8Array(data); p += 46 + n + b.readUInt16LE(p + 30) + b.readUInt16LE(p + 32);
+  }
+  return out;
+}
+const utf16 = (s: string) => new Uint8Array(Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(s, 'utf16le')]));
+const PICTURE = new Uint8Array([0x89, 0x50, 0xff, 0, 1, 2]);
+const docx = (table = 'new_case', code = 10050) => word({
+  '[Content_Types].xml': '<Types/>', 'word/document.xml': `<w:p>قضية é<w:dataBinding w:prefixMappings="xmlns:ns0='${urn(table, code)}'"/></w:p>`, 'word/header1.xml': `<h x="${urn(table, code)}"/>`,
+  'customXml/item1.xml': utf16(`<DocumentTemplate xmlns="${urn(table, code)}"/>`), 'word/media/image1.png': PICTURE,
+});
+const xlsx = createZip([{ path: 'xl/workbook.xml', content: '<workbook/>' }]);
+
+const template = (o: Partial<DocumentTemplate> = {}): DocumentTemplate => ({ id: guid(1), scope: 'organization', name: 'Letter', description: '', type: 2, table: 'new_case', draft: false, language: 1033, ...o });
+type Row = Record<string, any>;
+const rowOf = (t: DocumentTemplate, content: Uint8Array): Row => ({ documenttemplateid: t.id, name: t.name, description: t.description, documenttype: t.type, associatedentitytypecode: t.table, status: t.draft, languagecode: 1033, content: bytesToBase64(content) });
+
+/** Dataverse with document templates; `draftOnCreate` stores new ones as drafts, `refuse` fails a create by name. */
+function org(url: string, codes: Record<string, number>, rows: Row[] = [], opts: { draftOnCreate?: boolean; refuse?: string } = {}) {
+  const t = new MockTransport((r) => {
+    const p = decodeURIComponent(r.url).split('/api/data/v9.2/')[1]; const body = r.bodyText ? JSON.parse(r.bodyText) : {};
+    if (p === 'WhoAmI') return json({ UserId: guid(9), OrganizationId: guid(8) });
+    if (p.startsWith('EntityDefinitions?')) return json({ value: Object.entries(codes).map(([LogicalName, ObjectTypeCode]) => ({ LogicalName, ObjectTypeCode })) });
+    const id = p.match(/^documenttemplates\(([^)]+)\)/)?.[1]; const row = rows.find((x) => x.documenttemplateid === id);
+    if (id && r.method === 'GET') return row ? json(row) : dvError(404, 'gone');
+    if (id && r.method === 'PATCH') { Object.assign(row!, body); return { status: 204 }; }
+    if (id && r.method === 'DELETE') { rows.splice(rows.indexOf(row!), 1); return { status: 204 }; }
+    if (p === 'documenttemplates' && r.method === 'POST') {
+      if (body.name === opts.refuse) return dvError(400, 'refused');
+      const n = { documenttemplateid: guid(500 + rows.length), ...body, ...(opts.draftOnCreate ? { status: true } : {}) }; rows.push(n);
+      return { status: 204, headers: { 'OData-EntityId': `${url}/api/data/v9.2/documenttemplates(${n.documenttemplateid})` } };
+    }
+    if (p.startsWith('documenttemplates?')) return json({ value: rows.map(({ content: _c, ...x }) => x) });
+    return json({ value: [] });
+  });
+  const env = makeEnv({ url, id: url, name: url.includes('dev') ? 'DEV' : 'UAT' });
+  return { t, rows, env, client: makeClient(env, t) };
+}
+const DEV = 'https://contoso-dev.crm.dynamics.com'; const UAT = 'https://contoso-uat.crm.dynamics.com';
+const writes = (o: ReturnType<typeof org>) => o.t.calls.filter((c) => c.method !== 'GET').length;
+
+describe('Office files', () => {
+  it('finds the table and code of a Word template and changes only the code', async () => {
+    const file = docx();
+    expect(await OfficePackage.bindings(file)).toEqual([{ table: 'new_case', typeCode: 10050 }]);
+    const r = await OfficePackage.rebind(file, (t) => (t === 'new_case' ? 11234 : undefined));
+    expect(r.changedParts).toBe(3);
+    const parts = unzip(r.bytes);
+    expect(Object.keys(parts)[0]).toBe('[Content_Types].xml');
+    expect(parts['word/document.xml']).toEqual(unzip(docx('new_case', 11234))['word/document.xml']);
+    expect(parts['customXml/item1.xml']).toEqual(utf16(`<DocumentTemplate xmlns="${urn('new_case', 11234)}"/>`));
+    expect(parts['word/media/image1.png']).toEqual(PICTURE);
+    expect(await OfficePackage.bindings(r.bytes)).toEqual([{ table: 'new_case', typeCode: 11234 }]);
+  });
+  it('returns the same file when nothing changes, and refuses other files', async () => {
+    const file = docx();
+    expect((await OfficePackage.rebind(file, () => 10050)).bytes).toBe(file);
+    expect(OfficePackage.kind(file)).toBe('word');
+    expect(OfficePackage.kind(xlsx)).toBe('excel');
+    expect(() => OfficePackage.kind(enc('hello'))).toThrow(/not a Word or Excel/);
+    expect(() => OfficePackage.kind(createZip([{ path: 'a.txt', content: 'x' }]))).toThrow(/not a Word or Excel/);
+  });
+});
+
+describe('copying templates', () => {
+  it('creates with the same id, the type code of the target and the same status', async () => {
+    const t = template(); const a = org(DEV, { new_case: 10050 }, [rowOf(t, docx())]); const b = org(UAT, { new_case: 11234 }, [], { draftOnCreate: true });
+    const r = await DocumentTemplateService.copy(a.client, b.client, [t], { replace: false });
+    expect(r).toMatchObject([{ status: 'created' }]);
+    expect(b.rows[0]).toMatchObject({ documenttemplateid: t.id, associatedentitytypecode: 'new_case', documenttype: 2, status: false });
+    expect(await OfficePackage.bindings(base64ToBytes(b.rows[0].content))).toEqual([{ table: 'new_case', typeCode: 11234 }]);
+    expect(writes(a)).toBe(0);
+  });
+  it('skips or replaces what is there, matched by name when the id differs', async () => {
+    const t = template(); const there = rowOf(template({ id: guid(77), name: 'LETTER ' }), docx('new_case', 11234));
+    const a = org(DEV, { new_case: 10050 }, [rowOf(t, docx())]); const b = org(UAT, { new_case: 11234 }, [there]);
+    expect(await DocumentTemplateService.copy(a.client, b.client, [t], { replace: false })).toMatchObject([{ status: 'skipped' }]);
+    expect(writes(b)).toBe(0);
+    expect(await DocumentTemplateService.copy(a.client, b.client, [t], { replace: true })).toMatchObject([{ status: 'replaced' }]);
+    expect(b.rows).toHaveLength(1);
+    expect(b.rows[0]).toMatchObject({ documenttemplateid: guid(77), name: 'Letter' });
+  });
+  it('writes nothing when the table is missing or the match is not certain, and goes on after a failure', async () => {
+    const list = [template(), template({ id: guid(2), name: 'Bad' }), template({ id: guid(3), name: 'Sheet', type: 1 })];
+    const a = org(DEV, { new_case: 10050 }, list.map((t) => rowOf(t, t.type === 1 ? xlsx : docx())));
+    const none = org(UAT, { account: 1 });
+    expect((await DocumentTemplateService.copy(a.client, none.client, list, { replace: true })).map((r) => r.status)).toEqual(['failed', 'failed', 'failed']);
+    expect(writes(none)).toBe(0);
+    const b = org(UAT, { new_case: 11234 }, [], { refuse: 'Bad' });
+    expect((await DocumentTemplateService.copy(a.client, b.client, list, { replace: true })).map((r) => r.status)).toEqual(['created', 'failed', 'created']);
+    expect(base64ToBytes(b.rows[1].content)).toEqual(xlsx);
+    expect(findExisting(template(), [template({ id: guid(5) }), template({ id: guid(6) })])).toBe('ambiguous');
+    expect(findExisting(template(), [template({ id: guid(5) }), template()])).toMatchObject({ id: guid(1) });
+    expect(findExisting(template(), [template({ scope: 'personal' })])).toBeUndefined();
+  });
+  it('stops after a cancel', async () => {
+    const t = template(); const a = org(DEV, { new_case: 10050 }, [rowOf(t, docx())]); const b = org(UAT, { new_case: 11234 });
+    expect(await DocumentTemplateService.copy(a.client, b.client, [t], { replace: true, signal: AbortSignal.abort() })).toMatchObject([{ status: 'cancelled' }]);
+    expect(writes(b)).toBe(0);
+  });
+});
+
+describe('managing templates', () => {
+  it('repairs the type code on upload and refuses a file of another table or type', async () => {
+    const b = org(UAT, { new_case: 11234, account: 1 }, [], { draftOnCreate: true });
+    const input = { name: 'Letter', description: '', bytes: docx(), table: 'new_case', scope: 'organization' as const, language: 1033 };
+    await DocumentTemplateService.upload(b.client, input);
+    expect((await OfficePackage.bindings(base64ToBytes(b.rows[0].content)))[0].typeCode).toBe(11234);
+    expect(b.rows[0].status).toBe(false);
+    await expect(DocumentTemplateService.upload(b.client, { ...input, table: 'account' })).rejects.toThrow(/made for the table "new_case"/);
+    await expect(DocumentTemplateService.replaceFile(b.client, template(), xlsx)).rejects.toThrow(/\.docx/);
+    expect(b.rows).toHaveLength(1);
+  });
+  it('backs up with unique paths and reports what could not be read', async () => {
+    const list = [template(), template({ id: guid(2) }), template({ id: guid(3), name: 'Gone' })];
+    const a = org(DEV, {}, list.slice(0, 2).map((t) => rowOf(t, docx())));
+    const r = await DocumentTemplateService.backup(a.client, list);
+    expect(new Set(r.entries.map((e) => e.path)).size).toBe(3);
+    expect(r.errors).toMatchObject([{ name: 'Gone' }]);
+    expect(templateFileName({ name: 'a/b.docx', type: 2 })).toBe('a_b.docx');
+  });
+});
+
+describe('Document Template Manager screen', () => {
+  afterEach(() => useAppStore.setState({ environments: [], activeEnvId: null }));
+  it('copies the selected template to another environment after confirmation', async () => {
+    const t = template(); const a = org(DEV, { new_case: 10050 }, [rowOf(t, docx())]); const b = org(UAT, { new_case: 11234 });
+    setTransport({ send: (url, req) => (url === DEV ? a : b).t.send(url, req), abort: async () => undefined });
+    useAppStore.setState({ environments: [a.env, b.env], activeEnvId: a.env.id });
+    render(<DocumentTemplateManager />);
+    await screen.findByText('Letter');
+    fireEvent.click(screen.getAllByRole('checkbox').at(-1)!);
+    fireEvent.click(screen.getByRole('button', { name: /Copy to environment \(1\)/ }));
+    fireEvent.change(await screen.findByLabelText('Target environment'), { target: { value: b.env.id } });
+    await screen.findByText('Connected');
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+    await screen.findByText('Copy 1 template(s) to UAT?');
+    expect(b.rows).toHaveLength(0);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Copy' }).at(-1)!);
+    expect(await screen.findByText('Created: 1')).toBeInTheDocument();
+    await waitFor(() => expect(b.rows).toHaveLength(1));
+  });
+});

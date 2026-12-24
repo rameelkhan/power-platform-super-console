@@ -134,12 +134,13 @@ export const MetadataService = {
   },
 
   /** Publish customizations for the given tables (and optionally web resources / global choices). */
-  async publish(client: DataverseClient, parts: { entities?: string[]; webResourceIds?: string[]; optionSets?: string[] }): Promise<void> {
+  async publish(client: DataverseClient, parts: { entities?: string[]; webResourceIds?: string[]; optionSets?: string[]; appIds?: string[] }): Promise<void> {
     const xml = [
       '<importexportxml>',
       parts.entities?.length ? `<entities>${parts.entities.map((e) => `<entity>${e}</entity>`).join('')}</entities>` : '',
       parts.webResourceIds?.length ? `<webresources>${parts.webResourceIds.map((w) => `<webresource>{${normalizeGuid(w) || w}}</webresource>`).join('')}</webresources>` : '',
       parts.optionSets?.length ? `<optionsets>${parts.optionSets.map((o) => `<optionset>${o}</optionset>`).join('')}</optionsets>` : '',
+      parts.appIds?.length ? `<appmodules>${parts.appIds.map((a) => `<appmodule>${normalizeGuid(a)}</appmodule>`).join('')}</appmodules>` : '',
       '</importexportxml>',
     ].join('');
     await client.action('PublishXml', { ParameterXml: xml }, { operation: 'PublishXml', timeoutMs: 300_000 });

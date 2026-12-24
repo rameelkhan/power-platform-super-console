@@ -17,13 +17,22 @@ Both stores accept the **same ZIP**: `release/ppsc-<version>.zip`, built by `npm
 | Privacy policy URL | required | required |
 | Support/website URL | recommended | recommended |
 
-Screenshots to take: console home, Record Inspector with preview dialog, Impersonation Manager (banner visible), Web API Playground, Access Checker, popup with favourites. Use a DEV org with dummy data; never show real customer data.
+**The images are ready in [`docs/store/`](store/)** (PNG in the exact sizes above; everything except the logo is 24-bit without transparency):
+
+| File | Use |
+|---|---|
+| `01-console.png` … `08-popup.png` | Screenshots, 1280×800. Edge takes all eight. Chrome takes five: suggested 01, 02, 03, 04 and 05 |
+| `promo-small-440x280.png` | Small promo tile (both stores) |
+| `promo-large-1400x560.png` | Chrome marquee tile, Edge large promo tile |
+| `logo-300x300.png` | Edge logo |
+
+They show the real extension with made-up Contoso data. After a visible change, run `npm run build` and then `npm run screenshots` to make them again (needs Node 22+ and Chrome or Edge; captions are in `scripts/store-screenshots.mjs`), and look at every image before uploading. Never use real customer data.
 
 **Privacy policy**: publish `docs/PRIVACY_POLICY.md` at a public URL (for example GitHub Pages, a GitHub repo file, or your website). Replace the contact placeholder first.
 
 ## 2. Chrome Web Store
 1. Register at **https://chrome.google.com/webstore/devconsole**. There is a one-time US$5 fee, plus identity/2-step verification.
-2. **New item** → upload `release/ppsc-2026.12.20.4.zip`.
+2. **New item** → upload `release/ppsc-<version>.zip`.
 3. **Store listing**: paste the texts from §4, choose category *Developer Tools*, language, and upload screenshots and the promo tile.
 4. **Privacy practices** tab:
    - Single purpose: see §4.
@@ -63,6 +72,8 @@ PPSC helps developers and administrators inspect, test and troubleshoot their ow
 > • Web API Playground with OData builder, collections and Postman import/export
 > • Form Inspector, GOD Mode (client-side), logical names, Form Data Filler, Record Cloner
 > • Environment variables, plug-in trace logs, audit history, translations, option sets, JavaScript web resources
+> • Document Template Manager: copy Word and Excel templates between environments
+> • Table icons for custom tables, and a Modern Theme Designer for model-driven apps
 > • Clear cookies & cache for Dataverse environments
 >
 > Security first: all requests run inside your own signed-in Dynamics 365 tab with your own permissions. No servers, no telemetry, no stored passwords. Read-only mode, production warnings and confirmations for every change.
