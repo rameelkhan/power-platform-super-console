@@ -21,7 +21,7 @@ Both stores accept the **same ZIP**: `release/ppsc-<version>.zip`, built by `npm
 
 | File | Use |
 |---|---|
-| `01-console.png` … `08-popup.png` | Screenshots, 1280×800. Edge takes all eight. Chrome takes five: suggested 01, 02, 03, 04 and 05 |
+| `01-console.png` … `08-table-icons.png` | Screenshots, 1280×800. Edge takes all eight. Chrome takes five: suggested 01, 02, 03, 04 and 05 |
 | `promo-small-440x280.png` | Small promo tile (both stores) |
 | `promo-large-1400x560.png` | Chrome marquee tile, Edge large promo tile |
 | `logo-300x300.png` | Edge logo |

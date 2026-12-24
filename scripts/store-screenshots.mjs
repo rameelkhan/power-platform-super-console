@@ -2,7 +2,7 @@
 // sample data, captures the real screens and frames them with captions. Writes docs/store/*.png.
 // No Dataverse environment, no network and no user profile is used. Needs Node 22+ and `npm run build` first.
 import http from 'node:http';
-import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -187,14 +187,12 @@ const tool = async (id, params = {}, zoom = 1) => {
 /* ---------- Scenes ---------- */
 const APP = { w: 1200, h: 610 };
 const RECORD = '7c1e4a90-5b2d-4f36-9a10-000000000001';
-// form-filler is only an alias that opens the Record Workbench, so it is not counted.
-const toolCount = (readFileSync(resolve(root, 'src/ui/features/registry.ts'), 'utf8').match(/^ {2}\{ id: '(?!form-filler')/gm) ?? []).length;
 const SQL = 'SELECT name, address1_city, revenue, numberofemployees, primarycontactid\nFROM account\nWHERE revenue > 1000000\nORDER BY revenue DESC';
 
 /** `points[].at` is a page expression for the element the numbered marker belongs to. */
 const scenes = [
   {
-    file: '01-console', title: `${toolCount} Dataverse tools in one console`,
+    file: '01-console', title: 'Everything Dataverse. One powerful console.',
     points: [
       { t: 'Find any tool fast', d: 'Search or browse by category. Each tool opens in its own tab.', at: `$vis('input[placeholder="Find a tool"]')[0]` },
       { t: 'Know where you are', d: 'The environment name, type and colour are always in view.', at: `$vis('select[aria-label="Active environment"]')[0]` },
@@ -203,7 +201,7 @@ const scenes = [
     run: async () => { await open('console.html', APP.w, APP.h); await has('Impersonation Manager'); },
   },
   {
-    file: '02-record-workbench', title: 'Inspect and edit every column of a record',
+    file: '05-record-workbench', title: 'Inspect and edit every column of a record',
     points: [
       { t: 'Any table, any record', d: 'Use the record open in your tab, or enter a table and ID.', at: `$btn('Retrieve all attributes')` },
       { t: 'The right editor per type', d: 'Lookups, choices, dates and money are edited from metadata.', at: `$row('address1_city')` },
@@ -212,7 +210,7 @@ const scenes = [
     run: async () => { await tool('all-attributes', { entity: 'account', id: RECORD }); await has('address1_city'); },
   },
   {
-    file: '03-sql-query', title: 'Query Dataverse with the SQL you already know',
+    file: '04-sql-query', title: 'Query Dataverse with the SQL you already know',
     points: [
       { t: 'Write SQL', d: 'With highlighting and formatting. PPSC translates it to FetchXML.', at: `$vis('.monaco-editor')[0]` },
       { t: 'Convert it', d: 'See the generated FetchXML and Web API call, ready to reuse.', at: `$btn('Convert to FetchXML')` },
@@ -221,7 +219,7 @@ const scenes = [
     run: async () => { await tool('sql-query', { sql: SQL }); await until(`$vis('.monaco-editor .view-line').length >= 4`, 'SQL editor'); await click('Execute'); await has('Northwind Traders'); },
   },
   {
-    file: '04-impersonation', title: 'Test what another user can see',
+    file: '03-impersonation', title: 'Test what another user can see',
     points: [
       { t: 'Search users', d: 'Find a person by name, email or ID and check their status.', at: `$vis('input').find((i) => i.placeholder.startsWith('Name, email'))` },
       { t: 'Check before you switch', d: 'Review the business unit, security roles and teams first.', at: `$vis('body *').find((e) => e.childElementCount === 0 && e.textContent.includes('Salesperson'))`, right: true },
@@ -230,7 +228,7 @@ const scenes = [
     run: async () => { await tool('impersonation'); await has('Sam Rivera'); await js(`($row('Sam Rivera') ?? $vis('button').find((b) => b.innerText.includes('Sam Rivera'))).click()`); await has('Salesperson'); await js(`$btn('Activate impersonation').scrollIntoView({ block: 'end' })`); },
   },
   {
-    file: '05-document-templates', title: 'Move Word and Excel templates between environments',
+    file: '07-document-templates', title: 'Move Word and Excel templates between environments',
     points: [
       { t: 'Everything in one list', d: 'Organization and personal templates, with table and status.', at: `$row('Account Summary')` },
       { t: 'Back up in one click', d: 'Download the selected templates together as a ZIP file.', at: `$btn('Download ZIP')` },
@@ -239,7 +237,7 @@ const scenes = [
     run: async () => { await tool('document-templates'); await has('Inspection Report'); await js(`['Inspection Report','Permit Certificate','Work Order'].forEach((t) => $row(t).querySelector('input').click())`); await sleep(200); },
   },
   {
-    file: '06-table-icons', zoom: 0.88, title: 'Give your custom tables clear icons',
+    file: '08-table-icons', zoom: 0.88, title: 'Give your custom tables clear icons',
     points: [
       { t: 'Pick from the gallery', d: '60 ready-made icons. Search by name and check the preview.', at: `$btn('clipboard')` },
       { t: 'Or bring your own', d: 'Upload an SVG file or reuse an existing web resource.', at: `$btn('Upload SVG')` },
@@ -248,7 +246,7 @@ const scenes = [
     run: async () => { await tool('table-icons', {}, 0.88); await has('new_workorder'); await js(`$row('new_workorder').querySelector('input').click()`); await sleep(150); await click('Choose icon'); await click('clipboard'); },
   },
   {
-    file: '07-modern-theme', zoom: 0.88, title: 'Design a modern theme and preview it live',
+    file: '06-modern-theme', zoom: 0.88, title: 'Design a modern theme and preview it live',
     points: [
       { t: 'Start from your colour', d: 'Set the base colour, font, logo and app header.', at: `$vis('input[type=color]')[0].parentElement.parentElement`, right: true },
       { t: 'Preview as you edit', d: 'See an approximate header, form and full colour palette.', at: `$vis('body *').find((e) => e.childElementCount === 0 && e.textContent.startsWith('Preview (approximate'))` },
@@ -318,11 +316,11 @@ try {
     { t: 'Context first', d: 'Environment, signed-in user and current record at a glance.' },
     { t: 'Your favourites on top', d: 'Star the tools you use most. All others stay one scroll away.' },
     { t: 'Copy what you need', d: 'Record ID, table names and URLs without leaving the page.' }].map(point).join('')}</div></div>${pop(popup, 420)}${pop(panel, 840)}`);
-  save('08-popup', await capture());
+  save('02-popup', await capture());
 
   await page(440, 280, `<div style="height:280px;padding:36px 32px;display:flex;flex-direction:column;justify-content:space-between"><div style="width:76px">${LOGO}</div><div><h1 style="font-size:31px;line-height:36px">Power Platform<br>Super Console</h1><p style="font-size:17px;margin-top:8px;color:#36404f">The Dataverse toolkit for your browser</p></div></div>`);
   save('promo-small-440x280', await capture());
-  await page(1400, 560, `<div style="position:absolute;left:72px;top:0;width:470px;height:560px;display:flex;flex-direction:column;justify-content:center"><div style="width:92px">${LOGO}</div><h1 style="font-size:50px;line-height:56px;margin:32px 0 16px">Power Platform Super Console</h1><p style="font-size:22px;line-height:31px;color:#36404f">${toolCount} tools for Dataverse and Dynamics 365 developers and admins</p></div>
+  await page(1400, 560, `<div style="position:absolute;left:72px;top:0;width:470px;height:560px;display:flex;flex-direction:column;justify-content:center"><div style="width:92px">${LOGO}</div><h1 style="font-size:50px;line-height:56px;margin:32px 0 16px">Power Platform Super Console</h1><p style="font-size:22px;line-height:31px;color:#36404f">Everything Dataverse and Dynamics 365 developers and admins need, in one place</p></div>
     <div class="shot" style="left:600px;top:64px;width:${APP.w}px;height:${APP.h}px;border-radius:10px"><img src="data:image/png;base64,${shots['01-console']}"></div>`);
   save('promo-large-1400x560', await capture());
   await page(300, 300, `<style>body{background:transparent}</style><div style="width:300px;height:300px">${LOGO}</div>`);
