@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import * as page from '../src/injected/pageFunctions';
 import { describeColumn } from '../src/shared/services/ColumnMetadataService';
-import { CommandBarService, explainModern, explainRibbon, markLive, summarize, valueColumns, type LiveBar, type RuleFacts } from '../src/shared/services/CommandBarService';
+import { CommandBarService, checksOf, explainModern, explainRibbon, markLive, summarize, valueColumns, type LiveBar, type RuleFacts } from '../src/shared/services/CommandBarService';
 import { ExportService } from '../src/shared/services/ExportService';
 import { createZip } from '../src/shared/services/codegen/zip';
 import { bytesToBase64 } from '../src/shared/utils/encoding';
@@ -13,7 +13,7 @@ import { useClient } from '../src/ui/hooks/useEnv';
 import { useAppStore } from '../src/ui/state/appStore';
 import { MockTransport, json, makeClient, makeEnv } from './helpers';
 
-/** Column Metadata, Explain Command Bar Buttons and the sliced form reading, against MOCKED Dataverse and Xrm. */
+/** Column Metadata, Command Bar Inspector and the sliced form reading, against MOCKED Dataverse and Xrm. */
 const isolated = <T extends (...a: any[]) => any>(fn: T): T => new Function(`return (${fn.toString()})`)() as T;
 const RIBBON = `<RibbonDefinitions><RibbonDefinition><UI><Ribbon><Tabs><Tab Id="t"><Groups><Group Id="g"><Controls>
   <Button Id="Mscrm.Form.account.Save" Command="save" LabelText="$Resources:Save" />
@@ -35,12 +35,12 @@ const RIBBON = `<RibbonDefinitions><RibbonDefinition><UI><Ribbon><Tabs><Tab Id="
 const facts: RuleFacts = { table: 'account', location: 'Form', formType: 2, values: { statuscode: 1 }, privileges: new Map([['prvwriteaccount', 4], ['prvreadaccount', 4]]), schemaOf: () => 'Account' };
 const of = (f: Partial<RuleFacts> = {}) => Object.fromEntries(explainRibbon(RIBBON, { ...facts, ...f }).map((b) => [b.id, b]));
 
-describe('Explain Command Bar Buttons', () => {
+describe('Command Bar Inspector', () => {
   it('checks form state, privileges and values, and never guesses about scripts', () => {
     const b = of();
     expect(b['Mscrm.Form.account.Save'].verdict).toBe('yes');
     expect(b['new.Approve']).toMatchObject({ verdict: 'no', action: 'A.go in a.js' });
-    expect(summarize(b['new.Approve'])).toMatch(/not the case: statuscode is 5 \(now: 1\)/);
+    expect(summarize(b['new.Approve'])).toBe('Hidden because this is not met: statuscode is 5 (now: 1).');
     expect(b['new.Script']).toMatchObject({ verdict: 'unknown', group: 'More', rules: [{ script: true, text: 'JavaScript S.can in s.js returns true' }] });
     expect(valueColumns(RIBBON)).toEqual(['statuscode']);
   });
@@ -49,6 +49,18 @@ describe('Explain Command Bar Buttons', () => {
     expect(of({ privileges: new Map([['prvreadaccount', 4]]) })['Mscrm.Form.account.Save'].verdict).toBe('no');
     expect(of({ values: {} })['new.Approve'].verdict).toBe('unknown');
     expect(of({ formType: 4 })['Mscrm.Form.account.Save'].verdict).toBe('no');
+  });
+  it('reads as separate checks: once each, by answer, with alternatives apart', async () => {
+    const priv = (t: string, p = 'AppendTo') => `<EntityPrivilegeRule EntityName="${t}" PrivilegeType="${p}" PrivilegeDepth="Basic" />`;
+    const xml = RIBBON.replace('<EnableRule Id="value">', `<EnableRule Id="value"><OrRule><Or>${priv('account')}</Or><Or>${priv('contact')}</Or></OrRule><OrRule><Or><RecordPrivilegeRule PrivilegeType="Create" /><FormStateRule State="Create" /></Or><Or><RecordPrivilegeRule PrivilegeType="Write" /><FormStateRule State="Existing" /></Or></OrRule>${priv('opportunity', 'Create')}${priv('opportunity', 'Create')}`);
+    const f: RuleFacts = { ...facts, recordRights: 'WriteAccess', schemaOf: (t) => t, privileges: new Map([['prvappendtoaccount', 4], ['prvreadcontact', 4], ['prvcreateopportunity', 4]]) };
+    const b = explainRibbon(xml, f).find((x) => x.id === 'new.Approve')!;
+    const c = checksOf(b);
+    expect([c.no.length, c.unknown.length, c.yes.length]).toEqual([1, 0, 3]);
+    expect(c.yes[2]).toMatchObject({ title: 'Create privilege on opportunity', detail: 'you have organization level' });
+    expect(c.yes[0].any).toMatchObject([[{ title: 'Append To privilege on account', verdict: 'yes' }], [{ detail: 'needs user level, you have none', verdict: 'no' }]]);
+    expect(of()['Mscrm.Form.account.Save'].rules.find((r) => r.id === 'state')!.checks).toEqual([{ title: 'Form state is Create or Existing', detail: 'now: Existing', verdict: 'yes' }]);
+    expect(summarize({ ...b, rules: [{ ...b.rules[0], checks: [{ ...c.yes[0], verdict: 'no' }] }] })).toBe('Hidden because none of 2 alternatives is met.');
   });
   it('inverts a rule', () => {
     const b = explainRibbon(RIBBON.replace('InvertResult="false"', 'InvertResult="true"'), facts).find((x) => x.id === 'new.Approve')!;
@@ -70,15 +82,86 @@ describe('Explain Command Bar Buttons', () => {
     expect(a.verdict).toBe('no');
     expect(b).toMatchObject({ verdict: 'no', group: 'A' });
   });
+  const openAll = () => fireEvent.click(screen.getByRole('tab', { name: /^All/ }));
   it('unpacks the ribbon and shows a button with its rules', async () => {
     const zip = bytesToBase64(createZip([{ path: '[Content_Types].xml', content: '<x/>' }, { path: 'RibbonXml.xml', content: RIBBON }]));
     const c = makeClient(makeEnv(), new MockTransport(() => json({ CompressedEntityXml: zip })) as any);
-    expect(await CommandBarService.ribbonXml((c as any).client ?? c, 'account', 'Form')).toBe(RIBBON);
+    expect((await CommandBarService.ribbonXml((c as any).client ?? c, 'account', 'Form')).xml).toBe(RIBBON);
     await screenSetup((url) => (url.includes('RetrieveEntityRibbon') ? { CompressedEntityXml: zip } : undefined));
     render(<CommandBarExplainer compact params={{ entity: 'account' }} />);
-    fireEvent.click(await screen.findByRole('button', { name: /Approve/ }));
-    expect(screen.getByText(/statuscode is 5/)).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: /^new\.Approve/ }));
+    expect(screen.getByRole('region', { name: 'Not certain' })).toHaveTextContent('statuscode is 5 · the column must be on the form');
     expect(screen.getByText('A.go in a.js')).toBeInTheDocument();
+  });
+
+  const zipped = () => bytesToBase64(createZip([{ path: '[Content_Types].xml', content: '<x/>' }, { path: 'RibbonXml.xml', content: RIBBON }]));
+  /** An open account form whose page answers at once, and a ribbon that answers when told to. */
+  async function slowRibbon() {
+    let finish!: (r: 'ok' | 'timeout') => void;
+    let calls = 0; let timeoutMs = 0;
+    const env = await screenSetup(() => undefined);
+    const other = (chrome.runtime.sendMessage as any).getMockImplementation();
+    (chrome.runtime.sendMessage as any).mockImplementation(async (msg: any) => {
+      if (JSON.stringify(msg).includes('getCommandBar')) return { ok: true, data: { formType: 2, entityName: 'account', values: { statuscode: 1 }, buttons: [{ id: 'account|NoRelationship|Form|Mscrm.Form.account.Save', label: 'Save (CTRL+S)', disabled: false, shown: true }] } };
+      if (msg.type === 'dv.fetch' && msg.request.url.includes('RetrieveEntityRibbon')) {
+        calls++; timeoutMs = msg.request.timeoutMs;
+        const r = await new Promise<string>((res) => { finish = res; });
+        return { ok: true, data: r === 'timeout' ? { status: 0, statusText: '', headers: {}, bodyText: '', timedOut: true, durationMs: 1, via: 'tab-proxy' } : { status: 200, statusText: 'OK', headers: { 'content-type': 'application/json' }, bodyText: JSON.stringify({ CompressedEntityXml: zipped() }), durationMs: 1, via: 'tab-proxy' } };
+      }
+      return other(msg);
+    });
+    await act(async () => { useAppStore.setState({ pageContext: { isCrmPage: true, origin: env.id, url: `${env.id}/main.aspx`, entityName: 'account', recordId: '11111111-1111-1111-1111-111111111111', tabId: 7 } as any }); });
+    return { finish: (r: 'ok' | 'timeout') => act(async () => { finish(r); }), calls: () => calls, timeoutMs: () => timeoutMs };
+  }
+  it('shows the buttons of the page while Dataverse still prepares the rules', async () => {
+    const s = await slowRibbon();
+    const first = render(<CommandBarExplainer compact />);
+    expect(await screen.findByText('Save (CTRL+S)')).toBeInTheDocument();
+    expect(screen.getAllByRole('tab').map((x) => x.textContent)).toEqual(['Shown1', 'Not shown0', 'All1']);
+    expect(screen.getByRole('tab', { name: /^Shown/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('button', { name: /^Mscrm\.Form\.account\.Save/ })).toHaveTextContent('Save (CTRL+S)');
+    expect(screen.getByText(/Reading the classic buttons/)).toBeInTheDocument();
+    expect(s.timeoutMs()).toBeGreaterThan(60_000);
+    // Closing and reopening joins the read that is still running.
+    first.unmount();
+    render(<CommandBarExplainer compact />);
+    await screen.findByText('Save (CTRL+S)');
+    await s.finish('ok');
+    openAll();
+    expect(await screen.findByRole('button', { name: /^new\.Approve/ })).toHaveTextContent('statuscode is 5 (now: 1)');
+    expect(screen.queryByText(/Reading the classic buttons/)).toBeNull();
+    expect(screen.getAllByText('Save (CTRL+S)')).toHaveLength(1);
+    expect(s.calls()).toBe(1);
+  });
+  it('does not ask again for an hour, unless told to', async () => {
+    const s = await slowRibbon();
+    const first = render(<CommandBarExplainer compact />);
+    await vi.waitFor(() => expect(s.calls()).toBe(1));
+    await s.finish('ok');
+    openAll();
+    await screen.findByRole('button', { name: /^new\.Approve/ });
+    first.unmount();
+    render(<CommandBarExplainer compact />);
+    openAll();
+    await screen.findByRole('button', { name: /^new\.Approve/ });
+    expect(s.calls()).toBe(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+    await vi.waitFor(() => expect(s.calls()).toBe(2));
+    expect(screen.getByRole('button', { name: /^new\.Approve/ })).toBeInTheDocument();
+    await s.finish('ok');
+  });
+  it('keeps the page buttons and offers a retry when Dataverse never answers', async () => {
+    const s = await slowRibbon();
+    render(<CommandBarExplainer compact />);
+    await screen.findByText('Save (CTRL+S)');
+    await s.finish('timeout');
+    expect(await screen.findByText(/did not send the classic buttons/)).toBeInTheDocument();
+    expect(screen.getByText('Save (CTRL+S)')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await vi.waitFor(() => expect(s.calls()).toBe(2));
+    await s.finish('ok');
+    openAll();
+    expect(await screen.findByRole('button', { name: /^new\.Approve/ })).toBeInTheDocument();
   });
 });
 

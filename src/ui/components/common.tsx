@@ -184,6 +184,34 @@ export function FilterPanel({ children, onReset, className }: { children: React.
   );
 }
 
+/** Whether something works right now: green when it does, red when it is switched off. The same everywhere. */
+export const StateBadge = ({ on, label, className }: { on: boolean; label?: string; className?: string }) => <Badge variant={on ? 'success' : 'destructive'} className={className}>{label ?? (on ? 'Enabled' : 'Disabled')}</Badge>;
+
+/** Short labelled facts next to each other; they wrap instead of running into one sentence. Empty ones are left out. */
+export function FactList({ items, className }: { items: [string, React.ReactNode][]; className?: string }) {
+  return (
+    <dl className={cn('flex flex-wrap gap-x-5 gap-y-1 text-xs', className)}>
+      {items.filter(([, v]) => v !== undefined && v !== null && v !== '' && v !== false).map(([k, v]) => (
+        <div key={k} className="flex min-w-0 gap-1.5"><dt className="shrink-0 text-muted-foreground">{k}</dt><dd className="min-w-0 break-words">{v}</dd></div>
+      ))}
+    </dl>
+  );
+}
+
+/** Column names one by one; a long list opens on request. Takes a list or the comma-separated text Dataverse stores. */
+export function NameChips({ names, empty = 'All columns', max = 8 }: { names: string | string[]; empty?: string; max?: number }) {
+  const [open, setOpen] = React.useState(false);
+  const all = (Array.isArray(names) ? names : names.split(',')).map((n) => n.trim()).filter(Boolean);
+  if (!all.length) return <span className="text-muted-foreground">{empty}</span>;
+  const shown = open ? all : all.slice(0, max);
+  return (
+    <span className="flex flex-wrap items-center gap-1">
+      {shown.map((n, i) => <code key={i} className="break-all rounded border border-border bg-secondary px-1.5 py-px font-mono text-[12px]">{n}</code>)}
+      {all.length > max && <button type="button" aria-expanded={open} className="text-xs text-primary hover:underline" onClick={(e) => { e.stopPropagation(); setOpen(!open); }}>{open ? 'Show fewer' : `${all.length - max} more`}</button>}
+    </span>
+  );
+}
+
 export function KeyValueGrid({ items }: { items: [React.ReactNode, React.ReactNode][] }) {
   return (
     <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1.5 text-[13px]">

@@ -72,7 +72,7 @@ export default function PagesRolePermissions({ params, openTool, compact }: Feat
               {shown.map(({ permission: p }) => (
                 <tr key={p.id} className="border-b border-border/50 align-top hover:bg-muted/30">
                   <td className="px-3 py-1"><button className="font-mono text-[12px] font-medium text-primary hover:underline" title="Show every web role with permissions on this table" onClick={() => openTool?.('pp-table-permissions', { entity: p.table, site: siteKey })}>{p.table || '—'}</button></td>
-                  <td className="px-2 py-1">{p.name}{!p.active && <Badge variant="secondary" className="ml-1">inactive</Badge>}</td>
+                  <td className="px-2 py-1">{p.name}{!p.active && <Badge variant="destructive" className="ml-1">Inactive</Badge>}</td>
                   <td className="px-2 py-1"><ScopeBadge p={p} /> <span className="text-muted-foreground">{describeLogic(p, byId).replace(/^[A-Za-z]+( · )?/, '')}</span></td>
                   <PageVerbCells p={p} />
                 </tr>

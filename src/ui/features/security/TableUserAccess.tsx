@@ -77,7 +77,7 @@ export default function TableUserAccess({ params, openTool, compact }: FeaturePr
             <tbody>
               {shown.slice(0, 1500).map((r) => (
                 <tr key={r.user.id} className="border-b border-border/50 align-top hover:bg-muted/30">
-                  <td className="px-3 py-1"><button className="font-medium text-primary hover:underline" title="Show this user’s roles and table permissions" onClick={() => openTool?.('user-security', { userId: r.user.id })}>{r.user.name}</button>{r.user.disabled && <Badge variant="secondary" className="ml-1">disabled</Badge>}<div className="text-[12px] text-muted-foreground">{r.user.email}{r.user.businessUnit ? ` · ${r.user.businessUnit}` : ''}</div></td>
+                  <td className="px-3 py-1"><button className="font-medium text-primary hover:underline" title="Show this user’s roles and table permissions" onClick={() => openTool?.('user-security', { userId: r.user.id })}>{r.user.name}</button>{r.user.disabled && <Badge variant="destructive" className="ml-1">Disabled</Badge>}<div className="text-[12px] text-muted-foreground">{r.user.email}{r.user.businessUnit ? ` · ${r.user.businessUnit}` : ''}</div></td>
                   <td className="px-2 py-1"><div className="flex flex-wrap gap-1">{r.sources.map((s) => <Badge key={s} variant="outline">{s}</Badge>)}</div></td>
                   <VerbCells perms={r.perms} />
                 </tr>

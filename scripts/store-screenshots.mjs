@@ -32,11 +32,11 @@ const button = (id, label, enable, display = '', action = '') => ({
 const buttons = [
   button('Mscrm.Form.account.Save', 'Save', ['Existing'], 'CanWrite'),
   button('Mscrm.Form.account.Deactivate', 'Deactivate', ['Existing', 'IsActive'], 'CanWrite'),
-  button('new.account.ApproveCredit', 'Approve Credit', ['Existing', 'OnHold'], 'CanWrite', 'Contoso.Account.approveCredit'),
+  button('new.account.ApproveCredit', 'Approve Credit', ['Existing', 'OnHold', 'CanLink'], 'CanWrite', 'Contoso.Account.approveCredit'),
   button('new.account.CreateProject', 'Create Project', ['Existing', 'HasContract'], '', 'Contoso.Account.createProject'),
   button('new.account.Merge', 'Merge Duplicates', ['Creating'], 'CanWrite', 'Contoso.Account.merge'),
 ];
-const ribbonXml = `<RibbonDefinitions><RibbonDefinition><UI><Ribbon><Tabs><Tab Id="Main"><Groups><Group Id="Main"><Controls>${buttons.map((b) => b.control).join('')}</Controls></Group></Groups></Tab></Tabs></Ribbon></UI><CommandDefinitions>${buttons.map((b) => b.command).join('')}</CommandDefinitions><RuleDefinitions><DisplayRules><DisplayRule Id="CanWrite"><EntityPrivilegeRule PrivilegeType="Write" PrivilegeDepth="Basic" /></DisplayRule></DisplayRules><EnableRules><EnableRule Id="Existing"><FormStateRule State="Existing" /></EnableRule><EnableRule Id="Creating"><FormStateRule State="Create" /></EnableRule><EnableRule Id="IsActive"><ValueRule Field="statecode" Value="0" /></EnableRule><EnableRule Id="OnHold"><ValueRule Field="creditonhold" Value="true" /></EnableRule><EnableRule Id="HasContract"><CustomRule FunctionName="Contoso.Account.hasContract" Library="$webresource:new_/scripts/account.js" /></EnableRule></EnableRules></RuleDefinitions></RibbonDefinition></RibbonDefinitions>`;
+const ribbonXml = `<RibbonDefinitions><RibbonDefinition><UI><Ribbon><Tabs><Tab Id="Main"><Groups><Group Id="Main"><Controls>${buttons.map((b) => b.control).join('')}</Controls></Group></Groups></Tab></Tabs></Ribbon></UI><CommandDefinitions>${buttons.map((b) => b.command).join('')}</CommandDefinitions><RuleDefinitions><DisplayRules><DisplayRule Id="CanWrite"><EntityPrivilegeRule PrivilegeType="Write" PrivilegeDepth="Basic" /></DisplayRule></DisplayRules><EnableRules><EnableRule Id="Existing"><FormStateRule State="Existing" /></EnableRule><EnableRule Id="Creating"><FormStateRule State="Create" /></EnableRule><EnableRule Id="IsActive"><ValueRule Field="statecode" Value="0" /></EnableRule><EnableRule Id="CanLink"><OrRule><Or><EntityPrivilegeRule EntityName="account" PrivilegeType="AppendTo" PrivilegeDepth="Basic" /></Or><Or><EntityPrivilegeRule EntityName="contact" PrivilegeType="AppendTo" PrivilegeDepth="Basic" /></Or></OrRule></EnableRule><EnableRule Id="OnHold"><ValueRule Field="creditonhold" Value="true" /></EnableRule><EnableRule Id="HasContract"><CustomRule FunctionName="Contoso.Account.hasContract" Library="$webresource:new_/scripts/account.js" /></EnableRule></EnableRules></RuleDefinitions></RibbonDefinition></RibbonDefinitions>`;
 /** A ZIP file with one uncompressed entry. */
 const zipOf = (name, text) => {
   const n = Buffer.from(name), d = Buffer.from(text), sum = crc32(d);
@@ -216,7 +216,7 @@ function sample(ribbonZip) {
       if (p.includes('/OneToManyRelationships')) return { value: [nav('contact', 'parentcustomerid', 'account', 'contact_customer_accounts'), nav('new_project', 'new_customer', 'account', 'new_account_project'), nav('new_permit', 'new_account', 'account', 'new_account_permit')] };
     }
     if (p.startsWith('RetrieveEntityRibbon')) return { CompressedEntityXml: ribbonZip };
-    if (/^systemusers\([^)]*\)\/Microsoft\.Dynamics\.CRM\.RetrieveUserPrivileges/.test(p)) return { RolePrivileges: ['Read', 'Write', 'Create'].map((v, i) => ({ PrivilegeId: g(950 + i), PrivilegeName: `prv${v}Account`, Depth: 'Global', BusinessUnitId: g(600) })) };
+    if (/^systemusers\([^)]*\)\/Microsoft\.Dynamics\.CRM\.RetrieveUserPrivileges/.test(p)) return { RolePrivileges: ['Read', 'Write', 'Create', 'AppendTo'].map((v, i) => ({ PrivilegeId: g(950 + i), PrivilegeName: `prv${v}Account`, Depth: 'Global', BusinessUnitId: g(600) })) };
     if (p.startsWith('systemforms(')) return { formxml: openForm.xml };
     const single = p.match(/^EntityDefinitions\([^)]*\)\/Attributes\(LogicalName='(\w+)'\)/)?.[1];
     if (single) return { ...attributes.find((a) => a.LogicalName === single), Description: L('The business sector this customer works in.'), SourceType: 0, DefaultFormValue: -1, IsAuditEnabled: { Value: true }, IsSecured: false, IsCustomAttribute: false, IsManaged: true, IsCustomizable: { Value: true }, IsValidForAdvancedFind: { Value: true }, IntroducedVersion: '5.0.0.0' };
@@ -470,13 +470,13 @@ const scenes = [
     run: async () => { await tool('table-automation', { entity: 'account' }, 0.8); await click('Explore'); await has('Loaded sources:'); await click('Load all remaining'); await has('SendAccountToErp'); await sleep(500); },
   },
   {
-    file: '16-explain-command-bar', zoom: 0.8, title: 'Find out why a button is missing',
+    file: '16-command-bar-inspector', zoom: 0.8, title: 'Find out why a button is missing',
     points: [
       { t: 'Compare with the page', d: 'See which buttons show on the open form and which do not.', at: `[...$vis('[role=tablist]').at(-1).querySelectorAll('[role=tab]')]` },
       { t: 'Get the reason', d: 'Form state, privileges and column values are checked for you.', at: `$vis('button[aria-expanded]').find((b) => b.innerText.includes('Approve Credit'))` },
       { t: 'Know where to look', d: 'Scripts are named with function and library, never guessed.', at: `$vis('button[aria-expanded]').find((b) => b.innerText.includes('Create Project'))` },
     ],
-    run: async () => { await tool('command-bar', { entity: 'account' }, 0.8); await has('Approve Credit'); await js(`$vis('button[aria-expanded]').find((b) => b.innerText.includes('Approve Credit')).click()`); await sleep(200); },
+    run: async () => { await tool('command-bar', { entity: 'account' }, 0.8); await has('Mscrm.'); await js(`$vis('[role=tab]').find((b) => b.textContent.startsWith('Not shown')).click()`); await has('Approve Credit'); await js(`$vis('button[aria-expanded]').find((b) => b.innerText.includes('Approve Credit')).click()`); await sleep(200); },
   },
   {
     file: '17-column-metadata', zoom: 0.8, title: 'Know everything about a column',

@@ -87,6 +87,8 @@ Console: all 63 tools opened, and searched where they have a search box, with co
 | Suppression: all 8 combinations, omission, no leakage, none on GET, impersonation compatibility, privilege failure, explicit retry, Production confirmation, concurrent updates | executionOptions, components |
 | UI shells (popup quick actions, shared state, console navigation) | shells |
 
+**Command Bar Inspector: slow ribbon** (release 2026.12.26.4). `npm test`: 56 files, 709 tests passed (same 24 known Monaco "Errors"). The built extension was also run in Edge against a local stand-in server that sent the ribbon after 45 seconds: the page button showed after 0.3 s, the rules after 45 s, and a second open took 0.3 s without a new request. Not yet confirmed on a real environment.
+
 ## Not covered by automated tests
 - The Entra PKCE flow (needs a real tenant).
 - The sandbox iframe preview execution (requires the extension sandbox origin).

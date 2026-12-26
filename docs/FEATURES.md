@@ -19,7 +19,7 @@ Every tool is available in the full console (sidebar, Ctrl+K). Sidebar sections 
 
 **Find on Form ⚡**: jump to a field; explains why a field is hidden or locked by comparing the live form with its published definition, column metadata and column security; lists columns that are not on the form.
 
-**Explain Command Bar Buttons ⚡**: classic buttons from `RetrieveEntityRibbon` and modern ones from `appaction`, for form, main list and sub-grid. Checks form state, table, record and miscellaneous privileges, column values, client and table rules; names JavaScript and Power Fx rules without running them; compares with the buttons on the open page. Read-only.
+**Command Bar Inspector ⚡**: classic buttons from `RetrieveEntityRibbon` and modern ones from `appaction`, for form, main list and sub-grid. Checks form state, table, record and miscellaneous privileges, column values, client and table rules; names JavaScript and Power Fx rules without running them; compares with the buttons on the open page. The page's buttons and modern commands show at once; the classic definition follows and is kept in memory for an hour. Read-only.
 
 **Column Metadata ⚡**: every property of a column in readable groups, choices, formula and raw JSON; CSV of a table's columns. Copy one section or everything, choices included, as tables. *Logical columns only* (on by default) leaves out companions such as `createdbyname` (`AttributeOf` is set) from the list and the CSV.
 

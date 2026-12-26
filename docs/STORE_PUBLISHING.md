@@ -21,7 +21,7 @@ Both stores accept the **same ZIP**: `release/ppsc-<version>.zip`, built by `npm
 
 | File | Use |
 |---|---|
-| `01-console.png` … `18-compare-records.png` | Screenshots, 1280×800. There are 18: Edge takes up to ten, Chrome takes five (suggested 01, 02, 03, 04 and 05). The file names say which tool each one shows. 01–13 keep their order (13 shows the side panel, which looks like the popup); 14–18 are the rail, Find on Form, Explain Command Bar Buttons, Column Metadata and Compare |
+| `01-console.png` … `18-compare-records.png` | Screenshots, 1280×800. There are 18: Edge takes up to ten, Chrome takes five (suggested 01, 02, 03, 04 and 05). The file names say which tool each one shows. 01–13 keep their order (13 shows the side panel, which looks like the popup); 14–18 are the rail, Find on Form, Command Bar Inspector, Column Metadata and Compare |
 | `promo-small-440x280.png` | Small promo tile (both stores) |
 | `promo-large-1400x560.png` | Chrome marquee tile, Edge large promo tile |
 | `logo-300x300.png` | Edge logo |

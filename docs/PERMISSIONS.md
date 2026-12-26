@@ -41,7 +41,7 @@
 ## The rail
 The content script draws the rail in a closed shadow root on Dynamics 365 pages. While it is visible it asks the page (Client API) for the signed-in user, organization name and version, table and record ID, and the **names and labels** of unsaved fields. It never reads field values, sends nothing to a server and stores nothing except its own settings. Switched off or hidden, it reads nothing.
 
-Explain Command Bar Buttons reads the button names on the command bar, and the values of only those columns that the buttons' own value rules compare. They stay in the tool.
+Command Bar Inspector reads the button names on the command bar, and the values of only those columns that the buttons' own value rules compare. They stay in the tool.
 
 ## GOD Mode
 GOD Mode only uses the documented Client API (`setVisible`, `setDisabled`, `setRequiredLevel`) on the form in your browser. It is temporary and restorable, and is never saved to the form definition. It does not bypass Dataverse security: columns without update privilege (field-level security) are left read-only, and the server still applies security roles, field security, business rules, plug-ins and validation when the record is saved.

@@ -13,7 +13,7 @@ import {
 } from '../../../shared/services/AuditingManagerService';
 import { ExportService } from '../../../shared/services/ExportService';
 import { Badge, Button, Card, Checkbox, Field, Input, Select } from '../../components/ui/primitives';
-import { EmptyState, ErrorState, LoadingState, LogicalNameBadge, Notice, PanelHeader, SearchInput } from '../../components/common';
+import { EmptyState, ErrorState, LoadingState, LogicalNameBadge, Notice, PanelHeader, SearchInput, StateBadge } from '../../components/common';
 import { EnvTypeBadge } from '../../components/EnvironmentWidgets';
 import { DataTable } from '../../components/DataTable';
 import { useConfirm } from '../../components/Dialog';
@@ -230,7 +230,7 @@ export default function AuditingManager(_: FeatureProps) {
                         <span className="block truncate">{t.displayName}</span>
                         <code className="block truncate font-mono text-[12px] text-violet">{t.logicalName}</code>
                       </span>
-                      {t.auditEnabled ? <Badge variant="success">On</Badge> : <Badge variant="secondary">Off</Badge>}
+                      <StateBadge on={t.auditEnabled} label={t.auditEnabled ? 'On' : 'Off'} />
                     </button>
                   </li>
                 ))}
@@ -311,7 +311,7 @@ export default function AuditingManager(_: FeatureProps) {
                     { key: 'logicalName', header: 'Logical name', render: (a) => <code className="font-mono text-xs text-violet">{a.logicalName}</code> },
                     { key: 'dataType', header: 'Data type', render: (a) => <Badge variant="outline">{a.dataType}</Badge> },
                     { key: 'isPrimary', header: 'Is primary', value: (a) => (a.isPrimaryId ? 2 : a.isPrimaryName ? 1 : 0), render: (a) => (a.isPrimaryId ? <Badge variant="cyan">Primary key</Badge> : a.isPrimaryName ? <Badge variant="cyan">Primary name</Badge> : '') },
-                    { key: 'auditEnabled', header: 'Auditing enabled', value: (a) => a.auditEnabled, render: (a) => (a.auditEnabled ? <Badge variant="success">Enabled</Badge> : <Badge variant="secondary">Disabled</Badge>) },
+                    { key: 'auditEnabled', header: 'Auditing enabled', value: (a) => a.auditEnabled, render: (a) => <StateBadge on={a.auditEnabled} /> },
                     {
                       key: 'action',
                       header: 'Action',

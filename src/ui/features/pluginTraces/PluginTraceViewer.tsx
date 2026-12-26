@@ -23,7 +23,9 @@ function TraceDetails({ t }: { t: PluginTrace }) {
           ['Correlation ID', <GuidText key="c" value={t.correlationId} label="correlation ID" />],
           ['Request ID', <GuidText key="r" value={t.requestId} label="request ID" />],
           ['Step ID', <GuidText key="s" value={t.pluginStepId} label="step ID" />],
-          ['Mode / depth', `${t.mode} · depth ${t.depth} · ${t.operationType}`],
+          ['Mode', t.mode],
+          ['Depth', t.depth],
+          ['Operation type', t.operationType],
           ['Start', t.startTime ? new Date(t.startTime).toLocaleString() : '—'],
         ]}
       />

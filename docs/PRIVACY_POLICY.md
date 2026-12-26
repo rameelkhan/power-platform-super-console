@@ -48,7 +48,7 @@ In your browser's local extension storage:
 
 Collections, queries and drafts contain whatever you type into them.
 
-In memory only, cleared when the browser closes: sign-in tokens, passwords and client secrets from connection strings, secret collection variables, and the active impersonation. If you turn off "session only" for impersonation in Settings, the active impersonation is saved on your device until you stop it.
+In memory only, cleared when the browser closes: sign-in tokens, passwords and client secrets from connection strings, secret collection variables, the active impersonation, and the command bar definitions (button names and rules, no records) that Command Bar Inspector read in the last hour. If you turn off "session only" for impersonation in Settings, the active impersonation is saved on your device until you stop it.
 
 Passwords and client secrets are never written to disk or to the operation log.
 

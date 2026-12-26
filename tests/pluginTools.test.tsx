@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { readAssembly } from '../src/shared/services/plugins/DotNetAssembly';
 import { PluginRegistrationService as Reg, planUpdate, validateImage, validateStep, type PluginAssembly, type PluginStep, type PluginType, type StepDraft } from '../src/shared/services/plugins/PluginRegistrationService';
 import { AssemblyBackupService } from '../src/shared/services/plugins/AssemblyBackupService';
@@ -8,6 +8,9 @@ import { base64ToBytes } from '../src/shared/utils/encoding';
 import { setTransport } from '../src/shared/services/clientFactory';
 import { StorageKeys, StorageService } from '../src/shared/storage/StorageService';
 import { useAppStore } from '../src/ui/state/appStore';
+import { NameChips, StateBadge } from '../src/ui/components/common';
+import { toneColor } from '../src/ui/features/automation/AutomationViews';
+import { ImageDialog, defaultImageName } from '../src/ui/features/plugins/PluginDialogs';
 import PluginRegistration from '../src/ui/features/plugins/PluginRegistration';
 import PluginAssemblyBackup from '../src/ui/features/plugins/PluginAssemblyBackup';
 import { PLUGIN_DLL_BASE64 } from './fixtures/pluginAssembly';
@@ -161,12 +164,36 @@ describe('plug-in screens', () => {
     const t = await open(<PluginRegistration />);
     fireEvent.click(await screen.findByText('Contoso.Plugins'));
     expect(screen.queryByText('Microsoft.Crm.Thing')).toBeNull();
-    expect(await screen.findByText('Update · account')).toBeInTheDocument();
-    expect(screen.getByText(/alias pre/)).toBeInTheDocument();
+    const step = await screen.findByRole('group', { name: 'Update of account' });
+    expect(within(step).getByText('Enabled').className).toContain('text-success');
+    expect(within(step).getByText('Stage').nextSibling).toHaveTextContent(/operation|validation/);
+    expect(within(within(step).getByRole('list', { name: 'Images' })).getByText('Alias').nextSibling).toHaveTextContent('pre');
     fireEvent.click(screen.getByRole('button', { name: 'Disable step' }));
     expect(t.calls.some((c) => c.method !== 'GET')).toBe(false);
     fireEvent.click((await screen.findAllByRole('button', { name: 'Disable step' })).at(-1)!);
     await waitFor(() => expect(t.calls.filter((c) => c.method === 'PATCH').map((c) => JSON.parse(c.bodyText!))).toEqual([{ statecode: 1, statuscode: 2 }]));
+  });
+  it('shows what is switched off in red, and long column lists on request', () => {
+    render(<><StateBadge on={false} /><NameChips names="a, b,c" max={2} /><NameChips names="" empty="Any column" /></>);
+    expect(screen.getByText('Disabled').className).toContain('text-destructive');
+    expect(screen.queryByText('c')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '1 more' }));
+    expect(screen.getByText('c')).toBeInTheDocument();
+    expect(screen.getByText('Any column')).toBeInTheDocument();
+    for (const s of ['Disabled', 'Off', 'Draft', 'Suspended', 'Inactive']) expect(toneColor(s)).toBe(toneColor('failed'));
+    expect(toneColor('not loaded')).toBeUndefined();
+  });
+  it('proposes the usual name for a new image and leaves a typed one alone', async () => {
+    const step = { id: 's', message: 'Update', table: 'account', stage: 40, images: [] as any[], name: 'S' } as unknown as PluginStep;
+    await open(<ImageDialog client={makeClient(makeEnv(), new MockTransport(() => json({ value: [] })) as any) as any} step={step} onClose={() => undefined} onDone={() => undefined} />);
+    const [type, name, alias] = ['Image type', 'Image name', 'Alias'].map((l) => screen.getByLabelText(l));
+    expect([name, alias].map((e) => (e as HTMLInputElement).value)).toEqual(['PreImage', 'PreImage']);
+    fireEvent.change(type, { target: { value: '1' } });
+    expect([name, alias].map((e) => (e as HTMLInputElement).value)).toEqual(['PostImage', 'PostImage']);
+    fireEvent.change(alias, { target: { value: 'after' } });
+    fireEvent.change(type, { target: { value: '0' } });
+    expect([name, alias].map((e) => (e as HTMLInputElement).value)).toEqual(['PreImage', 'after']);
+    expect(defaultImageName(0, [{ name: 'preimage', alias: 'x' }])).toBe('PreImage2');
   });
   it('reads a chosen DLL and offers its classes', async () => {
     await open(<PluginRegistration />);

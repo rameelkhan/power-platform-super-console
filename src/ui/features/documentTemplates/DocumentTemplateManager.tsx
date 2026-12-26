@@ -84,7 +84,7 @@ function Manager({ env, client }: { env: DataverseEnvironment; client: Dataverse
     { key: 'name', header: 'Name', value: (t) => t.name, render: (t) => <div><div className="font-medium">{t.name}</div>{t.description && <div className="text-xs text-muted-foreground">{t.description}</div>}</div> },
     { key: 'type', header: 'Type', value: (t) => (t.type === WORD ? 'Word' : 'Excel') },
     { key: 'table', header: 'Table', value: (t) => t.table, render: (t) => (t.table ? <code className="text-xs">{t.table}</code> : '—') },
-    { key: 'status', header: 'Status', value: (t) => (t.draft ? 'Draft' : 'Activated'), render: (t) => <Badge variant={t.draft ? 'secondary' : 'success'}>{t.draft ? 'Draft' : 'Activated'}</Badge> },
+    { key: 'status', header: 'Status', value: (t) => (t.draft ? 'Draft' : 'Activated'), render: (t) => <Badge variant={t.draft ? 'destructive' : 'success'}>{t.draft ? 'Draft' : 'Activated'}</Badge> },
     ...(scope === 'personal' ? [{ key: 'owner', header: 'Owner', value: (t: DocumentTemplate) => t.owner ?? '' }] : []),
     { key: 'modified', header: 'Modified', value: (t) => Date.parse(t.modifiedOn ?? '') || 0, render: (t) => (t.modifiedOn ? new Date(t.modifiedOn).toLocaleString() : '—') },
     { key: 'actions', header: '', sortable: false, render: (t) => (

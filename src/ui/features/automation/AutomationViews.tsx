@@ -14,7 +14,7 @@ import { matchesQuery } from '../../../shared/utils/search';
 import { downloadText, timestampForFile } from '../../../shared/utils/browser';
 import { useAppStore } from '../../state/appStore';
 import { Button, Card, Select } from '../../components/ui/primitives';
-import { Notice, SearchInput } from '../../components/common';
+import { NameChips, Notice, SearchInput } from '../../components/common';
 import { cn } from '../../lib/cn';
 
 // ---------------- colour codes ----------------
@@ -33,9 +33,10 @@ const GOOD = '#22c55e', WARN = '#f59e0b', BAD = '#ef4444', MUTED = '#94a3b8', IN
 /** Semantic colour for common status words (state, mode, confidence, stage…). */
 export function toneColor(v: string): string | undefined {
   const s = v.toLowerCase();
-  if (['confirmed', 'enabled', 'on', 'activated', 'yes', 'asynchronous'].includes(s)) return s === 'asynchronous' ? INFO : GOOD;
+  if (['confirmed', 'enabled', 'on', 'activated', 'active', 'yes', 'asynchronous'].includes(s)) return s === 'asynchronous' ? INFO : GOOD;
   if (['inferred'].includes(s)) return WARN;
-  if (['disabled', 'off', 'draft', 'suspended', 'no'].includes(s)) return MUTED;
+  if (['disabled', 'off', 'draft', 'suspended', 'inactive'].includes(s)) return BAD;
+  if (s === 'no') return MUTED;
   if (['synchronous', 'pre-validation', 'pre-operation'].includes(s)) return WARN;
   if (['post-operation', 'main operation'].includes(s)) return INFO;
   if (/error|denied|failed/.test(s)) return BAD;
@@ -277,7 +278,7 @@ export function AllComponentsView({ d, linkCtx }: { d: AutomationDiscovery; link
         columns={[
           { key: 'kind', header: 'Component', render: (r) => <KindChip kind={r.kind} />, text: (r) => KIND_LABEL[r.kind] ?? r.kind },
           { key: 'name', header: 'Name', render: (r) => <span className="font-medium">{r.name}</span> },
-          { key: 'detail', header: 'Details' },
+          { key: 'detail', header: 'Details', render: (r) => { const [a, b, columns] = r.kind === 'step' ? r.detail.split(' · ') : [r.detail.split(' · ')]; return <div className="space-y-1"><div className="flex flex-wrap gap-x-3">{[a, b].flat().filter(Boolean).map((x, i) => <span key={i}>{x}</span>)}</div>{columns && <NameChips names={columns} max={4} />}</div>; } },
           { key: 'state', header: 'State', render: (r) => (r.state ? <ToneChip value={r.state} /> : null) },
           { key: 'mode', header: 'Mode', render: (r) => (r.mode && r.mode !== '—' ? <ToneChip value={r.mode} /> : null) },
           { key: 'confidence', header: 'Confidence', render: (r) => <ToneChip value={r.confidence} /> },

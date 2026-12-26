@@ -9,7 +9,7 @@ import {
 } from '../../../shared/services/ImportStatusService';
 import { ExportService } from '../../../shared/services/ExportService';
 import { Badge, Button, Checkbox, Select } from '../../components/ui/primitives';
-import { EmptyState, ErrorState, LoadingState, Notice, PanelHeader, SearchInput } from '../../components/common';
+import { EmptyState, ErrorState, LoadingState, Notice, PanelHeader, SearchInput, FactList } from '../../components/common';
 import { DataTable, type Column } from '../../components/DataTable';
 import { cn } from '../../lib/cn';
 
@@ -41,7 +41,7 @@ function Details({ row, status, result, logError, read }: { row: OperationRow; s
   const h = row.history;
   return (
     <div className="space-y-1 text-xs">
-      <div className="text-muted-foreground">{[h?.publisher && `Publisher ${h.publisher}`, h?.packageName && `Package ${h.packageName}`].filter(Boolean).join(' · ')}</div>
+      <FactList items={[['Publisher', h?.publisher], ['Package', h?.packageName]]} />
       {h?.error && <div className="whitespace-pre-wrap break-words text-destructive">{h.error}{h.errorCode ? ` (${h.errorCode})` : ''}</div>}
       {result?.errors.filter((e) => e !== h?.error).map((e, i) => <div key={i} className="whitespace-pre-wrap break-words text-destructive">{e}</div>)}
       {result?.warnings.map((w, i) => <div key={i} className="whitespace-pre-wrap break-words text-warning">{w}</div>)}
@@ -50,7 +50,7 @@ function Details({ row, status, result, logError, read }: { row: OperationRow; s
       {status === 'finished' && result && <div>Neither Solution History nor the import log records a clear result.</div>}
       {status === 'failed' && !h?.error && (result || !id) && !result?.errors.length && <div>It failed, but no error message was recorded.</div>}
       {status === 'completed' && (result || !id) && <div className="text-muted-foreground">No errors or warnings recorded.</div>}
-      <div className="font-mono text-muted-foreground">{id ? `Import job ${id}` : 'No import job'} · {h ? `Solution history ${h.id}` : 'not in Solution History'}</div>
+      <FactList items={[['Import job', id ? <code className="break-all font-mono">{id}</code> : 'none'], ['Solution history', h ? <code className="break-all font-mono">{h.id}</code> : 'not listed']]} />
     </div>
   );
 }

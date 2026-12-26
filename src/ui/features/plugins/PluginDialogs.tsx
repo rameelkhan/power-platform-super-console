@@ -176,8 +176,26 @@ export function StepDialog({ client, type, step, copy, solutions, onClose, onDon
   );
 }
 
+/** PreImage, PostImage or (for both) Image; numbered when the step already has an image with that name or alias. Pure. */
+export function defaultImageName(type: number, images: Pick<StepImage, 'name' | 'alias'>[]): string {
+  const base = ['PreImage', 'PostImage'][type] ?? 'Image';
+  const taken = new Set(images.flatMap((i) => [i.name.toLowerCase(), i.alias.toLowerCase()]));
+  let name = base;
+  for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base}${n}`;
+  return name;
+}
+
 export function ImageDialog({ client, step, image, onClose, onDone }: { client: DataverseClient; step: PluginStep; image?: StepImage; onClose: () => void; onDone: () => void }) {
-  const [d, setD] = React.useState(() => ({ id: image?.id, name: image?.name ?? '', alias: image?.alias ?? '', type: image?.type ?? (step.message.startsWith('Create') ? 1 : 0), attributes: image?.attributes ?? '' }));
+  const [d, setD] = React.useState(() => {
+    const type = image?.type ?? (step.message.startsWith('Create') ? 1 : 0);
+    const name = defaultImageName(type, step.images);
+    return { id: image?.id, name: image?.name ?? name, alias: image?.alias ?? name, type, attributes: image?.attributes ?? '' };
+  });
+  /** The proposed name follows the type of a new image, as long as the user has not typed another one. */
+  const setType = (type: number) => {
+    const [was, now] = [d.type, type].map((t) => defaultImageName(t, step.images));
+    setD({ ...d, type, ...(!image && d.name === was ? { name: now } : {}), ...(!image && d.alias === was ? { alias: now } : {}) });
+  };
   const problems = validateImage(d, step);
   const save = useAction(async () => { await Reg.saveImage(client, step, d); onDone(); }, 'The image was not saved');
   return (
@@ -185,7 +203,7 @@ export function ImageDialog({ client, step, image, onClose, onDone }: { client: 
       footer={<><Button variant="outline" disabled={save.busy} onClick={onClose}>Cancel</Button><Button disabled={save.busy || !!problems.length} onClick={() => void save.run()}>{image ? 'Save image' : 'Register image'}</Button></>}
     >
       <div className="space-y-3 text-[13px]">
-        <Field label="Image type"><Select value={d.type} onChange={(e) => setD({ ...d, type: Number(e.target.value) })} aria-label="Image type">{IMAGE_TYPES.map((l, i) => <option key={l} value={i}>{l}</option>)}</Select></Field>
+        <Field label="Image type"><Select value={d.type} onChange={(e) => setType(Number(e.target.value))} aria-label="Image type">{IMAGE_TYPES.map((l, i) => <option key={l} value={i}>{l}</option>)}</Select></Field>
         <Field label="Name"><Input value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} aria-label="Image name" /></Field>
         <Field label="Alias" hint="The key your code uses to read the image."><Input value={d.alias} onChange={(e) => setD({ ...d, alias: e.target.value })} aria-label="Alias" /></Field>
         <ColumnPicker client={client} table={step.table} value={d.attributes} onChange={(v) => setD({ ...d, attributes: v })} label="Columns" all="None chosen: all columns, which is slower." />

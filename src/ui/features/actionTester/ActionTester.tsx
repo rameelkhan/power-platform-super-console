@@ -98,7 +98,7 @@ export default function ActionTester({ compact }: FeatureProps) {
         <Badge variant="outline">{sel.source === 'customapi' ? 'Custom API' : 'Custom action'}</Badge>
         <Badge variant="secondary">{sel.isFunction ? 'Function (GET)' : 'Action (POST)'}</Badge>
         <Badge variant="secondary">{sel.binding === 'Global' ? 'Global' : sel.binding === 'Entity' ? `Bound to ${sel.boundEntity}` : `Collection of ${sel.boundEntity}`}</Badge>
-        {!sel.active && <Badge variant="warning">{sel.source === 'action' ? 'Not activated' : 'Inactive'}</Badge>}
+        {!sel.active && <Badge variant="destructive">{sel.source === 'action' ? 'Not activated' : 'Inactive'}</Badge>}
         {sel.isPrivate && <Badge variant="warning">Private</Badge>}
       </div>
       {sel.description && <p className="text-xs text-muted-foreground">{sel.description}</p>}
@@ -161,7 +161,7 @@ export default function ActionTester({ compact }: FeatureProps) {
           <div className="min-h-0 flex-1 overflow-auto">
             {ops.loading && !ops.data ? <LoadingState label="Reading custom APIs and actions…" /> : ops.error ? <ErrorState error={ops.error} onRetry={ops.reload} /> : rows.map((o) => (
               <button key={`${o.source}:${o.id}`} onClick={() => choose(o)} className={cn('block w-full border-b border-border/50 px-3 py-1.5 text-left hover:bg-secondary/50', sel?.id === o.id && sel.source === o.source && 'bg-primary/10')}>
-                <div className="flex items-center gap-1"><code className="truncate font-mono text-[12px]">{o.name}</code>{!o.active && <Badge variant="warning">off</Badge>}</div>
+                <div className="flex items-center gap-1"><code className="truncate font-mono text-[12px]">{o.name}</code>{!o.active && <Badge variant="destructive">Off</Badge>}</div>
                 <div className="truncate text-[12px] text-muted-foreground">{o.source === 'customapi' ? 'API' : 'Action'} · {o.isFunction ? 'function' : 'action'} · {o.binding === 'Global' ? 'global' : o.boundEntity} · {o.request.length} in / {o.response.length} out</div>
               </button>
             ))}

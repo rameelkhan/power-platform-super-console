@@ -8,7 +8,7 @@ import { NavigationService } from '../../../shared/services/NavigationService';
 import { ExportService } from '../../../shared/services/ExportService';
 import { isGuid, normalizeGuid } from '../../../shared/utils/guid';
 import { Badge, Button, Card, Field, Input, Tabs, Textarea, tabPanel } from '../../components/ui/primitives';
-import { EmptyState, ErrorState, KeyValueGrid, LoadingState, Notice, PanelHeader } from '../../components/common';
+import { EmptyState, ErrorState, KeyValueGrid, LoadingState, Notice, PanelHeader, StateBadge } from '../../components/common';
 import { EntityPicker } from '../../components/EnvironmentWidgets';
 import { DataTable } from '../../components/DataTable';
 import { useConfirm } from '../../components/Dialog';
@@ -148,17 +148,17 @@ export default function AuditAdmin(_: FeatureProps) {
             <Card className="p-3">
               <KeyValueGrid
                 items={[
-                  ['Organization auditing', config.data.orgAuditEnabled ? <Badge key="a" variant="success">Enabled</Badge> : <Badge key="a" variant="destructive">Disabled</Badge>],
-                  ['User access auditing', config.data.userAccessAudit ? 'Enabled' : 'Disabled'],
-                  ['Read auditing', config.data.readAudit ? 'Enabled' : 'Disabled'],
+                  ['Organization auditing', <StateBadge key="a" on={!!config.data.orgAuditEnabled} />],
+                  ['User access auditing', <StateBadge key="u" on={!!config.data.userAccessAudit} />],
+                  ['Read auditing', <StateBadge key="r" on={!!config.data.readAudit} />],
                   ['Retention (days)', config.data.retentionDays === -1 || config.data.retentionDays === null ? 'Forever' : String(config.data.retentionDays)],
-                  ...(entity ? ([['Table auditing', config.data.entityAuditEnabled ? <Badge key="e" variant="success">Enabled</Badge> : <Badge key="e" variant="destructive">Disabled</Badge>]] as [React.ReactNode, React.ReactNode][]) : []),
+                  ...(entity ? ([['Table auditing', <StateBadge key="e" on={!!config.data.entityAuditEnabled} />]] as [React.ReactNode, React.ReactNode][]) : []),
                 ]}
               />
             </Card>
             {config.data.attributes && (
               <Card>
-                <DataTable dense rows={config.data.attributes} rowKey={(a) => a.logicalName} columns={[{ key: 'logicalName', header: 'Column', render: (a) => <code className="font-mono text-xs text-violet">{a.logicalName}</code> }, { key: 'displayName', header: 'Display name' }, { key: 'auditEnabled', header: 'Auditing', render: (a) => (a.auditEnabled ? <Badge variant="success">On</Badge> : <Badge variant="secondary">Off</Badge>) }]} />
+                <DataTable dense rows={config.data.attributes} rowKey={(a) => a.logicalName} columns={[{ key: 'logicalName', header: 'Column', render: (a) => <code className="font-mono text-xs text-violet">{a.logicalName}</code> }, { key: 'displayName', header: 'Display name' }, { key: 'auditEnabled', header: 'Auditing', render: (a) => <StateBadge on={a.auditEnabled} label={a.auditEnabled ? 'On' : 'Off'} /> }]} />
               </Card>
             )}
             <Notice tone="info">This view is read-only. To enable or disable auditing for tables and columns use the <b>Auditing Manager</b> tool; organization-wide settings live in the Power Platform admin center.</Notice>

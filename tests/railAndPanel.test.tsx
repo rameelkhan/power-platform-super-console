@@ -236,7 +236,7 @@ describe('Side panel', () => {
     const box = await screen.findByPlaceholderText('Filter tools');
     fireEvent.change(box, { target: { value: 'ribbon' } });
     const hits = screen.getByRole('region', { name: 'Matching tools' });
-    expect(hits).toHaveTextContent('Explain Command Bar Buttons');
+    expect(hits).toHaveTextContent('Command Bar Inspector');
     expect(screen.queryByRole('region', { name: 'Quick toggles' })).toBeNull();
     fireEvent.change(box, { target: { value: 'zzzz' } });
     expect(screen.getByText('No tool found')).toBeInTheDocument();

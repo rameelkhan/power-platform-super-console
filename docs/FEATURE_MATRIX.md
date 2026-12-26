@@ -60,7 +60,7 @@ Status legend
 | CP | Compare records, users, roles | Tested (mocked) | newRecordTools.test | Pending |
 | BF | Bulk Update from FetchXML | Tested (mocked) | newRecordTools.test | Pending |
 | AR | Audit restore (preview, If-Match) | Tested (mocked) | newRecordTools.test | Pending |
-| CB | Explain Command Bar Buttons (ribbon, modern, live marks) | Tested (mocked) | columnAndCommandBar.test | Pending |
+| CB | Command Bar Inspector (ribbon, modern, live marks) | Tested (mocked) | columnAndCommandBar.test | Pending |
 | CM | Column Metadata | Tested (mocked) | columnAndCommandBar.test | Pending |
 | FR | Form reading that does not block the page | Tested (mocked); measured on a simulated slow form in Edge | columnAndCommandBar.test | Pending |
 | A11 | Accessibility of shared controls (Field, Tabs, DataTable, Ctrl+K) | Tested (mocked) | railAndPanel.test | Screen reader pending |

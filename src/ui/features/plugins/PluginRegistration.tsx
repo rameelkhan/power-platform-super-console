@@ -8,7 +8,7 @@ import { IMAGE_TYPES, ISOLATION, PluginRegistrationService as Reg, STAGES, type 
 import { AssemblyBackupService } from '../../../shared/services/plugins/AssemblyBackupService';
 import { downloadBlob } from '../../../shared/utils/browser';
 import { Badge, Button, Checkbox } from '../../components/ui/primitives';
-import { EmptyState, ErrorState, LoadingState, Notice, PanelHeader, SearchInput } from '../../components/common';
+import { EmptyState, ErrorState, FactList, LoadingState, NameChips, StateBadge, Notice, PanelHeader, SearchInput } from '../../components/common';
 import { useConfirm } from '../../components/Dialog';
 import { useAction, useActiveEnv, useAsync, useClient } from '../../hooks/useEnv';
 import { useAppStore } from '../../state/appStore';
@@ -97,7 +97,7 @@ function Registration({ env, client }: { env: DataverseEnvironment; client: Data
             {assemblies.error ? <ErrorState error={assemblies.error} onRetry={assemblies.reload} /> : !assemblies.data ? <LoadingState label="Reading assemblies…" /> : !list.length ? <EmptyState title="No assemblies" message={text ? 'Nothing matches the search.' : 'Register your first assembly.'} /> : list.map((a) => (
               <button key={a.id} type="button" onClick={() => setSelectedId(a.id)} className={cn('block w-full border-b border-border px-3 py-2 text-left text-[13px] hover:bg-secondary', a.id === selectedId && 'bg-secondary')}>
                 <div className="truncate font-medium">{a.name}</div>
-                <div className="text-xs text-muted-foreground">{a.version}{a.managed ? ' · managed' : ''}{a.packageId ? ' · package' : ''}</div>
+                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">{a.version}{a.managed && <Badge variant="secondary">Managed</Badge>}{a.packageId && <Badge variant="secondary">Package</Badge>}</div>
               </button>
             ))}
           </div>
@@ -108,7 +108,7 @@ function Registration({ env, client }: { env: DataverseEnvironment; client: Data
               <div className="flex flex-wrap items-center gap-2">
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[15px] font-semibold">{current.name}</div>
-                  <div className="text-xs text-muted-foreground">{[`Version ${current.version}`, `Key ${current.publicKeyToken || 'none'}`, `Isolation: ${ISOLATION[current.isolation] ?? current.isolation}`, current.modifiedOn && `Modified ${new Date(current.modifiedOn).toLocaleString()}`].filter(Boolean).join(' · ')}</div>
+                  <FactList className="mt-1" items={[['Version', current.version], ['Key', current.publicKeyToken || 'none'], ['Isolation', ISOLATION[current.isolation] ?? current.isolation], ['Modified', current.modifiedOn && new Date(current.modifiedOn).toLocaleString()]]} />
                 </div>
                 <Button size="sm" variant="outline" disabled={download.busy} onClick={() => void download.run(current)}><Download /> Download</Button>
                 <Button size="sm" variant="outline" disabled={!types || busy || current.managed || !!current.packageId} onClick={() => setOpen({ kind: 'assembly', update: true })}><Upload /> Update</Button>
@@ -125,26 +125,40 @@ function Registration({ env, client }: { env: DataverseEnvironment; client: Data
                     <IconButton label={`Unregister class ${t.typeName}`} disabled={busy || t.managed || !!current.packageId} onClick={() => void removeType(t)}><Trash2 /></IconButton>
                   </div>
                   {t.visible.map((s) => (
-                    <div key={s.id} className={cn('border-t border-border px-3 py-1.5 text-[13px]', !s.enabled && 'opacity-60')}>
-                      <div className="flex items-center gap-1">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2"><span className="font-medium">{s.message} · {s.table || 'any table'}</span><Badge variant={s.enabled ? 'success' : 'secondary'}>{s.enabled ? 'Enabled' : 'Disabled'}</Badge>{s.managed && <Badge variant="secondary">Managed</Badge>}</div>
-                          <div className="truncate text-xs text-muted-foreground" title={s.name}>{s.name}</div>
-                          <div className="text-xs text-muted-foreground">{[STAGES[s.stage] ?? `Stage ${s.stage}`, s.mode === 1 ? 'Asynchronous' : 'Synchronous', `Order ${s.rank}`, s.filteringAttributes && `On ${s.filteringAttributes}`, s.runAsId && `Runs as ${s.runAsName ?? s.runAsId}`, s.secureConfigId && 'Secure configuration'].filter(Boolean).join(' · ')}</div>
+                    <div key={s.id} role="group" aria-label={`${s.message} of ${s.table || 'any table'}`} className="space-y-2 border-t border-border px-3 py-2.5 text-[13px]">
+                      <div className="flex flex-wrap items-start gap-x-2 gap-y-1">
+                        <div className="min-w-[200px] flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-medium">{s.message}</span>
+                            {s.table ? <code className="break-all font-mono text-violet">{s.table}</code> : <span className="text-muted-foreground">any table</span>}
+                            <StateBadge on={s.enabled} />{s.managed && <Badge variant="secondary">Managed</Badge>}
+                          </div>
+                          <div className="mt-0.5 break-words text-xs text-muted-foreground">{s.name}</div>
                         </div>
-                        <IconButton label="Add image" disabled={busy || s.managed} onClick={() => setOpen({ kind: 'image', step: s })}><ImageIcon /></IconButton>
-                        <IconButton label="Edit step" disabled={busy || s.managed} onClick={() => setOpen({ kind: 'step', type: t, step: s })}><Pencil /></IconButton>
-                        <IconButton label="Copy step" disabled={busy} onClick={() => setOpen({ kind: 'step', type: t, step: s, copy: true })}><Copy /></IconButton>
-                        <IconButton label={s.enabled ? 'Disable step' : 'Enable step'} disabled={busy} onClick={() => void toggle(s)}><Power /></IconButton>
-                        <IconButton label="Unregister step" disabled={busy || s.managed} onClick={() => void removeStep(s)}><Trash2 /></IconButton>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <IconButton label="Add image" disabled={busy || s.managed} onClick={() => setOpen({ kind: 'image', step: s })}><ImageIcon /></IconButton>
+                          <IconButton label="Edit step" disabled={busy || s.managed} onClick={() => setOpen({ kind: 'step', type: t, step: s })}><Pencil /></IconButton>
+                          <IconButton label="Copy step" disabled={busy} onClick={() => setOpen({ kind: 'step', type: t, step: s, copy: true })}><Copy /></IconButton>
+                          <IconButton label={s.enabled ? 'Disable step' : 'Enable step'} disabled={busy} onClick={() => void toggle(s)}><Power /></IconButton>
+                          <IconButton label="Unregister step" disabled={busy || s.managed} onClick={() => void removeStep(s)}><Trash2 /></IconButton>
+                        </div>
                       </div>
-                      {s.images.map((i) => (
-                        <div key={i.id} className="ml-4 flex items-center gap-1 text-xs">
-                          <span className="min-w-0 flex-1 truncate">{IMAGE_TYPES[i.type]} “{i.name}” · alias {i.alias} · {i.attributes || 'all columns'}</span>
-                          <IconButton label={`Edit image ${i.name}`} disabled={busy || s.managed} onClick={() => setOpen({ kind: 'image', step: s, image: i })}><Pencil /></IconButton>
-                          <IconButton label={`Unregister image ${i.name}`} disabled={busy || s.managed} onClick={() => void removeImage(i)}><Trash2 /></IconButton>
-                        </div>
-                      ))}
+                      <FactList items={[['Stage', STAGES[s.stage] ?? s.stage], ['Mode', s.mode === 1 ? 'Asynchronous' : 'Synchronous'], ['Order', s.rank], ['Runs as', s.runAsId && (s.runAsName ?? s.runAsId)], ['Secure configuration', s.secureConfigId && 'Yes']]} />
+                      {(s.filteringAttributes || /^Update/.test(s.message)) && <FactList items={[['Runs when changed', <NameChips key="c" names={s.filteringAttributes} empty="Any column" />]]} />}
+                      {!!s.images.length && (
+                        <ul aria-label="Images" className="space-y-1.5">
+                          {s.images.map((i) => (
+                            <li key={i.id} className="flex items-start gap-2 rounded-md border border-border bg-panel px-2.5 py-2">
+                              <div className="min-w-0 flex-1 space-y-1.5">
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs"><Badge variant="outline">{i.type === 2 ? 'Pre- and post-image' : IMAGE_TYPES[i.type]}</Badge><span className="break-all font-medium">{i.name}</span><FactList items={[['Alias', <code key="a" className="break-all font-mono">{i.alias}</code>]]} /></div>
+                                <FactList items={[['Columns', <NameChips key="c" names={i.attributes} />]]} />
+                              </div>
+                              <IconButton label={`Edit image ${i.name}`} disabled={busy || s.managed} onClick={() => setOpen({ kind: 'image', step: s, image: i })}><Pencil /></IconButton>
+                              <IconButton label={`Unregister image ${i.name}`} disabled={busy || s.managed} onClick={() => void removeImage(i)}><Trash2 /></IconButton>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
                   ))}
                   {!t.workflow && !t.steps.length && <div className="border-t border-border px-3 py-1.5 text-xs text-muted-foreground">No steps: this plug-in never runs.</div>}

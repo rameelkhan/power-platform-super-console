@@ -1,6 +1,6 @@
 # Power Platform Super Console (PPSC): User Guide
 
-PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.26.1**. PPSC puts the tools you normally reach through several portals, the Web API and scripts in a rail and a side panel next to your form, and in one full workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
+PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.26.4**. PPSC puts the tools you normally reach through several portals, the Web API and scripts in a rail and a side panel next to your form, and in one full workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
 
 > **How to read this guide**
 > Part 1 gets you running in five minutes. Part 2 explains how the screens and safety features work. Part 3 is a tool-by-tool reference. Part 4 covers deployment tools (Site Transfer, Data Migrator) and connection strings. Part 5 is troubleshooting and FAQ.
@@ -180,7 +180,7 @@ Whenever PPSC is talking to Dataverse, a thin animated bar appears at the top of
 
 ## 2.6 Tools for the page you are on, recent tools and favourites
 
-The side panel, the Home page and `Ctrl+K` first show the tools that fit the open page: **record tools** (workbench, find on form, history, compare, clone…) on a record, and **query and bulk tools** on a list. They open on that table or record. Then come the tools you used last. PPSC remembers eight tool names, nothing about the records.
+The console's Home page starts with **Environment & Identity**; **Search tools** at the top right finds a tool by name or by what it does (Enter opens the first one). After that, and first in the side panel and `Ctrl+K`, come the tools that fit the open page: **record tools** (workbench, find on form, history, compare, clone…) on a record, and **query and bulk tools** on a list. They open on that table or record. Then come the tools you used last. PPSC remembers eight tool names, nothing about the records.
 
 Your **Favourites** come next in the side panel. Until you change them, they are (alphabetically):
 
@@ -226,7 +226,7 @@ Tools marked **⚡** run inside the side panel as well as in the console. Sectio
 | Section | Tools |
 |---|---|
 | Environment and identity | Environments, Impersonation Manager |
-| Record and form | Copy ID, Create / Update Record, Debug Switches, Explain Command Bar Buttons, Find on Form, Form Inspector, GOD Mode, Logical Names (Toggle), Open List, Open Record by ID, Quick Toggles, Record Cloner, Record Workbench (Inspector, Editor, Test Data) |
+| Record and form | Command Bar Inspector, Copy ID, Create / Update Record, Debug Switches, Find on Form, Form Inspector, GOD Mode, Logical Names (Toggle), Open List, Open Record by ID, Quick Toggles, Record Cloner, Record Workbench (Inspector, Editor, Test Data) |
 | Metadata | Column Metadata, Logical Names Explorer, Email Template Properties, Option Set Explorer, Polymorphic Lookup Manager, Table Automation Explorer, Table Icon Manager, Translation Manager |
 | Administration | Access Checker, Audit Administration, Audit History, Auditing Manager, Document Template Manager, Environment Variables, Plugin Trace Logs, Role Tables, Security Role Assignment, Solution Component Mover, Solution Import Status, Table Permissions by Role, User Security Explorer, User Settings, Users with Table Access |
 | Data | Bulk Update from FetchXML, Compare, Create / Update from JSON, Data Migrator |
@@ -294,18 +294,23 @@ Type a label or column name and **Go to** the field, also on another tab of the 
 
 **Show** makes a hidden field visible in this tab until you reload it.
 
-### Explain Command Bar Buttons ⚡
+### Command Bar Inspector ⚡
 Answers "why is this button missing?" for a form, a main list or a sub-grid. It lists classic (ribbon) and modern buttons, marks the ones that show on the open page, and gives the reason for the others.
 
 1. Open the form or list, then open the tool from the side panel. The table is filled in for you.
 2. Choose the command bar: **Form**, **Main list** or **Sub-grid**.
-3. Look under **Not shown**, or search for the button, its command or its script.
-4. Open the button to see its rules and what it runs.
+3. The tabs are **Shown**, **Not shown** and **All**. Look under **Not shown** for a missing button, or search by name, label, command or script.
+4. Each row starts with the button's full name, for example `Mscrm.Form.account.Assign`, with a copy button. Its label and the reason follow. Open the button to see its rules and what it runs.
 
-Each rule is marked:
+**The first time for a table takes longer.** The buttons on your page show straight away. The rules follow when Dataverse has prepared them, which can take a minute or more; you can use the list meanwhile. They are then kept for an hour, for the side panel and the console. **Check again** (the round arrow) reads them anew, for example after you published a change.
 
-- **Met / Not met**: PPSC checked it, for example the form state, your privileges, your rights on the record, or a column value.
+An open button lists its checks in three groups. Each line says what is needed, followed by what you have or what it is now:
+
+- **Not met**: this hides the button, for example *Create privilege on opportunity · needs user level, you have none*.
 - **Not certain**: JavaScript, Power Fx or the page decides. PPSC shows the function and library but does not run them.
+- **Met**: PPSC checked it, for example the form state, your privileges, your rights on the record, or a column value.
+
+**One is enough** marks alternatives, for example *Append To* on account **or** on contact. When one is met you see that one; the others are folded away as not needed. **Command and rule names** holds the technical names for Ribbon Workbench or solution XML.
 
 Still not clear? [Debug Switches](#debug-switches-) can add Microsoft's Command Checker, which runs the scripts too.
 
@@ -900,7 +905,8 @@ Registers and maintains plug-ins without the desktop Plug-in Registration Tool. 
 - **Register assembly**: choose the DLL. PPSC reads its name, version, key and plug-in classes in the browser (the code is not run), you tick the classes to register, and can add everything to a solution. It is registered in the sandbox and stored in the database.
 - **Update**: replaces the DLL and keeps the steps. PPSC first checks that it is the same assembly with the same key, lists new classes, and stops if a class that still has steps is missing. By default the current DLL is downloaded first.
 - **Steps**: add, edit, copy, enable, disable or unregister. Set the message, table, stage, mode, order, filtering columns, the user it runs as, and both configurations. To change the message or table of a step, copy it and unregister the old one.
-- **Images**: add, edit or unregister pre- and post-images; only valid combinations can be saved.
+- **What you see per step**: message and table, stage, mode and order, the columns that trigger it (**Runs when changed**), and each image with its alias and columns. A disabled step has a red **Disabled** label.
+- **Images**: add, edit or unregister pre- and post-images; only valid combinations can be saved. A new image is named *PreImage* or *PostImage* to match its type; change the name or alias if your code expects another one.
 - **Unregister** a class or a whole assembly together with its steps, after confirmation (you type the assembly name).
 
 A stored secure configuration is never shown; leave the field empty to keep it. Managed assemblies are read-only, but you can add your own steps to them.
@@ -1044,6 +1050,7 @@ Optional parts: `TenantId=<guid or domain>` (otherwise found automatically), `Ap
 | Impersonation: "prvActOnBehalfOfAnotherUser" | Give the signed-in user the Delegate role |
 | Impersonation: "verify mismatch" | Dataverse ignored the header; PPSC did not activate it. Check tenant policies and the user's licence and roles |
 | "The Dynamics 365 page is busy or asleep", or it "did not answer" | Click the tab, let it finish loading, then try again |
+| Command Bar Inspector keeps reading the rules | Allow up to 3 minutes the first time; the list is usable meanwhile. Then select **Try again** |
 | The side panel shows another record | A tool is still open for the earlier page: select **Use this page**, or **Back** |
 | The rail is missing | Refresh the Dynamics tab. Then check **Settings**: *Show the rail* must be on. If only a small label shows, select it |
 | The toolbar icon opens a popup instead of the side panel | **Settings → Toolbar button opens → Side panel** |

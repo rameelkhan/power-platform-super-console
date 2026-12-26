@@ -6,7 +6,7 @@ import { EnvironmentInputSchema, EnvironmentService, type EnvironmentInput } fro
 import { AuthenticationService, type AuthStatus } from '../../../shared/services/AuthenticationService';
 import { ENVIRONMENT_TYPE_COLORS, type DataverseEnvironment, type EnvironmentType } from '../../../shared/types/environment';
 import { Badge, Button, Card, Field, Input, Select, Switch } from '../../components/ui/primitives';
-import { CopyButton, EmptyState, GuidText, KeyValueGrid, Notice, PanelHeader } from '../../components/common';
+import { CopyButton, EmptyState, GuidText, KeyValueGrid, Notice, PanelHeader, FactList } from '../../components/common';
 import { Dialog, useConfirm } from '../../components/Dialog';
 import { PlatformEnvironmentService } from '../../../shared/services/PlatformEnvironmentService';
 import { createClient } from '../../../shared/services/clientFactory';
@@ -216,7 +216,8 @@ export default function EnvironmentsManager(_: FeatureProps) {
                     {e.autoDetected && <Badge variant="secondary">Auto-detected</Badge>}
                     {e.readOnly && <Badge variant="cyan">Read-only</Badge>}
                   </div>
-                  <div className="truncate font-mono text-xs text-muted-foreground">{e.url} · {e.apiVersion}{e.organizationId ? ` · org ${e.organizationId}` : ''}</div>
+                  <div className="break-all font-mono text-xs text-muted-foreground">{e.url}</div>
+                  <FactList className="mt-1" items={[['Web API', e.apiVersion], ['Organization', e.organizationId && <code className="break-all font-mono">{e.organizationId}</code>]]} />
                 </div>
                 <AuthCell env={e} />
                 {e.id !== activeId && <Button size="sm" variant="outline" onClick={() => void setActive(e.id)}>Activate</Button>}

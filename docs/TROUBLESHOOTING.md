@@ -12,6 +12,7 @@
 | Audit restore: "Someone changed the record" | The record was saved after you opened the window. Select **Read it again** and check the values. |
 | Popup too small / want to resize | Popup size follows your screen resolution (Chrome caps popups at 800×600). Use the **Pop out** button for a freely resizable window (size and position remembered), or Settings → Popup size → *Custom* / *Resizable window*. |
 | "No environment selected" | Open a Dynamics 365 / model-driven app tab (it is detected automatically), or add the org in **Environments**. |
+| Command Bar Inspector keeps "Reading the classic buttons and their rules" | Dataverse prepares them for the whole table; allow up to 3 minutes. The buttons of the open page are usable meanwhile, and the answer is kept for an hour. If it ends without an answer, select **Try again**. |
 | HTTP 401 / "session expired" | Refresh the CRM tab and sign in again. For Entra environments, sign in again in Environments. |
 | Network error with no tab open | The direct fallback was blocked by cookie policy. Open a signed-in tab of the environment. |
 | HTTP 403 on normal operations | Your security role lacks the privilege; PPSC never bypasses security. Check roles and field security profiles. |

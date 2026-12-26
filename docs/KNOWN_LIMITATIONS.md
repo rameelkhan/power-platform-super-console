@@ -102,7 +102,8 @@
 - Lists are drawn in parts: use **Show more** for the next part. Search, sorting and export use everything. The browser's own Ctrl+F finds only what is drawn.
 - JSON longer than 200,000 characters is shown without colours in the automation tools.
 
-## Explain Command Bar Buttons and Column Metadata
+## Command Bar Inspector and Column Metadata
+- The classic buttons and rules come from `RetrieveEntityRibbon`, which Dataverse answers slowly for large tables. PPSC waits up to 3 minutes and keeps the answer in memory for an hour, so a ribbon change published meanwhile shows only after **Check again**.
 - JavaScript enable rules, Power Fx visibility and classic rules attached to modern commands are named, not evaluated. Microsoft's Command Checker (Debug Switches) evaluates them.
 - "Shown" is read from the page's markup, for which Microsoft has no public interface; it can stop matching after an update. Buttons inside a closed menu count as *not seen*.
 - Privilege checks use the signed-in user, also while you impersonate someone.

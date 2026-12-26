@@ -164,7 +164,7 @@ export default function UserSecurity({ params, openTool, compact }: FeatureProps
                 <tbody>
                   {people.slice(0, 1500).map(({ u, grants }) => (
                     <tr key={u.id} className="border-b border-border/50 align-top hover:bg-muted/30">
-                      <td className="px-3 py-1"><button className="font-medium text-primary hover:underline" title="Show this user’s table permissions" onClick={() => open(u)}>{u.name}</button>{u.disabled && <Badge variant="secondary" className="ml-1">disabled</Badge>}<div className="text-[12px] text-muted-foreground">{u.email}</div></td>
+                      <td className="px-3 py-1"><button className="font-medium text-primary hover:underline" title="Show this user’s table permissions" onClick={() => open(u)}>{u.name}</button>{u.disabled && <Badge variant="destructive" className="ml-1">Disabled</Badge>}<div className="text-[12px] text-muted-foreground">{u.email}</div></td>
                       <td className="px-2 py-1 text-muted-foreground">{u.businessUnit ?? '—'}</td>
                       <td className="px-2 py-1"><div className="flex flex-wrap gap-1">{grants.map((g, i) => <RoleBadge key={`${g.role.roleid}${i}`} g={g} />)}{!grants.length && <span className="text-muted-foreground">none</span>}</div></td>
                     </tr>

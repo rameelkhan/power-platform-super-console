@@ -48,6 +48,21 @@ describe('UI shells (jsdom, mocked)', () => {
     await waitFor(() => expect(screen.getByText('Impersonation active')).toBeInTheDocument());
   });
 
+  it('home starts with environment and identity, then the open record, and finds tools', async () => {
+    await setup();
+    await act(async () => { useAppStore.setState({ pageContext: { isCrmPage: true, origin: env.id, url: `${env.id}/main.aspx`, entityName: 'account', recordId: '11111111-1111-1111-1111-111111111111', tabId: 1 } as any }); });
+    render(<ConsoleShell />);
+    const names = () => screen.getAllByRole('region').map((r) => r.getAttribute('aria-label')).filter((n) => ['Environment & Identity', 'On this record', 'Data', 'Matching tools'].includes(n!));
+    expect(names().slice(0, 2)).toEqual(['Environment & Identity', 'On this record']);
+    expect(names().filter((n) => n === 'Environment & Identity')).toHaveLength(1);
+    const box = screen.getByPlaceholderText('Search tools');
+    fireEvent.change(box, { target: { value: 'ribbon' } });
+    expect(names()).toEqual(['Matching tools']);
+    expect(screen.getByRole('region', { name: 'Matching tools' })).toHaveTextContent('Command Bar Inspector');
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Close Command Bar Inspector/ })).toBeInTheDocument());
+  });
+
   it('console renders sidebar, home dashboard and opens a tool tab', async () => {
     await setup();
     render(<ConsoleShell />);

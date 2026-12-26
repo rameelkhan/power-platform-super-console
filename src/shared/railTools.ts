@@ -9,7 +9,7 @@ export const RAIL_TOOLS: RailTool[] = [
   { id: 'all-attributes', label: 'Record Workbench', panel: true, icon: '<ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/>' },
   { id: 'debug-switches', label: 'Debug Switches', panel: true, icon: '<path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2"/><path d="M6.453 15h11.094"/><path d="M8.5 2h7"/>' },
   { id: 'column-metadata', label: 'Column Metadata', panel: true, icon: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="M15 3v18"/>' },
-  { id: 'command-bar', label: 'Explain Command Bar', panel: true, icon: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/>' },
+  { id: 'command-bar', label: 'Command Bar Inspector', panel: true, icon: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/>' },
   { id: 'compare', label: 'Compare', panel: false, icon: '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><path d="M11 18H8a2 2 0 0 1-2-2V9"/>' },
   { id: 'audit-history', label: 'Audit History', panel: false, icon: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>' },
   { id: 'bulk-fetchxml', label: 'Bulk Update from FetchXML', panel: false, icon: '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>' },

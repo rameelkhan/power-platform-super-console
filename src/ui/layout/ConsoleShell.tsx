@@ -9,7 +9,8 @@ import { useShortcuts } from '../hooks/useShortcuts';
 import { useSections, type SectionState } from '../hooks/useSections';
 import { Badge, Button, Kbd, rovingIndex } from '../components/ui/primitives';
 import { ContextChip, EnvDot, EnvironmentSelector, EnvTypeBadge, ImpersonationBanner, ProductionBanner } from '../components/EnvironmentWidgets';
-import { ErrorState, LoadingState } from '../components/common';
+import { ErrorState, LoadingState, SearchInput } from '../components/common';
+import { matchesQuery } from '../../shared/utils/search';
 import { CommandPalette } from './CommandPalette';
 import { contextTools, targetParams } from './contextTools';
 import { cn } from '../lib/cn';
@@ -106,12 +107,27 @@ function HomeDashboard({ openTool }: { openTool: (id: string, params?: Record<st
   const onEnv = !!(env && ctx?.isCrmPage && ctx.origin === env.id);
   const page = contextTools(ctx, env?.id);
   const recent = useAppStore((s) => s.recentTools).filter((id) => FEATURE_MAP.has(id));
+  const [q, setQ] = React.useState('');
+  // Tools whose name matches come first; a tool that fits the open page starts on it, as its card below does.
+  const found = q.trim() ? FEATURES.filter((f) => matchesQuery(q, f.title, f.description, f.category, ...f.keywords)).sort((a, b) => Number(matchesQuery(q, b.title)) - Number(matchesQuery(q, a.title))) : [];
+  const openFound = (id: string) => openTool(id, page?.tools.includes(id) ? targetParams(id, page.entity, page.id) : undefined);
+  const category = (cat: (typeof CATEGORIES)[number]) => (
+    <section key={cat} className="ppsc-stack mb-8" aria-label={cat}>
+      <h2 className="mb-3 text-[13px] font-medium text-muted-foreground">{cat}</h2>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {FEATURES.filter((f) => f.category === cat).map((f) => <ToolCard key={f.id} id={f.id} onOpen={() => openTool(f.id)} />)}
+      </div>
+    </section>
+  );
   return (
     <div className="h-full overflow-auto">
       <div className="mx-auto max-w-[1440px] px-8 py-8">
-        <div className="mb-6">
-          <h1 className="text-[24px] font-medium leading-tight">Power Platform Super Console</h1>
-          <p className="mt-1 text-[14px] text-muted-foreground">Inspect, edit and debug Dataverse records, metadata and environments from the tab you work in</p>
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 sm:flex-nowrap">
+          <div className="min-w-0">
+            <h1 className="text-[24px] font-medium leading-tight">Power Platform Super Console</h1>
+            <p className="mt-1 text-[14px] text-muted-foreground">Inspect, edit and debug Dataverse records, metadata and environments from the tab you work in</p>
+          </div>
+          <div role="search" className="w-full shrink-0 sm:w-64"><SearchInput value={q} onChange={setQ} placeholder="Search tools" onEnter={() => { if (found[0]) openFound(found[0].id); }} /></div>
         </div>
         {/* Environment strip: the one place the home page carries colour, the environment's own. */}
         <section className="mb-10 rounded-lg border border-border bg-panel" aria-label="Active environment">
@@ -137,6 +153,13 @@ function HomeDashboard({ openTool }: { openTool: (id: string, params?: Record<st
             <div className="p-5 text-muted-foreground">No environment selected. Open a Dynamics 365 tab (auto-detected) or add one under <button className="text-primary underline-offset-4 hover:underline" onClick={() => openTool('environments')}>Environments</button>.</div>
           )}
         </section>
+        {q.trim() ? (
+          <section className="ppsc-stack mb-8" aria-label="Matching tools">
+            <h2 role="status" className="mb-3 text-[13px] font-medium text-muted-foreground">{found.length ? `${found.length} ${found.length === 1 ? 'tool' : 'tools'}` : 'No tool found. Try another word, for example “audit”, “role” or “column”.'}</h2>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{found.map((f) => <ToolCard key={f.id} id={f.id} onOpen={() => openFound(f.id)} />)}</div>
+          </section>
+        ) : <>
+        {category('Environment & Identity')}
         {page && (
           <section className="ppsc-stack mb-8" aria-label={page.title}>
             <h2 className="mb-3 flex items-center gap-2 text-[13px] font-medium">{page.title}{page.id && <span className="font-mono text-[12px] font-normal text-muted-foreground">{page.entity}</span>}</h2>
@@ -153,14 +176,8 @@ function HomeDashboard({ openTool }: { openTool: (id: string, params?: Record<st
             </div>
           </section>
         )}
-        {CATEGORIES.map((cat) => (
-          <section key={cat} className="ppsc-stack mb-8">
-            <h2 className="mb-3 text-[13px] font-medium text-muted-foreground">{cat}</h2>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              {FEATURES.filter((f) => f.category === cat).map((f) => <ToolCard key={f.id} id={f.id} onOpen={() => openTool(f.id)} />)}
-            </div>
-          </section>
-        ))}
+        {CATEGORIES.filter((c) => c !== 'Environment & Identity').map(category)}
+        </>}
       </div>
     </div>
   );

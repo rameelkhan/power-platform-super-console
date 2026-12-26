@@ -7,7 +7,7 @@ PPSC is a Manifest V3 extension for Chromium browsers (Google Chrome, Microsoft 
 | | |
 |---|---|
 | Stack | TypeScript · React 18 · Vite 5 · Tailwind 3 · shadcn-style components (Radix) · Lucide · Zustand · Monaco · Zod · Vitest + RTL |
-| Package | `release/ppsc-2026.12.26.1.zip` · unpacked build in `dist/` |
+| Package | `release/ppsc-2026.12.26.4.zip` · unpacked build in `dist/` |
 | Tests | 640 automated tests (mocked Dataverse) — see [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md) |
 
 ## Tools
@@ -35,7 +35,7 @@ Global search: **Ctrl/⌘+K**. Browser shortcuts: Ctrl+Shift+P (console), Alt+Sh
 npm install
 npm run build        # icons + typecheck + vite builds → dist/
 npm test             # 702 tests
-npm run package      # build + release/ppsc-2026.12.26.1.zip
+npm run package      # build + release/ppsc-2026.12.26.4.zip
 npm run screenshots  # store images from the build → docs/store/
 ```
 

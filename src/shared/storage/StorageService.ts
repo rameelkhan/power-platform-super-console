@@ -43,6 +43,8 @@ export const StorageKeys = {
   recentTools: 'ppsc.recentTools',
   /** session area: a tool the in-page rail asked the side panel to open. */
   panelRequest: 'ppsc.panelRequest',
+  /** session area: command bar definitions read in the last hour (button names and rules, no record data). */
+  ribbons: 'ppsc.ribbons',
   /** Data Migrator draft plan (configuration only — never records or tokens). */
   migrationDraft: 'ppsc.migration.draft',
 } as const;
