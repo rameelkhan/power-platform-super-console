@@ -1,29 +1,16 @@
 # Power Platform Super Console (PPSC): User Guide
 
-PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.26.1**. PPSC puts the tools you normally reach through several portals, the Web API and scripts behind one popup and one workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
+PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.26.1**. PPSC puts the tools you normally reach through several portals, the Web API and scripts in a rail and a side panel next to your form, and in one full workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
 
 > **How to read this guide**
 > Part 1 gets you running in five minutes. Part 2 explains how the screens and safety features work. Part 3 is a tool-by-tool reference. Part 4 covers deployment tools (Site Transfer, Data Migrator) and connection strings. Part 5 is troubleshooting and FAQ.
-
-**New in 2026.12.26.1**
-
-- [The rail and the side panel](#14-the-three-places-you-work): PPSC sits next to your form and stays open while you work.
-- [Quick Toggles](#quick-toggles-), [Find on Form](#find-on-form-) and [Debug Switches](#debug-switches-) for the page you have open.
-- [Explain Command Bar Buttons](#explain-command-bar-buttons-) and [Column Metadata](#column-metadata-).
-- [Compare](#compare), [Bulk Update from FetchXML](#bulk-update-from-fetchxml), and [restoring old values](#audit-history) from the audit history.
-- Recent tools, tools that fit the open page, text size and spacing, and full keyboard and screen reader support in the shared controls.
-
-**New in 2026.12.24.2**
-
-- [Document Template Manager](#document-template-manager): manage Word and Excel templates and copy them to another environment.
-- [Table Icon Manager](#table-icon-manager): give custom tables their own icon.
-- [Modern Theme Designer](#modern-theme-designer): create a theme for model-driven apps, preview it and apply it.
 
 ---
 
 ## Contents
 
 1. [Getting started](#1-getting-started)
+   - [The rail, the side panel and the full console](#14-the-three-places-you-work)
 2. [How PPSC works](#2-how-ppsc-works)
 3. [Tool reference](#3-tool-reference)
    - [All tools at a glance](#all-tools-at-a-glance)
@@ -69,10 +56,10 @@ PPSC is a browser extension for people who build, support and administer **Datav
 
 1. Open any model-driven app page in a tab and sign in as usual, for example `https://contoso-dev.crm.dynamics.com/main.aspx?...`.
 2. Click the **PPSC icon**. The environment is detected automatically and the toolbar badge shows its type (DEV, TEST, UAT, STG, PROD…).
-3. Click a tile in **Favourites**, or press **Open full console** (or `Ctrl + Shift + P`) for the full workspace.
+3. PPSC opens as a **side panel** next to the page. Click a tile, or press **Open full console** (or `Ctrl + Shift + P`) for the full workspace.
 4. Optional: open **Environments** to rename the environment, change its type or colour, or mark it read-only.
 
-> **Tip:** Open the help guide any time with the **?** button in the header of the popup and the console.
+> **Tip:** Open the help guide any time with the **?** button in the header of the side panel and the console.
 
 ## 1.4 The three places you work
 
@@ -82,15 +69,49 @@ PPSC is a browser extension for people who build, support and administer **Datav
 | Best for | Seeing where and who you are, and quick toggles | Simple jobs next to the form you are working on | Anything with tables, editors, wizards or long-running jobs |
 | Size | A narrow strip; the arrows hide it | Drag its edge; it stays open while you change pages | Full tab with a sidebar, workspace tabs and `Ctrl+K` search |
 
-**The rail** starts with the environment type, for example **DEV**, in the environment's colour. When you hide the rail, a small label with the environment's name stays, for example **CONTOSO-DEV**: select it to bring the rail back. Below it are the number of **unsaved fields** (select one to jump to it), the **signed-in user** or the person PPSC acts as, the **quick toggles**, and up to six tools you choose. Use Tab to reach it, the arrow keys to move, and Escape to close what you opened. In **Settings** you can move it to the other side, choose its tools or switch it off.
+### The rail
 
-**The side panel** has a **Filter tools** box above the quick toggles: type a name or a word such as *audit*, and press Enter to open the first tool.
+A narrow strip on the edge of every Dynamics 365 page. From top to bottom:
 
-It follows the tab you are looking at. While a tool is open in it, it does not switch by itself: when you move to another record it says so, and **Use this page** starts the tool again there.
+| Part | What it does |
+|---|---|
+| **Environment type**, for example **DEV**, in the environment's colour | Select it for the name, address, organization, version, table and record ID, with copy buttons |
+| **Unsaved fields**, with a count | Lists the fields you changed on the open form; select one to jump to it |
+| **Initials** | The signed-in user, or the person PPSC acts as |
+| **Quick toggles**, with the number that is on | Switches such as *Blur field values*; see [Quick Toggles](#quick-toggles-) |
+| **Your tools**, up to six | At first *Find on Form*, *Record Workbench* and *Debug Switches*. They open in the side panel, or in the console when they need more room |
+| **Open the PPSC side panel** | Opens the panel for this page |
+| **Hide the rail** (arrows) | Leaves only a small label with the environment's name, for example **CONTOSO-DEV**. Select it to bring the rail back |
 
-Do you prefer the small popup? **Settings → Toolbar button opens**. Browsers without a side panel use the popup automatically. Where this guide says *popup*, the side panel shows the same.
+**Change it:** in **Settings** you can switch the rail off, move it to the left or right, and choose its tools.
 
-Simple tools (copy an ID, toggle logical names, GOD Mode, option sets, plug-in traces, user settings…) run **inside the popup**. Complex tools (Code Studio, Site Transfer, FetchXML Builder, Translation Manager, Data Migrator…) show a small *open in console* icon on their tile and open the full console in a new tab, carrying your context (for example the table and record you were on).
+**With the keyboard:** press Tab to reach the rail, use the arrow keys to move, Enter to open and Escape to close.
+
+### The side panel
+
+**Open it** with the PPSC toolbar icon, from the rail, or with a shortcut you assign yourself (see [Keyboard shortcuts](#61-keyboard-shortcuts)). Drag its edge to make it wider. It stays open while you change pages.
+
+From top to bottom it shows:
+
+1. **Open full console**, and buttons for help, refresh, diagnostics and theme.
+2. **Where you are:** environment, signed-in user, impersonation, and the open table and record. The coloured line at the top is the environment's colour.
+3. **Filter tools:** type a name or a word such as *audit* or *role*. Press Enter to open the first tool.
+4. **Quick toggles** for the open page.
+5. **Tools for the open page:** they start on that record or list.
+6. **Recent** and **Favourites**. **Customize** lets you star the tools you want.
+7. **All tools**, alphabetically.
+
+**Work with a tool in the panel**
+
+1. Select a tile. The tool opens inside the panel; a tile with a small arrow icon opens in the full console instead, with the same table and record where the tool supports it.
+2. **Back** returns to the list. **Open in console** continues with the same tool in a full tab.
+3. If you go to another record while a tool is open, the panel does not switch by itself, so nothing you typed is lost. It says that you moved; **Use this page** starts the tool again on the new page.
+
+On a very large form, reading the fields can take a few seconds. You can keep working in the form meanwhile, and closing the panel stops the reading.
+
+### If you prefer a popup
+
+Choose it in **Settings → Toolbar button opens**. The popup has the same content as the side panel, but closes when you click elsewhere. Browsers without a side panel use the popup automatically.
 
 ---
 
@@ -159,9 +180,9 @@ Whenever PPSC is talking to Dataverse, a thin animated bar appears at the top of
 
 ## 2.6 Tools for the page you are on, recent tools and favourites
 
-The side panel, the popup, the Home page and `Ctrl+K` first show the tools that fit the open page: **record tools** (workbench, find on form, history, compare, clone…) on a record, and **query and bulk tools** on a list. They open on that table or record. Then come the tools you used last. PPSC remembers eight tool names, nothing about the records.
+The side panel, the Home page and `Ctrl+K` first show the tools that fit the open page: **record tools** (workbench, find on form, history, compare, clone…) on a record, and **query and bulk tools** on a list. They open on that table or record. Then come the tools you used last. PPSC remembers eight tool names, nothing about the records.
 
-The popup opens with your **Favourites**. Until you change them, they are (alphabetically):
+Your **Favourites** come next in the side panel. Until you change them, they are (alphabetically):
 
 > Audit History, Create / Update Record, Custom Action & Custom API Tester, FetchXML Builder, Form Data Filler, GOD Mode, JavaScript Manager, Logical Names (Toggle), Option Set Explorer, Plugin Trace Logs, Power Pages Code Studio, Record Clone, Table Automation Explorer, Translation Manager, User Settings.
 
@@ -196,7 +217,7 @@ This applies to SQL Query and FetchXML Builder results. Audit History uses the s
 
 # 3. Tool reference
 
-Tools marked **⚡** run inside the popup as well as in the console. Sections match the console sidebar.
+Tools marked **⚡** run inside the side panel as well as in the console. Sections match the console sidebar.
 
 **Collapsing sections.** In the console, every section of the sidebar has a title you can click to collapse or expand it, and a single **Collapse all / Expand all** button next to the search box (it collapses every section, and expands them all again once everything is collapsed; it is disabled while you search). The Home page groups the tools by section as before (Power Pages has its own), without collapse controls. Section titles are highlighted (bold, tinted, with an accent bar) and their tools are indented underneath, so sections and tools are easy to tell apart. A collapsed sidebar section shows how many of its tools are open in tabs. **Find a tool** (above the sidebar list) filters the tools by name, description or keyword; sections without a match are hidden and matching sections open automatically. Press Esc or ✕ to clear it. PPSC remembers what you collapsed in the sidebar. In the narrow icon-only sidebar every tool stays visible.
 
@@ -206,7 +227,7 @@ Tools marked **⚡** run inside the popup as well as in the console. Sections ma
 |---|---|
 | Environment and identity | Environments, Impersonation Manager |
 | Record and form | Copy ID, Create / Update Record, Debug Switches, Explain Command Bar Buttons, Find on Form, Form Inspector, GOD Mode, Logical Names (Toggle), Open List, Open Record by ID, Quick Toggles, Record Cloner, Record Workbench (Inspector, Editor, Test Data) |
-| Metadata | Logical Names Explorer, Email Template Properties, Option Set Explorer, Polymorphic Lookup Manager, Table Automation Explorer, Table Icon Manager, Translation Manager |
+| Metadata | Column Metadata, Logical Names Explorer, Email Template Properties, Option Set Explorer, Polymorphic Lookup Manager, Table Automation Explorer, Table Icon Manager, Translation Manager |
 | Administration | Access Checker, Audit Administration, Audit History, Auditing Manager, Document Template Manager, Environment Variables, Plugin Trace Logs, Role Tables, Security Role Assignment, Solution Component Mover, Solution Import Status, Table Permissions by Role, User Security Explorer, User Settings, Users with Table Access |
 | Data | Bulk Update from FetchXML, Compare, Create / Update from JSON, Data Migrator |
 | Development | Clear Cookies & Cache, Dataverse Constant Generator, FetchXML Builder, JavaScript Manager, Modern Theme Designer, Plugin Assembly Backup, Plugin Registration Manager, Query Converter, SQL Query |
@@ -276,10 +297,17 @@ Type a label or column name and **Go to** the field, also on another tab of the 
 ### Explain Command Bar Buttons ⚡
 Answers "why is this button missing?" for a form, a main list or a sub-grid. It lists classic (ribbon) and modern buttons, marks the ones that show on the open page, and gives the reason for the others.
 
-Open a button to see its rules:
+1. Open the form or list, then open the tool from the side panel. The table is filled in for you.
+2. Choose the command bar: **Form**, **Main list** or **Sub-grid**.
+3. Look under **Not shown**, or search for the button, its command or its script.
+4. Open the button to see its rules and what it runs.
+
+Each rule is marked:
 
 - **Met / Not met**: PPSC checked it, for example the form state, your privileges, your rights on the record, or a column value.
 - **Not certain**: JavaScript, Power Fx or the page decides. PPSC shows the function and library but does not run them.
+
+Still not clear? [Debug Switches](#debug-switches-) can add Microsoft's Command Checker, which runs the scripts too.
 
 *Not seen* can also mean the button sits under **More commands** (⋮). A button removed with a "hide" customization is not in the definition at all, so it cannot be listed. Nothing is changed.
 
@@ -309,7 +337,7 @@ Type part of the table name, pick the table, then either **Open default view** o
 ### Record Workbench: Inspector and Editor ⚡
 Shows **every readable column** of a record (not just the form's fields): raw value, formatted value, lookup target, type, editability and whether the column is on the open form. You can work through the form layout or through every attribute; search and filter (editable, read-only, empty, modified, required, data type); edit one value, edit inline or edit all; reset a column or discard everything. You review the change preview and save only what changed, and can export to JSON or CSV. Execution options let you bypass custom logic or suppress flows when you have the privilege.
 
-**Open it** from the popup or console. It takes the record open in the CRM tab; in the console you can also pick a table, paste a record GUID and **Retrieve all attributes**.
+**Open it** from the rail, the side panel or the console. It takes the record open in the CRM tab; in the console you can also pick a table, paste a record GUID and **Retrieve all attributes**.
 
 **Views:** *Form view* (the record through its main form layout), *All attributes* (every column) and *Test data* (the open form). Both editing views share one set of pending changes.
 
@@ -361,7 +389,7 @@ Client-side unlock of the open form:
 - **Make all fields optional**: required levels become "none".
 - **Enable all fields**: read-only fields become editable.
 
-**In the popup, one click turns on all three. Click again to restore.** The console version has an option panel so you can choose each option. Nothing is saved to the form definition; reloading the page or **Restore form** brings the original back. Fields you have no update right to (field security) stay read-only and are listed. Dataverse still enforces security and validation when you save.
+**In the side panel, one click turns on all three. Click again to restore.** The console version has an option panel so you can choose each option. Nothing is saved to the form definition; reloading the page or **Restore form** brings the original back. Fields you have no update right to (field security) stay read-only and are listed. Dataverse still enforces security and validation when you save.
 
 **More operations in the console.** The console screen also has **Quick actions**, **Advanced** and **Log** tabs for a chosen table and record:
 
@@ -387,7 +415,7 @@ Read-only look inside the open form: attributes (type, value, required level, di
 | Metadata & relationships, Roles & privileges | Table metadata and your security roles |
 | Client APIs, Raw JSON | Available calls and the full inspection to copy |
 
-Use **Re-inspect** after the form changes. In the popup, **Open full Form Inspector** moves to the console. Nothing on the form is modified.
+Use **Re-inspect** after the form changes. In the side panel, **Open full Form Inspector** moves to the console. Nothing on the form is modified.
 
 ### Logical Names (Toggle) ⚡
 Temporarily shows the **logical name** next to field, tab and section labels, and on grid column headers. Toggle off, or reload the page, to restore. Keyboard: `Alt + Shift + L`.
@@ -395,6 +423,27 @@ Temporarily shows the **logical name** next to field, tab and section labels, an
 After switching it on, a count shows how many fields, tabs, sections and grid columns were relabelled. The change is only in your browser. Run it again after the form reloads or when you open another record.
 
 ## Metadata tools
+
+### Column Metadata ⚡
+Everything Dataverse knows about a column: data type, limits, required level, default, choices, lookup targets, formula, column security, auditing and origin.
+
+1. Pick a table. On an open record or list it is already filled in.
+2. Find the column by name, or type a data type (*Lookup*), *secured* or *custom*.
+3. Select it to read its details. **All properties (JSON)** at the bottom shows the raw definition.
+
+**Logical columns only** is on at first. It lists columns such as `createdby` and hides the companions Dataverse adds by itself, such as `createdbyname` and `createdbyyominame`; the line below says how many are hidden. Clear it to see everything.
+
+**Copy and export**
+
+| To get | Use |
+|---|---|
+| One section, for example *General* or *Choices* | The copy button next to its title |
+| The whole column, with choices and formula | **Copy all** |
+| The list of columns as shown | **CSV** (in the console) |
+
+Copies paste as tables into Excel, Word, Outlook and Teams, and as text elsewhere. Choices include every label and value, also for multi-select, status and yes/no columns, with state and description where they exist. If the choices could not be read, a warning says so.
+
+*Find on Form* links here from each field.
 
 ### Logical Names Explorer ⚡
 Browse tables, columns, relationships (N:1, 1:N, N:N with navigation properties), choices, forms and web resources, plus the current form's tabs, sections, grids, controls and header. Switch between display and logical names, with one-click copy.
@@ -640,19 +689,14 @@ One list that joins two sources: **import jobs** (progress, who imported, the de
 
 If one source cannot be read, the other is shown with a note. At most 2,000 entries are read from each.
 
-### Column Metadata ⚡
-Pick a table, then a column, to read everything Dataverse knows about it: data type, limits, required level, default, choices with values, lookup targets, formula, column security, auditing and origin. **All properties (JSON)** shows the raw definition.
-
-Each section has its own copy button, and **Copy all** at the top copies the whole column, including its choices (choice, choices, status, yes/no) with label, value and, where they exist, state and description. It pastes as tables into Excel, Word, Outlook and Teams, and as text elsewhere.
-
-Search also finds a type (*Lookup*), *secured* or *custom*.
-
-**Logical columns only** is on by default. It shows columns such as `createdby` and hides the companions Dataverse adds by itself, such as `createdbyname` and `createdbyyominame`; the line below it says how many are hidden. Clear it to see everything. In the console, **CSV** exports exactly the columns that are listed. Find on Form links here from each field.
-
 ## Data tools
 
 ### Compare
-Put two **records** of a table, two **users** or two **security roles** side by side. **Only differences** is on at first; search and **CSV** work on what is shown.
+Put two **records** of a table, two **users** or two **security roles** side by side.
+
+1. Choose what to compare and pick both sides. From an open record, side A is already filled in.
+2. Select **Compare**. **Swap sides** turns them around.
+3. **Only differences** is on at first; clear it to see everything. Search and **CSV** work on what is shown.
 
 - **Records**: type a name or paste an ID. Stored values are compared, so two customers with the same name still count as different. Dates, owners' business units and other system columns are behind **System columns**.
 - **Users**: business unit, status, roles (direct or through which team) and the table privileges they add up to.
@@ -999,7 +1043,10 @@ Optional parts: `TenantId=<guid or domain>` (otherwise found automatically), `Ap
 | HTTP 429 | Dataverse throttling. PPSC retries automatically; reduce the volume or wait |
 | Impersonation: "prvActOnBehalfOfAnotherUser" | Give the signed-in user the Delegate role |
 | Impersonation: "verify mismatch" | Dataverse ignored the header; PPSC did not activate it. Check tenant policies and the user's licence and roles |
-| A tool says the form "did not respond" | Wait for the form to finish loading, or click the frozen tab, then retry |
+| "The Dynamics 365 page is busy or asleep", or it "did not answer" | Click the tab, let it finish loading, then try again |
+| The side panel shows another record | A tool is still open for the earlier page: select **Use this page**, or **Back** |
+| The rail is missing | Refresh the Dynamics tab. Then check **Settings**: *Show the rail* must be on. If only a small label shows, select it |
+| The toolbar icon opens a popup instead of the side panel | **Settings → Toolbar button opens → Side panel** |
 | "No model-driven form is open" | Open a record form (not a list or dashboard) and press refresh in PPSC |
 | A translation saved but is not visible | Check the language pack and the user's display language; then **Clear Cookies & Cache** and reload the app |
 | SQL statement rejected | The message gives the reason and position; check the **Compatibility** tab in SQL Query |
@@ -1018,6 +1065,9 @@ Optional parts: `TenantId=<guid or domain>` (otherwise found automatically), `Ap
 | Errors after an update | Refresh the CRM tabs. If it persists, turn PPSC off and on again in `edge://extensions` (Chrome: `chrome://extensions`) |
 
 ## FAQ
+
+**Can I keep PPSC open while I work in a form?**
+Yes. The side panel stays open while you change pages and tabs. See [the side panel](#the-side-panel).
 
 **Does PPSC store my password or token?**
 No. Normal use relies on your own browser session. For connection strings, credentials are held in memory only and discarded as described in Part 4. PPSC has no server; nothing is sent anywhere except to your Dataverse environment (and, if you choose the MyMemory engine for translation, the label text you are translating).
