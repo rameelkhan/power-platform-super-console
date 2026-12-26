@@ -5,8 +5,8 @@ import { useActiveEnv, useClient } from '../../hooks/useEnv';
 import { SecurityRoleService, matrixToRecords, DEPTH_LABEL, PRIV_VERBS, type RoleInfo, type RoleMatrix } from '../../../shared/services/security/SecurityRoleService';
 import { orderKeys } from '../../../shared/utils/csv';
 import { ExportService } from '../../../shared/services/ExportService';
-import { Badge, Button, Checkbox, Tabs } from '../../components/ui/primitives';
-import { EmptyState, ErrorState, LoadingState, PanelHeader, SearchInput } from '../../components/common';
+import { Badge, Button, Checkbox, Tabs, tabPanel } from '../../components/ui/primitives';
+import { Capped, EmptyState, ErrorState, LoadingState, PanelHeader, SearchInput } from '../../components/common';
 import { DepthCell, DepthLegend, RolePicker, VerbCells, VerbHeaders } from './shared';
 
 type View = 'tables' | 'others';
@@ -64,7 +64,7 @@ export default function RoleTables({ params, openTool, compact }: FeatureProps) 
       </div>
       {matrix && (
         <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">
-          <Tabs value={view} onChange={(v) => setView(v as View)} className="border-0" items={[{ value: 'tables', label: 'Tables', count: matrix.tables.length }, { value: 'others', label: 'Other privileges', count: matrix.others.length }]} />
+          <Tabs panelId="role-tables" value={view} onChange={(v) => setView(v as View)} className="border-0" items={[{ value: 'tables', label: 'Tables', count: matrix.tables.length }, { value: 'others', label: 'Other privileges', count: matrix.others.length }]} />
           <SearchInput value={q} onChange={setQ} placeholder={view === 'tables' ? 'Filter tables' : 'Filter privileges'} className="w-56" />
           {view === 'tables' && (
             <>
@@ -79,28 +79,28 @@ export default function RoleTables({ params, openTool, compact }: FeatureProps) 
           </span>
         </div>
       )}
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div className="min-h-0 flex-1 overflow-auto" {...tabPanel('role-tables', view)}>
         {busy ? <LoadingState label="Reading role privileges…" /> : error ? <div className="p-3"><ErrorState error={error} /></div> : !matrix ? (
           <EmptyState title="Choose a security role" message="See every table it has permissions on, and at which access level." icon={<ShieldQuestion className="size-8" />} />
         ) : view === 'tables' ? (
           <table className="w-full text-[12px]">
-            <thead className="sticky top-0 z-10 bg-panel text-muted-foreground"><tr className="border-b border-border"><th className="px-3 py-1.5 text-left font-medium">Table</th><VerbHeaders /></tr></thead>
+            <thead className="sticky top-0 z-10 bg-panel text-muted-foreground"><tr className="border-b border-border"><th scope="col" className="px-3 py-1.5 text-left font-medium">Table</th><VerbHeaders /></tr></thead>
             <tbody>
-              {tables.map((r) => (
+              <Capped items={tables} colSpan={9}>{(r) => (
                 <tr key={r.table} className="border-b border-border/50 hover:bg-muted/30">
                   <td className="px-3 py-1">
                     <button className="font-medium text-primary hover:underline" title="Show every role with permissions on this table" onClick={() => openTool?.('table-role-permissions', { entity: r.table })}>{r.displayName}</button>
-                    <div className="font-mono text-[11px] text-muted-foreground">{r.table}{r.custom && <Badge variant="outline" className="ml-1">custom</Badge>}</div>
+                    <div className="font-mono text-[12px] text-muted-foreground">{r.table}{r.custom && <Badge variant="outline" className="ml-1">custom</Badge>}</div>
                   </td>
                   <VerbCells perms={r.perms} />
                 </tr>
-              ))}
+              )}</Capped>
               {!tables.length && <tr><td colSpan={9} className="p-6 text-center text-muted-foreground"><Table2 className="mx-auto mb-1 size-5" />{matrix.tables.length ? 'No table matches the filter.' : 'This role grants no table privileges.'}</td></tr>}
             </tbody>
           </table>
         ) : (
           <table className="w-full text-[12px]">
-            <thead className="sticky top-0 bg-panel text-left text-muted-foreground"><tr className="border-b border-border"><th className="px-3 py-1.5 font-medium">Privilege</th><th className="px-2 py-1.5 font-medium">Access level</th></tr></thead>
+            <thead className="sticky top-0 bg-panel text-left text-muted-foreground"><tr className="border-b border-border"><th scope="col" className="px-3 py-1.5 font-medium">Privilege</th><th scope="col" className="px-2 py-1.5 font-medium">Access level</th></tr></thead>
             <tbody>
               {others.map((p) => <tr key={p.privilegeId} className="border-b border-border/50"><td className="px-3 py-1 font-mono">{p.name}</td><td className="px-2 py-1"><DepthCell depth={p.depth} /> <span className="text-muted-foreground">{DEPTH_LABEL[p.depth]}</span></td></tr>)}
               {!others.length && <tr><td colSpan={2} className="p-6 text-center text-muted-foreground">No other privileges.</td></tr>}

@@ -1,9 +1,17 @@
 # Power Platform Super Console (PPSC): User Guide
 
-PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.24.2**. PPSC puts the tools you normally reach through several portals, the Web API and scripts behind one popup and one workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
+PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.26.1**. PPSC puts the tools you normally reach through several portals, the Web API and scripts behind one popup and one workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
 
 > **How to read this guide**
 > Part 1 gets you running in five minutes. Part 2 explains how the screens and safety features work. Part 3 is a tool-by-tool reference. Part 4 covers deployment tools (Site Transfer, Data Migrator) and connection strings. Part 5 is troubleshooting and FAQ.
+
+**New in 2026.12.26.1**
+
+- [The rail and the side panel](#14-the-three-places-you-work): PPSC sits next to your form and stays open while you work.
+- [Quick Toggles](#quick-toggles-), [Find on Form](#find-on-form-) and [Debug Switches](#debug-switches-) for the page you have open.
+- [Explain Command Bar Buttons](#explain-command-bar-buttons-) and [Column Metadata](#column-metadata-).
+- [Compare](#compare), [Bulk Update from FetchXML](#bulk-update-from-fetchxml), and [restoring old values](#audit-history) from the audit history.
+- Recent tools, tools that fit the open page, text size and spacing, and full keyboard and screen reader support in the shared controls.
 
 **New in 2026.12.24.2**
 
@@ -66,13 +74,21 @@ PPSC is a browser extension for people who build, support and administer **Datav
 
 > **Tip:** Open the help guide any time with the **?** button in the header of the popup and the console.
 
-## 1.4 The two places you work
+## 1.4 The three places you work
 
-| | **Popup** | **Full console** |
-|---|---|---|
-| Opens from | The toolbar icon | *Open full console*, `Ctrl+Shift+P`, or a tile that needs room |
-| Best for | One-click and simple jobs on the page you are looking at | Anything with tables, editors, wizards or long-running jobs |
-| Size | Fits your screen; use **Pop out** for a resizable window | Full tab with a sidebar, workspace tabs and `Ctrl+K` search |
+| | **Rail** | **Side panel** | **Full console** |
+|---|---|---|---|
+| Opens from | Always there, on the edge of Dynamics 365 pages | The toolbar icon, or a tool on the rail | *Open full console*, `Ctrl+Shift+P`, or a tile that needs room |
+| Best for | Seeing where and who you are, and quick toggles | Simple jobs next to the form you are working on | Anything with tables, editors, wizards or long-running jobs |
+| Size | A narrow strip; the arrows hide it | Drag its edge; it stays open while you change pages | Full tab with a sidebar, workspace tabs and `Ctrl+K` search |
+
+**The rail** starts with the environment type, for example **DEV**, in the environment's colour. When you hide the rail, a small label with the environment's name stays, for example **CONTOSO-DEV**: select it to bring the rail back. Below it are the number of **unsaved fields** (select one to jump to it), the **signed-in user** or the person PPSC acts as, the **quick toggles**, and up to six tools you choose. Use Tab to reach it, the arrow keys to move, and Escape to close what you opened. In **Settings** you can move it to the other side, choose its tools or switch it off.
+
+**The side panel** has a **Filter tools** box above the quick toggles: type a name or a word such as *audit*, and press Enter to open the first tool.
+
+It follows the tab you are looking at. While a tool is open in it, it does not switch by itself: when you move to another record it says so, and **Use this page** starts the tool again there.
+
+Do you prefer the small popup? **Settings → Toolbar button opens**. Browsers without a side panel use the popup automatically. Where this guide says *popup*, the side panel shows the same.
 
 Simple tools (copy an ID, toggle logical names, GOD Mode, option sets, plug-in traces, user settings…) run **inside the popup**. Complex tools (Code Studio, Site Transfer, FetchXML Builder, Translation Manager, Data Migrator…) show a small *open in console* icon on their tile and open the full console in a new tab, carrying your context (for example the table and record you were on).
 
@@ -141,7 +157,9 @@ Read-only mode and production confirmations help prevent mistakes; the security 
 
 Whenever PPSC is talking to Dataverse, a thin animated bar appears at the top of the window and, in the console, a small **Working…** pill names what is running. Long operations (fetching records, moving data, loading metadata) also show their own progress, such as "Fetching Web pages, 3 of 12".
 
-## 2.6 Favourites in the popup
+## 2.6 Tools for the page you are on, recent tools and favourites
+
+The side panel, the popup, the Home page and `Ctrl+K` first show the tools that fit the open page: **record tools** (workbench, find on form, history, compare, clone…) on a record, and **query and bulk tools** on a list. They open on that table or record. Then come the tools you used last. PPSC remembers eight tool names, nothing about the records.
 
 The popup opens with your **Favourites**. Until you change them, they are (alphabetically):
 
@@ -151,10 +169,11 @@ To change them press **Customize** and click the star on a tile to add or remove
 
 ## 2.7 Finding tools and working in the console
 
-- **Global search** (`Ctrl/⌘ + K`) finds tools, tables, columns of the current table, environment variables, global choices, web resources, saved API requests and collections, and environments. Use the arrow keys and `Enter`.
+- **Global search** (`Ctrl/⌘ + K`): choose a **table** to see what you can do with it (its columns, FetchXML, bulk update, open its list…); `Backspace` goes back to all results. It finds tools, tables, columns of the current table, environment variables, global choices, web resources, saved API requests and collections, and environments. Use the arrow keys and `Enter`.
 - **Workspace tabs** keep several tools open at once; `Alt + W` closes the current one.
 - **Right-click menu** on a Dynamics page, under *Power Platform Super Console*: Copy record ID, Copy table logical name, Copy record URL, Logical Names (Toggle), Open All Attributes, Toggle GOD Mode and Open Form Inspector.
-- **Popup size** (**Settings**): *Auto* (from your screen), *Custom size* (width 360–800, height 420–600, the browser's limit) or *Resizable window*, which remembers its size and position.
+- **Text size and spacing** (**Settings**): normal, large or extra large text, and comfortable or compact spacing.
+- **Toolbar button opens** (**Settings**): *Side panel* (default), or a popup: *Auto* (from your screen), *Custom size* (width 360–800, height 420–600, the browser's limit) or *Resizable window*, which remembers its size and position.
 
 ## 2.8 CSV exports
 
@@ -186,10 +205,10 @@ Tools marked **⚡** run inside the popup as well as in the console. Sections ma
 | Section | Tools |
 |---|---|
 | Environment and identity | Environments, Impersonation Manager |
-| Record and form | Copy ID, Create / Update Record, Form Inspector, GOD Mode, Logical Names (Toggle), Open List, Open Record by ID, Record Cloner, Record Workbench (Inspector, Editor, Test Data) |
+| Record and form | Copy ID, Create / Update Record, Debug Switches, Explain Command Bar Buttons, Find on Form, Form Inspector, GOD Mode, Logical Names (Toggle), Open List, Open Record by ID, Quick Toggles, Record Cloner, Record Workbench (Inspector, Editor, Test Data) |
 | Metadata | Logical Names Explorer, Email Template Properties, Option Set Explorer, Polymorphic Lookup Manager, Table Automation Explorer, Table Icon Manager, Translation Manager |
 | Administration | Access Checker, Audit Administration, Audit History, Auditing Manager, Document Template Manager, Environment Variables, Plugin Trace Logs, Role Tables, Security Role Assignment, Solution Component Mover, Solution Import Status, Table Permissions by Role, User Security Explorer, User Settings, Users with Table Access |
-| Data | Create / Update from JSON, Data Migrator |
+| Data | Bulk Update from FetchXML, Compare, Create / Update from JSON, Data Migrator |
 | Development | Clear Cookies & Cache, Dataverse Constant Generator, FetchXML Builder, JavaScript Manager, Modern Theme Designer, Plugin Assembly Backup, Plugin Registration Manager, Query Converter, SQL Query |
 | Power Pages | Portal User Access Checker, Contact Web Roles & Access, Power Pages Code Studio, Power Pages Site Transfer, Table Permissions by Table, Web Role Permissions |
 | API | Custom Action & Custom API Tester, Web API Playground |
@@ -235,6 +254,39 @@ With *Also impersonate the CRM page* on, open CRM tabs are reloaded when imperso
 If activation is refused, the message says why (usually a missing Delegate role) and what to check.
 
 ## Record and form tools
+
+### Quick Toggles ⚡
+Switches for what **this browser tab** shows. An active one is marked **ON**, and **Turn all off** resets everything. They are on the rail, at the top of the side panel, and here.
+
+- **Blur field values**: for demos and screenshots. It stays on when the tab reloads. Look at the page before you share it: custom controls, the browser tab title and notifications are not blurred, and values can show for a moment while a page loads.
+- **Highlight unsaved fields**: outlines every field changed since the last save.
+- **Collapse the form**: folds the tabs or sections to their headings.
+- **Logical names** and **GOD Mode**: the same as the tools of that name.
+
+### Find on Form ⚡
+Type a label or column name and **Go to** the field, also on another tab of the form. **Hidden**, **Locked** and **Not on form** list the rest, each with the reason:
+
+- *Form design*: set in the form itself.
+- *Script or rule*: the form design says otherwise, so a script or business rule changed it. **Look for the script or business rule** opens Table Automation Explorer.
+- *Platform or security*: a read-only record, a calculated or system column, or column security.
+- *Not certain*: PPSC could not read the form definition.
+
+**Show** makes a hidden field visible in this tab until you reload it.
+
+### Explain Command Bar Buttons ⚡
+Answers "why is this button missing?" for a form, a main list or a sub-grid. It lists classic (ribbon) and modern buttons, marks the ones that show on the open page, and gives the reason for the others.
+
+Open a button to see its rules:
+
+- **Met / Not met**: PPSC checked it, for example the form state, your privileges, your rights on the record, or a column value.
+- **Not certain**: JavaScript, Power Fx or the page decides. PPSC shows the function and library but does not run them.
+
+*Not seen* can also mean the button sits under **More commands** (⋮). A button removed with a "hide" customization is not in the definition at all, so it cannot be listed. Nothing is changed.
+
+### Debug Switches ⚡
+Reload the open form without **form scripts**, **business rules**, **libraries**, **web resources**, the **command bar** or the **business process flow**. If the problem is gone, that part causes it. Turn on one at a time. You can also add Microsoft's **Live monitor** and **Command Checker** buttons.
+
+**Reload this page** warns you about unsaved fields first; **Open in a new tab** keeps your form as it is. Only that tab is affected.
 
 ### Copy ID ⚡
 One click copies the current record ID. The panel also gives the table logical name, table metadata ID, object type code, record URL, user ID, business unit ID, organization ID, the user's Entra ID, app ID, form ID and the IDs of selected sub-grid rows.
@@ -518,6 +570,8 @@ Nothing appears if logging is *Off*, and Dataverse removes old trace logs on its
 ### Audit History
 Before and after values for the current (or a chosen) record, or for a whole table with paging. Filter by date, user, attribute and operation, search, expand entries (with transaction IDs) and export CSV/JSON.
 
+**Restore old values:** in *Record history*, expand an update and choose **Restore old values…**. You see each column as it is now and as it would become, with a note when it was *changed again since*. Tick the columns you want and select **Restore**. If someone changes the record in the meantime, nothing is written. A restore is a normal update: plug-ins run and it is audited under your name. Files, calculated columns and texts the audit log cut off cannot be restored.
+
 Choose **Record history** or **Table history**. History exists only where auditing was enabled for the organization, the table and the column at the time of the change.
 
 ### Audit Administration
@@ -586,7 +640,32 @@ One list that joins two sources: **import jobs** (progress, who imported, the de
 
 If one source cannot be read, the other is shown with a note. At most 2,000 entries are read from each.
 
+### Column Metadata ⚡
+Pick a table, then a column, to read everything Dataverse knows about it: data type, limits, required level, default, choices with values, lookup targets, formula, column security, auditing and origin. **All properties (JSON)** shows the raw definition.
+
+Each section has its own copy button, and **Copy all** at the top copies the whole column, including its choices (choice, choices, status, yes/no) with label, value and, where they exist, state and description. It pastes as tables into Excel, Word, Outlook and Teams, and as text elsewhere.
+
+Search also finds a type (*Lookup*), *secured* or *custom*.
+
+**Logical columns only** is on by default. It shows columns such as `createdby` and hides the companions Dataverse adds by itself, such as `createdbyname` and `createdbyyominame`; the line below it says how many are hidden. Clear it to see everything. In the console, **CSV** exports exactly the columns that are listed. Find on Form links here from each field.
+
 ## Data tools
+
+### Compare
+Put two **records** of a table, two **users** or two **security roles** side by side. **Only differences** is on at first; search and **CSV** work on what is shown.
+
+- **Records**: type a name or paste an ID. Stored values are compared, so two customers with the same name still count as different. Dates, owners' business units and other system columns are behind **System columns**.
+- **Users**: business unit, status, roles (direct or through which team) and the table privileges they add up to.
+- **Security roles**: access level per table and privilege, and the other privileges.
+
+### Bulk Update from FetchXML
+Update or delete the records a FetchXML query finds.
+
+1. **Which records**: paste a query, pick a saved one, or press **Bulk change…** in FetchXML Builder. Filters, joins, order and `top` count; the columns do not.
+2. **What to do**: choose columns and their new values, or **Delete**.
+3. **Find the records** lists them. Untick any you want to keep, then run.
+
+Limits and safety: up to 5,000 records at a time. `count` in a query is only the page size, so every matching record is included; use `top` to limit them. More than 50 records, a query without a filter, or skipped business logic needs a typed word. Records are changed one by one and are not rolled back. Read-only mode blocks it.
 
 ### Create / Update from JSON
 Paste a Web API JSON body (one record, an array, or an OData response) and send it.
@@ -721,6 +800,7 @@ ORDER BY a.name
 Build a query visually (columns, filter groups and conditions, ordering, linked tables, aggregates and grouping, `distinct`, `top`, `no-lock`) or edit the XML directly, then validate and run it.
 
 - **Results:** search, open a record's data, copy IDs, page with **Prev / Next** or **Retrieve all** (with a maximum and **Stop**), and export CSV or JSON.
+- **Bulk change…** opens [Bulk Update from FetchXML](#bulk-update-from-fetchxml) with this query.
 - **Saved queries:** name them, put them in folders, rename, duplicate, delete, import and export.
 
 Aggregate queries are not paged (Dataverse's 50,000 limit applies).
@@ -833,7 +913,7 @@ Run it, then compare the rows: if only the content script fails, reload the CRM 
 Everything PPSC has sent, with status, duration and identity, plus a tab for **Record Inspector updates**. Export or clear it. Record contents are never stored. Its size (or switching it off) is set in **Settings**.
 
 ### Settings
-- **General:** theme (dark, light, system), popup size, read-only mode, default Web API version, request timeout and retries, default page size, logical names by default, operation log size.
+- **General:** theme (dark, light, system), text size, spacing, the rail (on or off, side, tools), what the toolbar button opens, read-only mode, default Web API version, request timeout and retries, default page size, logical names by default, operation log size.
 - **Keyboard shortcuts:** change the in-console shortcuts, or open the browser's shortcut page.
 - **Configuration import/export:** environments, settings, API collections, saved queries, data-filler templates and code drafts, with *merge* or *replace*. Tokens, secrets and active impersonation are never exported. The installed version is shown here.
 
@@ -978,7 +1058,7 @@ Add and remove favourites in **Customize** until the list matches the default ab
 | `Alt + Shift + C` | Copy the current record ID | Browser-level |
 | `Alt + Shift + L` | Toggle logical names | Browser-level |
 | `Alt + Shift + A` | Open All Attributes | Browser-level |
-| GOD Mode, Form Inspector | Unassigned by default | Assign at `edge://extensions/shortcuts` (Chrome: `chrome://extensions/shortcuts`) |
+| Side panel, GOD Mode, Form Inspector | Unassigned by default | Assign at `edge://extensions/shortcuts` (Chrome: `chrome://extensions/shortcuts`) |
 | `Ctrl + K` | Global search for tools | Console |
 | `Ctrl + Alt + A / G / I / W / T` | All Attributes, GOD Mode, Form Inspector, Web API Playground, toggle theme | Console |
 | `Alt + W` | Close the current workspace tab | Console |
@@ -998,7 +1078,7 @@ All console shortcuts can be changed in **Settings**.
 | Plugin Registration Manager, Solution Component Mover, Table Icon Manager, Modern Theme Designer | System Customizer or System Administrator |
 | Document Template Manager | Create, write and delete on Document Template (or Personal Document Template), in the target too |
 | Security role assignment | Assign role privileges in the target business unit |
-| SQL Query data changes | The normal create, write or delete privilege on the table |
+| SQL Query data changes, Bulk Update from FetchXML, Audit restore | The normal create, write or delete privilege on the table |
 | Site Transfer / Data Migrator targets | Create and write on the tables moved; application users need a role with the same |
 
 ## 6.3 Glossary

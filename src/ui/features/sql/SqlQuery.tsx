@@ -19,7 +19,7 @@ import {
 import type { FxCell } from '../../../shared/services/fetchxml/FetchXmlQueryService';
 import { csvRecord, presentCell } from '../../../shared/services/sql/cells';
 import { ExportService } from '../../../shared/services/ExportService';
-import { Badge, Button, Checkbox, Select, Tabs } from '../../components/ui/primitives';
+import { Badge, Button, Checkbox, Select, Tabs, tabPanel } from '../../components/ui/primitives';
 import { CopyButton, EmptyState, ErrorState, Notice, PanelHeader } from '../../components/common';
 import { DataTable, type Column } from '../../components/DataTable';
 import { useConfirm } from '../../components/Dialog';
@@ -53,7 +53,7 @@ function ResultGrid({ columns, rows, kinds = {} }: { columns: string[]; rows: Re
       return (
         <div className="break-words">
           <div>{view.text}</div>
-          {view.detail && <div className="whitespace-nowrap font-mono text-[11px] text-muted-foreground">{view.detail}</div>}
+          {view.detail && <div className="whitespace-nowrap font-mono text-[12px] text-muted-foreground">{view.detail}</div>}
         </div>
       );
     },
@@ -176,7 +176,7 @@ export default function SqlQuery({ params }: FeatureProps) {
       details: (
         <div className="space-y-2">
           {names.length > 0 && <div className="text-xs text-muted-foreground">For example: {names.join(', ')}{preview.count > names.length ? ', …' : ''}</div>}
-          <pre className="max-h-48 overflow-auto rounded border border-border bg-background p-2 font-mono text-[11px]">{await describeWebApi(client!, p, execution)}</pre>
+          <pre className="max-h-48 overflow-auto rounded border border-border bg-background p-2 font-mono text-[12px]">{await describeWebApi(client!, p, execution)}</pre>
         </div>
       ),
     });
@@ -279,7 +279,7 @@ export default function SqlQuery({ params }: FeatureProps) {
         <Checkbox checked={bypassLogic} onChange={setBypassLogic} disabled={busy} label="Bypass custom business logic" />
         <Checkbox checked={suppressFlows} onChange={setSuppressFlows} disabled={busy} label="Suppress Power Automate flows" />
       </div>
-      <Tabs
+      <Tabs panelId="sql-results"
         value={view}
         onChange={setView}
         className="px-4"
@@ -291,7 +291,7 @@ export default function SqlQuery({ params }: FeatureProps) {
           { value: 'compatibility', label: 'Compatibility' },
         ]}
       />
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div className="min-h-0 flex-1 overflow-auto" {...tabPanel('sql-results', view)}>
         {view === 'results' && (
           <div className="flex h-full min-h-0 flex-col">
             {error ? <ErrorState error={error} title={error instanceof SqlError && error.pos !== undefined ? `${describeError(error).title} at ${positionText(sql, error.pos)}` : undefined} /> : null}

@@ -1,6 +1,6 @@
 # Privacy Policy: Power Platform Super Console (PPSC)
 
-_Last updated: 24 December 2026_
+_Last updated: 26 December 2026_
 
 Power Platform Super Console ("PPSC", "the extension") is a browser extension for people who develop and administer Microsoft Dataverse, Dynamics 365 and Power Platform. This policy explains what data the extension handles, where it goes and how you control it.
 
@@ -20,7 +20,7 @@ Power Platform Super Console ("PPSC", "the extension") is a browser extension fo
 | Plug-in files (DLL) you choose or download, and the settings of their steps | To register, update or back up plug-ins. A file you choose is read in your browser and sent only to the environment you selected |
 | Word and Excel document templates, icons and theme files you choose, download or copy | To manage them at your request. A file you choose is read in your browser and sent only to the environment you selected; a copied template goes only to the target environment you choose |
 | Personal information inside that data, such as user names, email addresses, business units and security roles | To run tools such as Impersonation, Access Checker and Security Role Assignment |
-| Details of open Dynamics 365 and Power Platform tabs: address, environment, table, record ID and signed-in user | To detect the environment and record you are working on and to show the environment banner |
+| Details of open Dynamics 365 and Power Platform tabs: address, environment, table, record ID, signed-in user, and the names and labels (not the values) of fields you have not saved yet | To detect the environment and record you are working on and to show the environment banner, the on-page rail and the side panel |
 | Sign-in information: your existing browser session, Microsoft Entra tokens, and any user name, password or client secret you enter in a connection string | To send requests to your environment under your identity or the one you connect with |
 
 ## Where data goes
@@ -37,12 +37,13 @@ Chrome's on-device translator, the other translation engine, processes text on y
 
 In your browser's local extension storage:
 
-- settings, favourites and saved environments;
+- settings, favourites, saved environments and the names of the tools you used last;
 - API request collections, request history and saved queries;
 - test-data templates, unsaved code drafts, earlier versions of web resources you saved, and your own code typings;
 - a log of the operations PPSC performed (method, path, status and identity) and a history of record updates (column names and options, not values);
 - impersonation history and the last user you impersonated (name and ID);
 - a draft Data Migrator plan (configuration only, no records or passwords);
+- in the Dynamics 365 tab itself, a marker that "Blur field values" is on, removed when you turn it off or close the tab;
 - which tool sections you collapsed in the sidebar and on the Home page (a display preference, saved in the extension page's local browser storage).
 
 Collections, queries and drafts contain whatever you type into them.

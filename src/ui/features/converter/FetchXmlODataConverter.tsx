@@ -191,7 +191,7 @@ export default function FetchXmlODataConverter({ compact, openTool }: FeaturePro
             </span>
           </div>
           <div className="min-h-[200px] flex-1"><CodeEditor key={`out-${to}`} value={result?.output ?? ''} language={LANGUAGE[to]} readOnly /></div>
-          {result?.headers?.Prefer && <div className="border-t border-border px-3 py-1 text-[11px] text-muted-foreground">Send header <code className="font-mono">Prefer: {result.headers.Prefer}</code></div>}
+          {result?.headers?.Prefer && <div className="border-t border-border px-3 py-1 text-[12px] text-muted-foreground">Send header <code className="font-mono">Prefer: {result.headers.Prefer}</code></div>}
         </Card>
 
         <div className="space-y-2 lg:col-span-2" role="status">
@@ -199,7 +199,7 @@ export default function FetchXmlODataConverter({ compact, openTool }: FeaturePro
           {result?.error && <Notice tone="danger" title="Cannot convert">{result.error}</Notice>}
           {result && !result.error && !result.warnings.length && <Notice tone="success" title="Converted">Every part of the query was converted.</Notice>}
           {!!result?.warnings.length && <Notice tone="warning" title={`${result.warnings.length} note(s) — check before relying on the result`}><ul className="list-disc pl-5 text-xs">{result.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul></Notice>}
-          {run && <Notice tone={run.ok ? 'info' : 'danger'} title={run.ok ? 'Test run' : 'Test run failed'}><pre className="max-h-64 overflow-auto whitespace-pre-wrap font-mono text-[11px]">{run.text}</pre></Notice>}
+          {run && <Notice tone={run.ok ? 'info' : 'danger'} title={run.ok ? 'Test run' : 'Test run failed'}><pre className="max-h-64 overflow-auto whitespace-pre-wrap font-mono text-[12px]">{run.text}</pre></Notice>}
         </div>
       </div>
     </>

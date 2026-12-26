@@ -5,7 +5,7 @@ import { useActiveEnv, useClient } from '../../hooks/useEnv';
 import { PAGE_VERBS, PAGE_VERB_LABEL, PortalSecurityService, implicitRoleIds, verbList, type PagesContact, type WebRole } from '../../../shared/services/portal/PortalSecurityService';
 import { PortalAccessService, evaluatePage, type PageRule, type PortalPage, type SignInFacts, type TableCheck, type Visitor } from '../../../shared/services/portal/PortalAccessService';
 import { isGuid } from '../../../shared/utils/guid';
-import { Badge, Button, Field, Input, Select, Tabs } from '../../components/ui/primitives';
+import { Badge, Button, Field, Input, Select, Tabs, tabPanel } from '../../components/ui/primitives';
 import { EmptyState, ErrorState, LoadingState, Notice, PanelHeader, SearchInput } from '../../components/common';
 import { ScopeBadge, usePagesSecurity } from './shared';
 
@@ -106,7 +106,8 @@ export default function PortalAccessChecker({ params, openTool }: FeatureProps) 
           </div>
           {who ? (
             <>
-              <Tabs value={view} onChange={setView} className="px-3" items={[{ value: 'table', label: 'Table or record' }, { value: 'page', label: 'Page' }]} />
+              <Tabs panelId="portal-access" value={view} onChange={setView} className="px-3" items={[{ value: 'table', label: 'Table or record' }, { value: 'page', label: 'Page' }]} />
+              <div className="contents" {...tabPanel('portal-access', view)}>
               {view === 'table' ? (
                 <div className="space-y-3 p-4">
                   <div className="flex flex-wrap items-end gap-2">
@@ -124,7 +125,7 @@ export default function PortalAccessChecker({ params, openTool }: FeatureProps) 
                       {check.recordId && <p className="text-xs text-muted-foreground">Create is about new records, so for Create the answer only tells whether a permission that reaches this record also allows creating.</p>}
                       {check.checks.length ? (
                         <table className="w-full text-[12px]">
-                          <thead className="bg-panel text-left text-muted-foreground"><tr className="border-b border-border"><th className="px-2 py-1.5 font-medium">Table permission</th><th className="px-2 font-medium">Through</th><th className="px-2 font-medium">Scope</th><th className="px-2 font-medium">Allows</th><th className="px-2 font-medium">{check.recordId ? 'Reaches this record' : 'Reaches'}</th><th className="px-2 font-medium">Why</th></tr></thead>
+                          <thead className="bg-panel text-left text-muted-foreground"><tr className="border-b border-border"><th scope="col" className="px-2 py-1.5 font-medium">Table permission</th><th scope="col" className="px-2 font-medium">Through</th><th scope="col" className="px-2 font-medium">Scope</th><th scope="col" className="px-2 font-medium">Allows</th><th scope="col" className="px-2 font-medium">{check.recordId ? 'Reaches this record' : 'Reaches'}</th><th scope="col" className="px-2 font-medium">Why</th></tr></thead>
                           <tbody>
                             {check.checks.map((c) => (
                               <tr key={c.permission.id} className="border-b border-border/50 align-top">
@@ -161,6 +162,7 @@ export default function PortalAccessChecker({ params, openTool }: FeatureProps) 
                   )}
                 </div>
               )}
+              </div>
             </>
           ) : !work && !problem && !found && <EmptyState title="Choose a contact" message="Search for the person who has the access problem, or switch to Anonymous visitor." icon={<ShieldCheck className="size-8" />} />}
           {work && <LoadingState label={work} />}

@@ -40,7 +40,7 @@ function LinkPicker({ options, value, onChange }: { options: LookupOption[]; val
       <div className="max-h-56 overflow-auto p-1">
         {shown.slice(0, 400).map((o) => <div key={o.id} className="px-1.5 py-0.5 hover:bg-secondary"><Checkbox checked={selected.has(o.id)} onChange={() => toggle(o.id)} label={<span className="break-all">{o.name}</span>} /></div>)}
         {!shown.length && <div className="p-2 text-xs text-muted-foreground">Nothing to show.</div>}
-        {shown.length > 400 && <div className="p-1 text-[11px] text-muted-foreground">Showing 400 of {shown.length}. Filter to narrow.</div>}
+        {shown.length > 400 && <div className="p-1 text-[12px] text-muted-foreground">Showing 400 of {shown.length}. Filter to narrow.</div>}
       </div>
     </div>
   );
@@ -150,7 +150,7 @@ export function PortalFormPane({ client, model, comp, websiteId, rec, creating, 
           </div>
         ))}
         {desc.links.map(link)}
-        {model === 'enhanced' && kind !== 'sitemarker' && <div className="text-[11px] text-muted-foreground">Saved to the site’s components. The links between roles and permissions are stored in the permission, as Power Pages does.</div>}
+        {model === 'enhanced' && kind !== 'sitemarker' && <div className="text-[12px] text-muted-foreground">Saved to the site’s components. The links between roles and permissions are stored in the permission, as Power Pages does.</div>}
       </div>
     </div>
   );

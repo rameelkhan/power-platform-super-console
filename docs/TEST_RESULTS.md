@@ -57,6 +57,16 @@ New suites `pluginTools.test` (16 tests) and `solutionMover.test` (9 tests). The
 ## Update 2026-12-24 (release 2026.12.24.2: Document Template Manager, Table Icon Manager, Modern Theme Designer)
 `npm test`: 53 files, 640 tests passed. New suites `documentTemplates.test` (9 tests), `tableIcons.test` (13 tests) and `modernTheme.test` (11 tests). The Word file repair is tested on compressed files built in the test and read back with Node's own zlib, not on a file from a real environment. Everything that talks to Dataverse was tested with mocked responses only. The built extension was also opened in headless Chrome with sample data: all 55 tools opened without errors.
 
+## Update 2026-12-26 (release 2026.12.26.1: rail and side panel, quick toggles, find on form, compare, bulk FetchXML, audit restore, accessibility)
+`npm test`: 56 files, 702 tests passed (the 24 "Errors" Vitest also lists are the known Monaco import in jsdom, unchanged). New suites `railAndPanel.test`, `newRecordTools.test` and `columnAndCommandBar.test`.
+
+**Freeze when a tool opened from the rail**: reproduced with the real extension in headless Edge on a simulated form of 300 fields where every Client API call takes 1.5 ms. Before: page blocked for 10.3 s in one piece, fields shown after 11.1 s, and still blocked for 10 s after the panel was closed. After: no block over 50 ms, fields shown after 6.1 s, no calls after closing. Record Workbench: 4,500 form calls before, none after.
+
+The other operations on the same form, longest block before and after: GOD Mode on 3.6 s and off 2.3 s, Logical Names on 2.7 s and off 0.9 s, fill fields 1.4 s, clear fields 0.9 s, the rail's unsaved check 0.5 s; now none over 50 ms. Form Inspector and Form Data Filler reads: about 0.1 s.
+
+Console: all 63 tools opened, and searched where they have a search box, with collections of 1,500 items: longest block 0.1 s (Option Set Explorer was 0.6 s). Tools whose sample answer is empty were only opened. A FetchXML result of 5,000 rows is now drawn 200 rows at a time.
+ The built `dist/` was also loaded as a real extension in headless Edge: the worker, side panel, popup and console start without errors and the toolbar button setting switches between panel and popup. The new screens were rendered in headless Chrome with sample data. **Not yet tried on a real Dynamics 365 form, nor with a screen reader.**
+
 ## Coverage by spec area
 | Spec test area | Suite(s) |
 |---|---|

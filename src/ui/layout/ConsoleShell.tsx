@@ -7,10 +7,11 @@ import { useAppStore } from '../state/appStore';
 import { useActiveEnv, useActiveImpersonation } from '../hooks/useEnv';
 import { useShortcuts } from '../hooks/useShortcuts';
 import { useSections, type SectionState } from '../hooks/useSections';
-import { Badge, Button, Kbd } from '../components/ui/primitives';
+import { Badge, Button, Kbd, rovingIndex } from '../components/ui/primitives';
 import { ContextChip, EnvDot, EnvironmentSelector, EnvTypeBadge, ImpersonationBanner, ProductionBanner } from '../components/EnvironmentWidgets';
 import { ErrorState, LoadingState } from '../components/common';
 import { CommandPalette } from './CommandPalette';
+import { contextTools, targetParams } from './contextTools';
 import { cn } from '../lib/cn';
 
 interface WorkspaceTab {
@@ -32,7 +33,7 @@ class FeatureErrorBoundary extends React.Component<{ children: React.ReactNode }
 
 const navRow = (active: boolean) =>
   cn(
-    'flex h-8 w-full items-center gap-2 rounded-md px-2 text-[13px] transition-colors',
+    'ppsc-nav flex h-8 w-full items-center gap-2 rounded-md px-2 text-[13px] transition-colors',
     active ? 'bg-secondary text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]' : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground',
   );
 
@@ -81,17 +82,30 @@ function SectionHeader({ name, open, onToggle, hint, className }: { name: string
       className={cn('flex w-full items-center gap-1.5 rounded-md border-l-2 border-primary/70 bg-secondary/60 px-1.5 py-1.5 text-left text-[12px] font-semibold text-foreground transition-colors hover:bg-secondary', className)}>
       {open ? <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" /> : <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />}
       <span className="truncate">{name}</span>
-      {hint !== undefined && !open && <span className="ml-auto shrink-0 rounded bg-background/60 px-1 font-mono text-[11px] font-normal text-muted-foreground">{hint}</span>}
+      {hint !== undefined && !open && <span className="ml-auto shrink-0 rounded bg-background/60 px-1 font-mono text-[12px] font-normal text-muted-foreground">{hint}</span>}
     </button>
   );
 }
 
-function HomeDashboard({ openTool }: { openTool: (id: string) => void }) {
+function ToolCard({ id, onOpen }: { id: string; onOpen: () => void }) {
+  const f = FEATURE_MAP.get(id);
+  if (!f) return null;
+  return (
+    <button onClick={onOpen} className="ppsc-card flex items-start gap-3 rounded-lg border border-border bg-panel p-4 text-left transition-colors hover:bg-secondary">
+      <f.icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+      <div className="min-w-0"><div className="text-[13px] font-medium">{f.title}</div><div className="mt-1 text-[12px] leading-snug text-muted-foreground">{caption(f.description)}</div></div>
+    </button>
+  );
+}
+
+function HomeDashboard({ openTool }: { openTool: (id: string, params?: Record<string, string>) => void }) {
   const env = useActiveEnv();
   const ctx = useAppStore((s) => s.pageContext);
   const identity = useAppStore((s) => (env ? s.identities[env.id] : undefined));
   const authName = identity && !('error' in identity) ? identity.fullName : undefined;
   const onEnv = !!(env && ctx?.isCrmPage && ctx.origin === env.id);
+  const page = contextTools(ctx, env?.id);
+  const recent = useAppStore((s) => s.recentTools).filter((id) => FEATURE_MAP.has(id));
   return (
     <div className="h-full overflow-auto">
       <div className="mx-auto max-w-[1440px] px-8 py-8">
@@ -123,16 +137,27 @@ function HomeDashboard({ openTool }: { openTool: (id: string) => void }) {
             <div className="p-5 text-muted-foreground">No environment selected. Open a Dynamics 365 tab (auto-detected) or add one under <button className="text-primary underline-offset-4 hover:underline" onClick={() => openTool('environments')}>Environments</button>.</div>
           )}
         </section>
+        {page && (
+          <section className="ppsc-stack mb-8" aria-label={page.title}>
+            <h2 className="mb-3 flex items-center gap-2 text-[13px] font-medium">{page.title}{page.id && <span className="font-mono text-[12px] font-normal text-muted-foreground">{page.entity}</span>}</h2>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {page.tools.map((id) => <ToolCard key={id} id={id} onOpen={() => openTool(id, targetParams(id, page.entity, page.id))} />)}
+            </div>
+          </section>
+        )}
+        {!!recent.length && (
+          <section className="ppsc-stack mb-8" aria-label="Recent tools">
+            <h2 className="mb-3 text-[13px] font-medium">Recent</h2>
+            <div className="flex flex-wrap gap-2">
+              {recent.map((id) => { const f = FEATURE_MAP.get(id)!; return <Button key={id} variant="outline" size="sm" onClick={() => openTool(id)}><f.icon /> {f.title}</Button>; })}
+            </div>
+          </section>
+        )}
         {CATEGORIES.map((cat) => (
-          <section key={cat} className="mb-8">
+          <section key={cat} className="ppsc-stack mb-8">
             <h2 className="mb-3 text-[13px] font-medium text-muted-foreground">{cat}</h2>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              {FEATURES.filter((f) => f.category === cat).map((f) => (
-                <button key={f.id} onClick={() => openTool(f.id)} className="flex items-start gap-3 rounded-lg border border-border bg-panel p-4 text-left transition-colors hover:bg-secondary">
-                  <f.icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                  <div className="min-w-0"><div className="text-[13px] font-medium">{f.title}</div><div className="mt-1 text-[12px] leading-snug text-muted-foreground">{caption(f.description)}</div></div>
-                </button>
-              ))}
+              {FEATURES.filter((f) => f.category === cat).map((f) => <ToolCard key={f.id} id={f.id} onOpen={() => openTool(f.id)} />)}
             </div>
           </section>
         ))}
@@ -159,6 +184,8 @@ export function ConsoleShell() {
   const identity = useAppStore((s) => (env ? s.identities[env.id] : undefined));
   const loadIdentity = useAppStore((s) => s.loadIdentity);
   const history = useAppStore((s) => s.history);
+  const toolOpened = useAppStore((s) => s.toolOpened);
+  const tabRefs = React.useRef(new Map<string, HTMLButtonElement>());
 
   React.useEffect(() => {
     if (env) void loadIdentity(env.id);
@@ -166,6 +193,7 @@ export function ConsoleShell() {
 
   const openTool = React.useCallback((featureId: string, params?: Record<string, string>) => {
     if (!FEATURE_MAP.has(featureId)) return;
+    toolOpened(featureId);
     setTabs((cur) => {
       // Re-use an existing tab of the same tool unless explicit params ask for a specific target.
       const existing = cur.find((t) => t.featureId === featureId && (!params || JSON.stringify(t.params ?? {}) === JSON.stringify(params)));
@@ -177,7 +205,7 @@ export function ConsoleShell() {
       setActive(key);
       return [...cur, { key, featureId, params }];
     });
-  }, []);
+  }, [toolOpened]);
 
   const closeTab = React.useCallback((key: string) => {
     setTabs((cur) => {
@@ -214,8 +242,31 @@ export function ConsoleShell() {
 
   const authName = identity && !('error' in identity) ? identity.fullName : undefined;
 
+  /** Workspace tabs: one Tab stop, arrows move, Delete closes. */
+  const tabKeys = (e: React.KeyboardEvent, key: string) => {
+    const keys = ['home', ...tabs.map((t) => t.key)];
+    const i = keys.indexOf(key);
+    if (e.key === 'Delete' && key !== 'home') {
+      e.preventDefault();
+      closeTab(key);
+      requestAnimationFrame(() => tabRefs.current.get(keys[i - 1])?.focus());
+      return;
+    }
+    const next = rovingIndex(e.key, i, keys.length);
+    if (next === null) return;
+    e.preventDefault();
+    setActive(keys[next]);
+    tabRefs.current.get(keys[next])?.focus();
+  };
+  const tabProps = (key: string) => ({
+    ref: (el: HTMLButtonElement | null) => { if (el) tabRefs.current.set(key, el); else tabRefs.current.delete(key); },
+    type: 'button' as const, role: 'tab', id: `ws-tab-${key}`, 'aria-controls': `ws-panel-${key}`, 'aria-selected': active === key, tabIndex: active === key ? 0 : -1,
+    onClick: () => setActive(key), onKeyDown: (e: React.KeyboardEvent) => tabKeys(e, key),
+  });
+
   return (
     <div className="flex h-full flex-col">
+      <a href="#workspace" onClick={(e) => { e.preventDefault(); document.getElementById('workspace')?.focus(); }} className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-foreground">Skip to the open tool</a>
       {/* Toolbar */}
       <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border bg-sidebar px-4">
         <Logo collapsed={false} />
@@ -233,13 +284,13 @@ export function ConsoleShell() {
           <Button size="iconSm" variant="ghost" title="Refresh CRM context" onClick={() => void refresh()}><RefreshCw /></Button>
           <Button size="iconSm" variant="ghost" title="Toggle theme" onClick={() => void updateSettings({ theme: settings.theme === 'dark' ? 'light' : 'dark' })}>{settings.theme === 'dark' ? <Sun /> : <Moon />}</Button>
           <div className="relative">
-            <Button size="iconSm" variant="ghost" title="Notifications" onClick={() => setBellOpen(!bellOpen)}><Bell /></Button>
+            <Button size="iconSm" variant="ghost" title="Notifications" aria-expanded={bellOpen} onClick={() => setBellOpen(!bellOpen)}><Bell /></Button>
             {bellOpen && (
               <div className="absolute right-0 z-50 mt-1 max-h-96 w-96 overflow-auto rounded-lg border border-border bg-panel p-1 shadow-lg">
                 {!history.length && <div className="p-3 text-xs text-muted-foreground">No notifications yet</div>}
                 {history.map((n) => (
                   <div key={n.id} className="border-b border-border px-3 py-2 text-xs last:border-b-0">
-                    <div className="flex items-center gap-2"><Badge variant={n.tone === 'error' ? 'destructive' : n.tone === 'success' ? 'success' : n.tone === 'warning' ? 'warning' : 'secondary'}>{n.tone}</Badge><span className="truncate font-medium">{n.title}</span><span className="ml-auto shrink-0 font-mono text-[11px] text-muted-foreground">{new Date(n.at).toLocaleTimeString()}</span></div>
+                    <div className="flex items-center gap-2"><Badge variant={n.tone === 'error' ? 'destructive' : n.tone === 'success' ? 'success' : n.tone === 'warning' ? 'warning' : 'secondary'}>{n.tone}</Badge><span className="truncate font-medium">{n.title}</span><span className="ml-auto shrink-0 font-mono text-[12px] text-muted-foreground">{new Date(n.at).toLocaleTimeString()}</span></div>
                     {n.message && <div className="mt-1 whitespace-pre-wrap text-muted-foreground">{n.message}</div>}
                   </div>
                 ))}
@@ -263,7 +314,7 @@ export function ConsoleShell() {
                 <div className="relative min-w-0 flex-1">
                   <Search className="pointer-events-none absolute left-2 top-2 size-3.5 text-muted-foreground" />
                   <input value={navQ} onChange={(e) => setNavQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setNavQ(''); }} placeholder="Find a tool" aria-label="Find a tool"
-                    className="h-7 w-full rounded-md border border-border bg-background pl-7 pr-6 text-[12px] outline-none placeholder:text-muted-foreground focus:border-primary/60" />
+                    className="h-7 w-full rounded-md border border-border bg-background pl-7 pr-6 text-[12px] placeholder:text-muted-foreground" />
                   {navQ && <button className="absolute right-1.5 top-1.5 text-muted-foreground hover:text-foreground" aria-label="Clear search" onClick={() => setNavQ('')}><X className="size-3.5" /></button>}
                 </div>
                 <SectionControls sections={sections} disabled={!!nq} />
@@ -303,26 +354,26 @@ export function ConsoleShell() {
         </nav>
 
         {/* Workspace */}
-        <main className="flex min-w-0 flex-1 flex-col">
+        <main id="workspace" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
           <div className="flex h-9 shrink-0 items-end gap-1 overflow-x-auto border-b border-border bg-sidebar px-2" role="tablist" aria-label="Workspace tabs">
-            <button role="tab" aria-selected={active === 'home'} onClick={() => setActive('home')} className={tabCls(active === 'home', 'px-3')}><Home className="size-3.5" /> Home</button>
+            <button {...tabProps('home')} className={tabCls(active === 'home', 'px-3')}><Home className="size-3.5" /> Home</button>
             {tabs.map((t) => {
               const f = FEATURE_MAP.get(t.featureId)!;
               return (
-                <div key={t.key} role="tab" aria-selected={active === t.key} className={tabCls(active === t.key, 'group pl-3 pr-1')}>
-                  <button className="flex items-center gap-2" onClick={() => setActive(t.key)}><f.icon className="size-3.5" /> <span className="max-w-[180px] truncate">{f.title}{t.params?.entity ? <span className="font-mono text-[11px] text-muted-foreground"> · {t.params.entity}</span> : ''}</span></button>
-                  <button className="rounded-sm p-1 text-muted-foreground hover:bg-secondary hover:text-foreground" onClick={() => closeTab(t.key)} aria-label={`Close ${f.title}`}><X className="size-3" /></button>
+                <div key={t.key} role="presentation" className={tabCls(active === t.key, 'group pl-3 pr-1')}>
+                  <button {...tabProps(t.key)} aria-keyshortcuts="Delete" className="flex items-center gap-2"><f.icon className="size-3.5" /> <span className="max-w-[180px] truncate">{f.title}{t.params?.entity ? <span className="font-mono text-[12px] text-muted-foreground"> · {t.params.entity}</span> : ''}</span></button>
+                  <button tabIndex={active === t.key ? 0 : -1} className="rounded-sm p-1 text-muted-foreground hover:bg-secondary hover:text-foreground" onClick={() => closeTab(t.key)} aria-label={`Close ${f.title}`}><X className="size-3" /></button>
                 </div>
               );
             })}
           </div>
           <div className="relative min-h-0 flex-1">
-            <div className={cn('absolute inset-0', active === 'home' ? 'block' : 'hidden')}><HomeDashboard openTool={openTool} /></div>
+            <div role="tabpanel" id="ws-panel-home" aria-labelledby="ws-tab-home" className={cn('absolute inset-0', active === 'home' ? 'block' : 'hidden')}><HomeDashboard openTool={openTool} /></div>
             {/* All open tools stay mounted so unsaved work is never lost when switching tabs. */}
             {tabs.map((t) => {
               const F = FEATURE_MAP.get(t.featureId)!.component;
               return (
-                <div key={t.key} className={cn('absolute inset-0 overflow-hidden', active === t.key ? 'block' : 'hidden')}>
+                <div key={t.key} role="tabpanel" id={`ws-panel-${t.key}`} aria-labelledby={`ws-tab-${t.key}`} className={cn('absolute inset-0 overflow-hidden', active === t.key ? 'block' : 'hidden')}>
                   <FeatureErrorBoundary>
                     <React.Suspense fallback={<LoadingState />}>
                       <F params={t.params} openTool={openTool} />

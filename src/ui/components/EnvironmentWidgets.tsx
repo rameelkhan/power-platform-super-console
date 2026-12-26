@@ -7,6 +7,7 @@ import { cn } from '../lib/cn';
 import { ImpersonationService } from '../../shared/services/ImpersonationService';
 import { MetadataService } from '../../shared/services/MetadataService';
 import { isGuid, normalizeGuid } from '../../shared/utils/guid';
+import { contrastText } from '../../shared/utils/banner';
 import { labelText } from '../../shared/utils/format';
 import type { EntityMetadataSummary } from '../../shared/types/dataverse';
 
@@ -42,7 +43,7 @@ export function EnvDot({ color, className }: { color?: string; className?: strin
 
 export function EnvTypeBadge({ type, color }: { type: string; color?: string }) {
   return (
-    <span className="inline-flex h-5 items-center rounded px-1.5 font-mono text-[11px] font-medium leading-none text-white" style={{ background: color ?? '#5f6168' }}>
+    <span className="inline-flex h-5 items-center rounded px-1.5 font-mono text-[12px] font-medium leading-none" style={{ background: color ?? '#5f6168', color: contrastText(color ?? '#5f6168') }}>
       {type}
     </span>
   );
@@ -108,11 +109,11 @@ export function ImpersonationBanner({ compact }: { compact?: boolean }) {
         </Button>
       </div>
       {env.type === 'PROD' && (
-        <div className={cn('flex items-center gap-2 border-t border-black/20 bg-destructive py-1 font-medium text-white', pad, compact ? 'text-[11px]' : 'text-xs')}>
+        <div className={cn('flex items-center gap-2 border-t border-black/20 bg-destructive-band py-1 font-medium text-white', pad, compact ? 'text-[12px]' : 'text-xs')}>
           <AlertOctagon className="size-4" /> Production: every PPSC operation runs against live data as {ctx.target.fullname}
         </div>
       )}
-      <div className={cn('border-t border-white/10 py-1 text-white/70', pad, compact ? 'text-[11px]' : 'text-xs')}>
+      <div className={cn('border-t border-white/10 py-1 text-white/70', pad, compact ? 'text-[12px]' : 'text-xs')}>
         {ctx.delivery === 'network-rule'
           ? <>Set by a tab-wide network rule: PPSC and the CRM page’s own Web API requests run as this user until you stop impersonation. You are still signed in as {ctx.authenticatedUserName}.</>
           : <>Applies only to PPSC Web API requests. Your browser session and the native CRM UI still run as {ctx.authenticatedUserName}.</>}
@@ -125,11 +126,11 @@ export function ProductionBanner({ compact }: { compact?: boolean }) {
   const env = useActiveEnv();
   const readOnly = useAppStore((s) => s.settings.readOnlyMode);
   if (!env) return null;
-  const pad = compact ? 'px-3 text-[11px]' : 'px-4 text-xs';
+  const pad = compact ? 'px-3 text-[12px]' : 'px-4 text-xs';
   return (
     <>
       {env.type === 'PROD' && (
-        <div className={cn('flex items-center gap-2 bg-destructive py-1 font-medium text-white', pad)} role="alert">
+        <div className={cn('flex items-center gap-2 bg-destructive-band py-1 font-medium text-white', pad)} role="alert">
           <ShieldAlert className="size-4" /> Production environment: {env.name}. Write operations need explicit confirmation
         </div>
       )}

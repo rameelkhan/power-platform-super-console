@@ -460,11 +460,11 @@ export default function DataMigrator(_: FeatureProps) {
         <nav className="overflow-auto border-r border-border py-2" aria-label="Migration steps">
           {STEPS.map((s, i) => (
             <button key={s.id} onClick={() => setStep(s.id)} className={cn('flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] hover:bg-secondary', step === s.id && 'bg-secondary font-semibold')}>
-              <span className={cn('flex size-5 shrink-0 items-center justify-center rounded-full border text-[10px]', step === s.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border')}>{i + 1}</span>
+              <span className={cn('flex size-5 shrink-0 items-center justify-center rounded-full border text-[12px]', step === s.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border')}>{i + 1}</span>
               {s.title}
               {s.id === 'connections' && connectionsOk && <CheckCircle2 className="ml-auto size-3.5 text-success" />}
-              {s.id === 'tables' && plan.tables.length > 0 && <span className="ml-auto text-[10px] text-muted-foreground">{plan.tables.length}</span>}
-              {s.id === 'sequence' && deps.warnings.length > 0 && <span className="ml-auto text-[10px] text-warning">⚠ {deps.warnings.length}</span>}
+              {s.id === 'tables' && plan.tables.length > 0 && <span className="ml-auto text-[12px] text-muted-foreground">{plan.tables.length}</span>}
+              {s.id === 'sequence' && deps.warnings.length > 0 && <span className="ml-auto text-[12px] text-warning">⚠ {deps.warnings.length}</span>}
             </button>
           ))}
         </nav>
@@ -514,7 +514,7 @@ function TablesStep({ plan, client, canAdd, onAdd, onRemove, onOpen, fileRecords
                   <label key={e.LogicalName} className={cn('flex items-center gap-2 px-1 py-0.5 text-[13px]', inPlan.has(e.LogicalName) && 'opacity-50')}>
                     <input type="checkbox" disabled={inPlan.has(e.LogicalName)} checked={pick.has(e.LogicalName)} onChange={(ev) => { const n = new Set(pick); if (ev.target.checked) n.add(e.LogicalName); else n.delete(e.LogicalName); setPick(n); }} />
                     <span className="flex-1 truncate">{labelText(e.DisplayName) || e.LogicalName}</span>
-                    <code className="font-mono text-[11px] text-violet">{e.LogicalName}</code>
+                    <code className="font-mono text-[12px] text-violet">{e.LogicalName}</code>
                     {e.IsCustomEntity && <Badge variant="outline">custom</Badge>}
                   </label>
                 ))}
@@ -533,7 +533,7 @@ function TablesStep({ plan, client, canAdd, onAdd, onRemove, onOpen, fileRecords
             rowKey={(t) => t.logicalName}
             columns={[
               { key: 'sequence', header: '#' },
-              { key: 'displayName', header: 'Table', render: (t) => <span>{t.displayName} <code className="font-mono text-[11px] text-violet">{t.logicalName}</code></span> },
+              { key: 'displayName', header: 'Table', render: (t) => <span>{t.displayName} <code className="font-mono text-[12px] text-violet">{t.logicalName}</code></span> },
               { key: 'attrs', header: 'Columns', render: (t) => t.attributes.length },
               { key: 'filter', header: 'Filter', render: (t) => (t.filter.mode === 'fetchxml' ? 'FetchXML' : t.filter.builder.conditions.length ? `${t.filter.builder.conditions.length} condition(s)` : 'All records') },
               { key: 'id', header: 'GUID', render: (t) => t.operation.identity },
@@ -573,7 +573,7 @@ function SequenceStep({ plan, setPlan, deps, running, canRun, onRunTable }: { pl
           >
             <GripVertical className="size-4 cursor-grab text-muted-foreground" aria-hidden />
             <span className="w-6 text-right font-mono">{t.sequence}</span>
-            <span className="flex-1">{t.displayName} <code className="font-mono text-[11px] text-violet">{t.logicalName}</code></span>
+            <span className="flex-1">{t.displayName} <code className="font-mono text-[12px] text-violet">{t.logicalName}</code></span>
             {t.status && t.status !== 'pending' && <Badge variant={STATUS_VARIANT[t.status]}>{t.status}</Badge>}
             {deps.warnings.some((w) => w.kind === 'order' && w.tables[0] === t.logicalName) && <Badge variant="warning">depends on later table</Badge>}
             <Checkbox checked={t.skip} onChange={(v) => setPlan((p) => ({ ...p, tables: p.tables.map((x) => (x.logicalName === t.logicalName ? { ...x, skip: v } : x)) }))} label={<span className="text-xs">Skip</span>} />
@@ -681,10 +681,10 @@ function PreviewStep({ plan, source, target, sourceInfo, targetInfo, deps, fileN
           <SummaryTable rows={dry.tables} labels={{ created: 'Would create', updated: 'Would update', skipped: 'Would skip' }} />
           {issues.length > 0 ? (
             <DataTable dense rows={issues} rowKey={(i) => `${i.table}|${i.record}|${i.attribute}`} columns={[
-              { key: 'table', header: 'Table' }, { key: 'record', header: 'Source record', render: (i) => <code className="text-[11px]">{i.record}</code> },
+              { key: 'table', header: 'Table' }, { key: 'record', header: 'Source record', render: (i) => <code className="text-[12px]">{i.record}</code> },
               { key: 'attribute', header: 'Lookup' }, { key: 'entity', header: 'References' }, { key: 'name', header: 'Name' },
               { key: 'reason', header: 'Issue', render: (i) => <Badge variant={i.reason === 'multiple' ? 'warning' : 'destructive'}>{i.reason}</Badge> },
-              { key: 'action', header: 'Behaviour' }, { key: 'detail', header: 'Detail', render: (i) => <span className="text-[11px]">{i.detail}</span> },
+              { key: 'action', header: 'Behaviour' }, { key: 'detail', header: 'Detail', render: (i) => <span className="text-[12px]">{i.detail}</span> },
             ]} />
           ) : <div className="text-[13px] text-success">All lookups in the sample resolved.</div>}
           {dry.logs.some((l) => l.status === 'failed') && (
@@ -709,7 +709,7 @@ function SummaryTable({ rows, labels = {} }: { rows: TableRunSummary[]; labels?:
       rowKey={(r) => r.table}
       columns={[
         { key: 'table', header: 'Table', render: (r) => <code className="font-mono text-xs">{r.table}</code> },
-        { key: 'status', header: 'Status', render: (r) => <span title={r.error}><Badge variant={STATUS_VARIANT[r.status]}>{r.status}</Badge>{r.error && <span className="ml-1 text-[11px] text-destructive">{r.error}</span>}</span> },
+        { key: 'status', header: 'Status', render: (r) => <span title={r.error}><Badge variant={STATUS_VARIANT[r.status]}>{r.status}</Badge>{r.error && <span className="ml-1 text-[12px] text-destructive">{r.error}</span>}</span> },
         { key: 'retrieved', header: 'Retrieved', className: 'text-right' },
         { key: 'created', header: labels.created ?? 'Created', className: 'text-right' },
         { key: 'updated', header: labels.updated ?? 'Updated', className: 'text-right' },
@@ -770,11 +770,11 @@ function ResultsStep({ plan, report, running, onRetry }: { plan: MigrationPlan; 
           { key: 'status', header: '', render: (l) => (l.status === 'failed' ? <XCircle className="size-4 text-destructive" /> : l.status === 'success' ? <CheckCircle2 className="size-4 text-success" /> : <span className="text-muted-foreground">–</span>) },
           { key: 'at', header: 'Time', render: (l) => new Date(l.at).toLocaleTimeString() },
           { key: 'table', header: 'Table' },
-          { key: 'sourceId', header: 'Source GUID', render: (l) => <code className="text-[11px]">{l.sourceId}</code> },
-          { key: 'targetId', header: 'Target GUID', render: (l) => <code className="text-[11px]">{l.targetId ?? ''}</code> },
+          { key: 'sourceId', header: 'Source GUID', render: (l) => <code className="text-[12px]">{l.sourceId}</code> },
+          { key: 'targetId', header: 'Target GUID', render: (l) => <code className="text-[12px]">{l.targetId ?? ''}</code> },
           { key: 'operation', header: 'Operation' },
           { key: 'statusText', header: 'Status', value: (l) => l.status, render: (l) => l.status },
-          { key: 'error', header: 'Error', render: (l) => (l.errorMessage ? <span className={cn('text-[11px]', l.status === 'failed' && 'text-destructive')}>{l.errorCode ? `${l.errorCode}: ` : ''}{l.errorMessage}</span> : l.lookupIssues?.length ? <span className="text-[11px] text-warning">{l.lookupIssues.length} lookup issue(s)</span> : '') },
+          { key: 'error', header: 'Error', render: (l) => (l.errorMessage ? <span className={cn('text-[12px]', l.status === 'failed' && 'text-destructive')}>{l.errorCode ? `${l.errorCode}: ` : ''}{l.errorMessage}</span> : l.lookupIssues?.length ? <span className="text-[12px] text-warning">{l.lookupIssues.length} lookup issue(s)</span> : '') },
         ]}
       />
     </div>

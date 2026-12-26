@@ -71,7 +71,7 @@ export function FormUnlockPanel({ compact }: FeatureProps) {
       <span className="mt-0.5 text-warning">{icon}</span>
       <span>
         <span className="block text-[13px] font-medium">{title}</span>
-        <span className="block text-[11px] text-muted-foreground">{desc}</span>
+        <span className="block text-[12px] text-muted-foreground">{desc}</span>
       </span>
     </label>
   );

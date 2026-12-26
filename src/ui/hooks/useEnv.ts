@@ -9,14 +9,24 @@ import { describeError } from '../../shared/dataverse/errors';
 export function useActiveEnv(): DataverseEnvironment | null {
   const envs = useAppStore((s) => s.environments);
   const id = useAppStore((s) => s.activeEnvId);
-  return useMemo(() => envs.find((e) => e.id === id) ?? null, [envs, id]);
+  const found = envs.find((e) => e.id === id) ?? null;
+  return useSame(found, found ? JSON.stringify({ ...found, lastUsedOn: undefined }) : '');
+}
+
+/** Keeps the earlier object while its key is the same, so that re-reading the list does not restart every tool. */
+function useSame<T>(value: T, key: string): T {
+  const kept = useRef({ key, value });
+  if (kept.current.key !== key) kept.current = { key, value };
+  return kept.current.value;
 }
 
 /** The shared DataverseClient for the active environment (centralised impersonation). */
 export function useClient(): DataverseClient | null {
   const env = useActiveEnv();
   const preferTabId = useAppStore((s) => s.preferTabId);
-  return useMemo(() => (env ? createClient(env, { preferTabId }) : null), [env, preferTabId]);
+  // What PPSC learns about an environment while it is open (app, organization) does not change how it is called.
+  const target = useSame(env, env ? JSON.stringify({ ...env, lastUsedOn: undefined, lastAppId: undefined, organizationId: undefined, uniqueName: undefined }) : '');
+  return useMemo(() => (target ? createClient(target, { preferTabId }) : null), [target, preferTabId]);
 }
 
 export function useActiveImpersonation(): ImpersonationContext | null {

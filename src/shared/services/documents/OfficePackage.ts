@@ -116,6 +116,13 @@ const isXml = (p: Part) => /\.(xml|rels)$/i.test(p.name);
 
 export type OfficeKind = 'word' | 'excel';
 
+/** The first XML file in a ZIP archive as text (Dataverse returns ribbon definitions this way). */
+export async function readZippedXml(bytes: Uint8Array): Promise<string> {
+  const part = readParts(bytes).find((p) => /\.xml$/i.test(p.name) && !p.name.startsWith('['));
+  if (!part) throw new Error('The archive has no XML file.');
+  return new TextDecoder().decode(await content(part));
+}
+
 export const OfficePackage = {
   kind(bytes: Uint8Array): OfficeKind {
     const names = readParts(bytes).map((p) => p.name.toLowerCase());

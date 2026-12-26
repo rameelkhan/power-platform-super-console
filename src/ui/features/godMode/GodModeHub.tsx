@@ -8,7 +8,7 @@ import {
   type GodLogEntry, type GodModeConfig, type GodOperation, type OpContext, type OpResult,
 } from '../../../shared/services/godMode/GodModeService';
 import { downloadBlob, downloadText } from '../../../shared/utils/browser';
-import { Badge, Button, Card, Checkbox, Input, Tabs } from '../../components/ui/primitives';
+import { Badge, Button, Card, Checkbox, Input, Tabs, tabPanel } from '../../components/ui/primitives';
 import { EmptyState, Notice, PanelHeader } from '../../components/common';
 import { EntityPicker } from '../../components/EnvironmentWidgets';
 import { useConfirm } from '../../components/Dialog';
@@ -123,13 +123,13 @@ export default function GodModeHub({ unlockPanel }: FeatureProps & { unlockPanel
     <div className="flex h-full min-h-0 flex-col">
       <PanelHeader icon={<Zap className="size-5" />} title={config.toolName} subtitle="GOD Mode unlocks the open form (all fields shown, optional and enabled). Further one-click and configurable Dataverse operations are on the other tabs; anything that changes data is previewed and confirmed first." />
       <div className="flex items-center gap-2 border-b border-border px-4 py-1">
-        <Tabs<Tab> value={tab} onChange={setTab} className="border-0" items={[
+        <Tabs<Tab> panelId="god-mode" value={tab} onChange={setTab} className="border-0" items={[
           { value: 'form', label: 'GOD Mode (unlock form)' }, { value: 'one-click', label: 'One click' }, { value: 'quick', label: 'Quick actions', count: config.favourites.length }, { value: 'advanced', label: 'Advanced' }, { value: 'log', label: 'Log', count: log.length },
         ]} />
         <label className="ml-auto flex items-center gap-1 text-xs text-muted-foreground">Tool name <Input value={config.toolName} onChange={(e) => save({ ...config, toolName: e.target.value.slice(0, 40) || DEFAULT_GOD_CONFIG.toolName })} className="h-7 w-36" aria-label="Tool display name" /></label>
       </div>
       {tab !== 'form' && tab !== 'log' && target}
-      <div className="min-h-0 flex-1 overflow-auto p-4">
+      <div className="min-h-0 flex-1 overflow-auto p-4" {...tabPanel('god-mode', tab)}>
         {batch && <div className="mb-2 text-xs text-muted-foreground">{batch}</div>}
         {tab === 'one-click' && (
           <div className="space-y-3">

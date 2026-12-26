@@ -73,11 +73,11 @@ export default function TableUserAccess({ params, openTool, compact }: FeaturePr
           <EmptyState title="Choose a table" message="See every user who can reach it — through a role or a team — and the privilege and access level they end up with." icon={<UserSearch className="size-8" />} />
         ) : (
           <table className="w-full text-[12px]">
-            <thead className="sticky top-0 z-10 bg-panel text-muted-foreground"><tr className="border-b border-border"><th className="px-3 py-1.5 text-left font-medium">User</th><th className="px-2 py-1.5 text-left font-medium">Through</th><VerbHeaders /></tr></thead>
+            <thead className="sticky top-0 z-10 bg-panel text-muted-foreground"><tr className="border-b border-border"><th scope="col" className="px-3 py-1.5 text-left font-medium">User</th><th scope="col" className="px-2 py-1.5 text-left font-medium">Through</th><VerbHeaders /></tr></thead>
             <tbody>
               {shown.slice(0, 1500).map((r) => (
                 <tr key={r.user.id} className="border-b border-border/50 align-top hover:bg-muted/30">
-                  <td className="px-3 py-1"><button className="font-medium text-primary hover:underline" title="Show this user’s roles and table permissions" onClick={() => openTool?.('user-security', { userId: r.user.id })}>{r.user.name}</button>{r.user.disabled && <Badge variant="secondary" className="ml-1">disabled</Badge>}<div className="text-[11px] text-muted-foreground">{r.user.email}{r.user.businessUnit ? ` · ${r.user.businessUnit}` : ''}</div></td>
+                  <td className="px-3 py-1"><button className="font-medium text-primary hover:underline" title="Show this user’s roles and table permissions" onClick={() => openTool?.('user-security', { userId: r.user.id })}>{r.user.name}</button>{r.user.disabled && <Badge variant="secondary" className="ml-1">disabled</Badge>}<div className="text-[12px] text-muted-foreground">{r.user.email}{r.user.businessUnit ? ` · ${r.user.businessUnit}` : ''}</div></td>
                   <td className="px-2 py-1"><div className="flex flex-wrap gap-1">{r.sources.map((s) => <Badge key={s} variant="outline">{s}</Badge>)}</div></td>
                   <VerbCells perms={r.perms} />
                 </tr>
@@ -90,7 +90,7 @@ export default function TableUserAccess({ params, openTool, compact }: FeaturePr
       {rows && (
         <div className="space-y-1 border-t border-border px-4 py-1.5">
           <DepthLegend />
-          <div className="text-[11px] text-muted-foreground">Users are matched to roles directly and through team membership; per privilege the highest level of all their roles is shown. Members of Entra group teams appear once they have signed in.</div>
+          <div className="text-[12px] text-muted-foreground">Users are matched to roles directly and through team membership; per privilege the highest level of all their roles is shown. Members of Entra group teams appear once they have signed in.</div>
         </div>
       )}
     </div>

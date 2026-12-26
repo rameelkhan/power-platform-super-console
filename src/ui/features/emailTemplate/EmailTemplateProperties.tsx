@@ -94,12 +94,12 @@ export default function EmailTemplateProperties({ params, compact }: FeatureProp
           <>
             {!!failed.length && <div className="p-3"><Notice tone="warning" title={`${failed.length} table(s) could not be read`}>{failed.slice(0, 20).join(', ')}{failed.length > 20 ? '…' : ''}</Notice></div>}
             <table className="w-full text-[12px]">
-              <thead className="sticky top-0 z-10 bg-panel text-left text-muted-foreground"><tr className="border-b border-border"><th className="px-3 py-1.5 font-medium">Table</th><th className="px-2 py-1.5 font-medium">Column</th><th className="px-2 py-1.5 font-medium">Column type</th><th className="px-2 py-1.5 font-medium">Placeholder</th><th className="px-2 py-1.5 font-medium">Placeholder type</th><th className="px-2 py-1.5 font-medium">Sample result</th></tr></thead>
+              <thead className="sticky top-0 z-10 bg-panel text-left text-muted-foreground"><tr className="border-b border-border"><th scope="col" className="px-3 py-1.5 font-medium">Table</th><th scope="col" className="px-2 py-1.5 font-medium">Column</th><th scope="col" className="px-2 py-1.5 font-medium">Column type</th><th scope="col" className="px-2 py-1.5 font-medium">Placeholder</th><th scope="col" className="px-2 py-1.5 font-medium">Placeholder type</th><th scope="col" className="px-2 py-1.5 font-medium">Sample result</th></tr></thead>
               <tbody>
                 {shown.slice(0, SHOW_LIMIT).map((r) => (
                   <tr key={`${r.table}.${r.column}`} className="border-b border-border/50 align-top hover:bg-muted/30">
-                    <td className="px-3 py-1 font-mono text-[11px] text-muted-foreground">{r.table}</td>
-                    <td className="px-2 py-1"><div className="font-medium">{r.displayName}</div><div className="font-mono text-[11px] text-muted-foreground">{r.column}</div></td>
+                    <td className="px-3 py-1 font-mono text-[12px] text-muted-foreground">{r.table}</td>
+                    <td className="px-2 py-1"><div className="font-medium">{r.displayName}</div><div className="font-mono text-[12px] text-muted-foreground">{r.column}</div></td>
                     <td className="px-2 py-1 text-muted-foreground">{r.type}</td>
                     <td className="px-2 py-1">
                       {r.variants.map((v) => (
@@ -120,7 +120,7 @@ export default function EmailTemplateProperties({ params, compact }: FeatureProp
           </>
         )}
       </div>
-      {rows && <div className="border-t border-border px-4 py-1.5 text-[11px] text-muted-foreground">Paste a placeholder into the subject or body of an email template. Sample results are illustrative; the real value comes from the record the email is about. Lookups, choices and owners use <code>/@name</code> for their label; dates offer <code>/@date</code> and <code>/@time</code>. Placeholders inside hyperlinks are not supported by Dataverse.</div>}
+      {rows && <div className="border-t border-border px-4 py-1.5 text-[12px] text-muted-foreground">Paste a placeholder into the subject or body of an email template. Sample results are illustrative; the real value comes from the record the email is about. Lookups, choices and owners use <code>/@name</code> for their label; dates offer <code>/@date</code> and <code>/@time</code>. Placeholders inside hyperlinks are not supported by Dataverse.</div>}
     </div>
   );
   if (compact) return body;

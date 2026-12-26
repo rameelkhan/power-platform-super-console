@@ -12,7 +12,7 @@ import { RecordService } from '../../../shared/services/RecordService';
 import { StorageKeys, StorageService } from '../../../shared/storage/StorageService';
 import { downloadBlob } from '../../../shared/utils/browser';
 import { newId } from '../../../shared/utils/guid';
-import { Badge, Button, Card, Checkbox, Field, Input, Select, Tabs, Textarea } from '../../components/ui/primitives';
+import { Badge, Button, Card, Checkbox, Field, Input, Select, Tabs, Textarea, tabPanel } from '../../components/ui/primitives';
 import { EmptyState, ErrorState, LoadingState, Notice, PanelHeader } from '../../components/common';
 import { useConfirm } from '../../components/Dialog';
 import { cn } from '../../lib/cn';
@@ -115,7 +115,7 @@ function FileGenerator({ entity, recordId, compact }: { entity: string; recordId
                     <Checkbox checked={columns.has(c.LogicalName)} onChange={(v) => toggle(c.LogicalName, v)} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13px]">{c.DisplayName?.UserLocalizedLabel?.Label ?? c.LogicalName}</span>
-                      <span className="block truncate font-mono text-[11px] text-muted-foreground">{c.LogicalName}{c.MaxSizeInKB ? ` · max ${c.MaxSizeInKB} KB` : ''}</span>
+                      <span className="block truncate font-mono text-[12px] text-muted-foreground">{c.LogicalName}{c.MaxSizeInKB ? ` · max ${c.MaxSizeInKB} KB` : ''}</span>
                     </span>
                     {err && <Badge variant="warning" title={err}>too large</Badge>}
                     {res && (res.ok ? <Badge variant="success">uploaded</Badge> : <Badge variant="destructive" title={res.error}>{res.skipped ? 'skipped' : 'failed'}</Badge>)}
@@ -252,9 +252,10 @@ export default function FormDataFiller({ compact }: FeatureProps) {
     <div className="flex h-full min-h-0 flex-col">
       {!compact && <PanelHeader icon={<Wand2 className="size-5" />} title="Form Data Filler" subtitle="Populate the open form with realistic test data, templates and generated PDF/TXT files." actions={<Button size="sm" variant="outline" onClick={() => void detect()}><RefreshCw /> Re-detect fields</Button>} />}
       <div className={cn('flex items-end gap-2', compact ? 'px-2 pt-1' : 'px-4 pt-2')}>
-        <Tabs className="flex-1" value={tab} onChange={setTab} items={[{ value: 'fields', label: 'Form fields' }, { value: 'files', label: compact ? 'Files (PDF/TXT)' : 'Dummy files (PDF / TXT)' }]} />
+        <Tabs panelId="form-filler" className="flex-1" value={tab} onChange={setTab} items={[{ value: 'fields', label: 'Form fields' }, { value: 'files', label: compact ? 'Files (PDF/TXT)' : 'Dummy files (PDF / TXT)' }]} />
         {compact && <Button size="iconSm" variant="ghost" title="Re-detect fields" onClick={() => void detect()}><RefreshCw /></Button>}
       </div>
+      <div className="contents" {...tabPanel('form-filler', tab)}>
       {loading ? <LoadingState label="Detecting form fields…" /> : error ? <ErrorState error={error} onRetry={() => void detect()} /> : !form ? <EmptyState title="Open a record form in the CRM tab" /> : tab === 'files' ? <FileGenerator entity={form.entityName} recordId={form.recordId} compact={compact} /> : (
         <>
           <div className={cn('flex flex-wrap items-center border-b border-border text-[13px]', compact ? 'gap-2 px-2 py-1.5' : 'gap-3 px-4 py-2')}>
@@ -285,7 +286,7 @@ export default function FormDataFiller({ compact }: FeatureProps) {
           </div>
           <div className="min-h-0 flex-1 overflow-auto">
             <table className="w-full text-[13px]">
-              <thead className="sticky top-0 bg-panel text-left text-xs text-muted-foreground"><tr className="border-b border-border"><th className="w-8 px-3" /><th className="px-2 py-1.5">Field</th>{!compact && <th className="px-2">Type</th>}{!compact && <th className="px-2">Current</th>}<th className="px-2">{compact ? 'Preview' : 'Generated preview'}</th></tr></thead>
+              <thead className="sticky top-0 bg-panel text-left text-xs text-muted-foreground"><tr className="border-b border-border"><th scope="col" className="w-8 px-3" /><th scope="col" className="px-2 py-1.5">Field</th>{!compact && <th scope="col" className="px-2">Type</th>}{!compact && <th scope="col" className="px-2">Current</th>}<th scope="col" className="px-2">{compact ? 'Preview' : 'Generated preview'}</th></tr></thead>
               <tbody>
                 {eligible.map((f) => {
                   const g = generated[f.name];
@@ -293,7 +294,7 @@ export default function FormDataFiller({ compact }: FeatureProps) {
                   return (
                     <tr key={f.name} className={cn('border-b border-border/50', blocked && 'opacity-50')}>
                       <td className="px-3"><Checkbox checked={selected.has(f.name)} disabled={blocked} onChange={(v) => { const s = new Set(selected); if (v) s.add(f.name); else s.delete(f.name); setSelected(s); }} /></td>
-                      <td className="px-2 py-1"><div>{f.label}</div><code className="font-mono text-[11px] text-violet">{f.name}</code>{f.requiredLevel === 'required' && <Badge variant="destructive" className="ml-1">required</Badge>}{blocked && <Badge variant="secondary" className="ml-1">{f.disabled ? 'read-only' : 'no privilege'}</Badge>}</td>
+                      <td className="px-2 py-1"><div>{f.label}</div><code className="font-mono text-[12px] text-violet">{f.name}</code>{f.requiredLevel === 'required' && <Badge variant="destructive" className="ml-1">required</Badge>}{blocked && <Badge variant="secondary" className="ml-1">{f.disabled ? 'read-only' : 'no privilege'}</Badge>}</td>
                       {!compact && <td className="px-2"><Badge variant="outline">{f.type}{f.format ? `/${f.format}` : ''}</Badge></td>}
                       {!compact && <td className="max-w-[220px] truncate px-2 text-xs text-muted-foreground">{f.text ?? (f.value === null ? '—' : typeof f.value === 'object' ? JSON.stringify(f.value) : String(f.value))}</td>}
                       <td className="px-2 text-xs">{g ? (g.skipped ? <span className="text-warning">{g.skipped}</span> : <span className="text-success">{g.display}</span>) : ''}</td>
@@ -306,6 +307,7 @@ export default function FormDataFiller({ compact }: FeatureProps) {
           {!compact && <Notice tone="info" className="m-2 text-xs">Values are set on the open form with the Client API (setValue) only — nothing is saved until you save the record. Field security, business rules and server validation still apply.</Notice>}
         </>
       )}
+      </div>
     </div>
   );
 }

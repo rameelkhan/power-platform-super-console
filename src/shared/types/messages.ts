@@ -6,13 +6,37 @@ export type PageOperation =
   | 'getContext'
   | 'getFormSnapshot'
   | 'getFormFields'
+  | 'getFormMap'
+  | 'getSelectedRows'
+  | 'getCommandBar'
   | 'setFieldValues'
   | 'clearFields'
   | 'toggleLogicalNames'
   | 'getLogicalNameState'
   | 'getFormStructure'
   | 'godMode'
-  | 'godModeState';
+  | 'godModeState'
+  | 'tweaks'
+  | 'jumpToField'
+  | 'railState';
+
+/** What the in-page rail shows. Field names and labels only, never values. */
+export interface RailState {
+  hasForm: boolean;
+  entityName?: string;
+  recordId?: string;
+  userName?: string;
+  orgName?: string;
+  version?: string;
+  dirty: { name: string; label: string; control?: string }[];
+  /** How long the page needed to answer; the rail asks a slow page less often. */
+  ms?: number;
+  /** Name of the user PPSC acts as in this environment. */
+  impersonating?: string;
+}
+
+/** A tool the rail asked the side panel of a window to open. */
+export interface PanelRequest { tool: string; tabId?: number; windowId: number; at: number }
 
 export type BackgroundMessage =
   | { type: 'dv.fetch'; envUrl: string; request: TransportRequest; preferTabId?: number; authStrategy?: 'browser-session' | 'entra-pkce' | 'temp-connection'; envId?: string }
@@ -35,6 +59,8 @@ export type BackgroundMessage =
   | { type: 'conn.poll'; id: string }
   | { type: 'conn.clear'; id?: string }
   | { type: 'content.detected'; url: string }
+  | { type: 'rail.state' }
+  | { type: 'rail.open'; tool?: string }
   | { type: 'ping' };
 
 export type ContentMessage =

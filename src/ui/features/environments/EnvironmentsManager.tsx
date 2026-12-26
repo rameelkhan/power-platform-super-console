@@ -22,7 +22,7 @@ function BannerPreview({ origin, env, banner }: { origin: string; env?: Partial<
   let m: ReturnType<typeof bannerModel> = null;
   try { m = bannerModel(origin, env ? [{ ...(env as DataverseEnvironment), id: normalizeOrigin(origin) }] : [], { ...banner, enabled: true }); } catch { /* invalid url while typing */ }
   if (!m) return null;
-  return <div className="flex h-5 items-center justify-center rounded text-[11px] font-semibold uppercase tracking-wide" style={{ background: m.color, color: m.textColor }} aria-label="Banner preview">{m.text}</div>;
+  return <div className="flex h-5 items-center justify-center rounded text-[12px] font-semibold uppercase tracking-wide" style={{ background: m.color, color: m.textColor }} aria-label="Banner preview">{m.text}</div>;
 }
 
 function EnvForm({ initial, onDone }: { initial?: DataverseEnvironment; onDone: () => void }) {

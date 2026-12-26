@@ -3,13 +3,17 @@ import { ArrowLeft, Check, CircleHelp, Copy, Database, Eraser, ExternalLink, Fin
 import { useAppStore } from '../../ui/state/appStore';
 import { useActiveEnv, useActiveImpersonation } from '../../ui/hooks/useEnv';
 import { FEATURES, FEATURE_MAP } from '../../ui/features/registry';
-import { useGodMode } from '../../ui/features/godMode/GodMode';
+import { useQuickToggles } from '../../ui/features/quickToggles/useQuickToggles';
+import { QUICK_TOGGLES } from '../../shared/services/quickToggles';
+import { contextTools, targetParams } from '../../ui/layout/contextTools';
+import { EnvironmentService } from '../../shared/services/EnvironmentService';
+import { usePageFollow, usePanelRequests } from './usePageFollow';
 import { NavigationService } from '../../shared/services/NavigationService';
 import { copyToClipboard } from '../../shared/utils/browser';
 import { Badge, Button, Kbd } from '../../ui/components/ui/primitives';
 import { ContextChip, EnvironmentSelector, EnvTypeBadge, ImpersonationBanner, ProductionBanner } from '../../ui/components/EnvironmentWidgets';
-import { EmptyState, LoadingState } from '../../ui/components/common';
-import { useLogicalNameToggle } from '../../ui/features/logicalNames/LogicalNameDisplayMode';
+import { EmptyState, LoadingState, SearchInput } from '../../ui/components/common';
+import { matchesQuery } from '../../shared/utils/search';
 import { cn } from '../../ui/lib/cn';
 import { DEFAULT_POPUP_FAVORITES } from '../../shared/types/settings';
 import { HELP_GUIDE_URL } from '../../shared/utils/url';
@@ -47,7 +51,10 @@ export function reorder(list: string[], id: string, targetId: string | null): st
   return [...without.slice(0, i), id, ...without.slice(i)];
 }
 
-export function PopupApp({ detached = false }: { detached?: boolean }) {
+interface OpenPanel { id: string; params?: Record<string, string>; key: number }
+
+/** The quick surface of PPSC. `detached` = resizable window, `docked` = browser side panel, otherwise the toolbar popup. */
+export function PopupApp({ detached = false, docked = false }: { detached?: boolean; docked?: boolean }) {
   const env = useActiveEnv();
   const imp = useActiveImpersonation();
   const ctx = useAppStore((s) => s.pageContext);
@@ -58,23 +65,43 @@ export function PopupApp({ detached = false }: { detached?: boolean }) {
   const notify = useAppStore((s) => s.notify);
   const identity = useAppStore((s) => (env ? s.identities[env.id] : undefined));
   const loadIdentity = useAppStore((s) => s.loadIdentity);
-  const [panel, setPanel] = React.useState<string | null>(null);
+  const [open, setOpen] = React.useState<OpenPanel | null>(null);
+  const panel = open?.id ?? null;
+  const recentIds = useAppStore((s) => s.recentTools);
+  const toolOpened = useAppStore((s) => s.toolOpened);
+  const setPanel = React.useCallback((id: string | null, params?: Record<string, string>) => {
+    if (id) toolOpened(id);
+    setOpen(id ? { id, params, key: Date.now() } : null);
+  }, [toolOpened]);
+  const { moved, adopt } = usePageFollow(docked, !!open);
+  /** A tool the rail asked for, while PPSC still reads which page it is for. */
+  const [opening, setOpening] = React.useState<string | null>(null);
+  usePanelRequests(docked, (r) => { setOpening(r.tool); void adopt(r.tabId).finally(() => { setOpening(null); openTool(r.tool); }); });
+  const [filter, setFilter] = React.useState('');
   const [customize, setCustomize] = React.useState(false);
-  const ln = useLogicalNameToggle();
-  const god = useGodMode();
+  const toggles = useQuickToggles();
+  const toggleTile = (id: 'logicalNames' | 'godMode') => async () => { await toggles.set(id, !toggles.state?.[id]); };
 
   React.useEffect(() => {
     if (env) void loadIdentity(env.id);
   }, [env, loadIdentity]);
 
   const openConsole = async (tool?: string, params?: Record<string, string>) => {
+    // The panel's environment is its own; the console starts in the one the user is looking at.
+    if (docked && env) await EnvironmentService.setActive(env.id);
     await NavigationService.openConsole(tool, params);
-    if (!detached) window.close();
+    if (!detached && !docked) window.close();
+  };
+
+  /** From inside a tool: stay in the side panel when the next tool fits there. */
+  const openTool = (id: string, params?: Record<string, string>) => {
+    if (docked && FEATURE_MAP.get(id)?.popup) setPanel(id, params);
+    else void openConsole(id, params);
   };
 
   const popOut = async () => {
     await sendBackground({ type: 'window.openDetached', tabId: ctx?.tabId && ctx.tabId > 0 ? ctx.tabId : await resolveTargetTabId() });
-    window.close();
+    if (!docked) window.close();
   };
 
   const refreshAll = async () => {
@@ -96,11 +123,11 @@ export function PopupApp({ detached = false }: { detached?: boolean }) {
     { id: 'all-ids', label: 'All IDs', icon: Hash, panel: 'copy-id', needs: 'env' },
     { id: 'open-record', label: 'Open Record by ID', icon: FileSearch, panel: 'open-record', needs: 'env' },
     { id: 'open-list', label: 'Open List', icon: List, panel: 'open-list', needs: 'env' },
-    { id: 'toggle-ln', label: 'Logical Names (Toggle)', icon: Languages, run: () => ln.toggle(), needs: 'crm', active: !!ln.enabled, busy: ln.busy },
+    { id: 'toggle-ln', label: 'Logical Names (Toggle)', icon: Languages, run: toggleTile('logicalNames'), needs: 'crm', active: !!toggles.state?.logicalNames, busy: toggles.busy === 'logicalNames' },
     { id: 'all-attributes', label: 'All Attributes', icon: Database, panel: 'all-attributes', needs: 'record' },
     { id: 'form-inspector', label: 'Form Inspector', icon: ScanSearch, panel: 'form-inspector', needs: 'crm' },
     // One click in the popup: all three options (show all, make optional, enable all). Click again to restore. The full console keeps the option panel.
-    { id: 'god-mode', label: 'GOD Mode', icon: Zap, run: () => god.apply(!god.enabled), needs: 'crm', active: !!god.enabled, busy: god.busy },
+    { id: 'god-mode', label: 'GOD Mode', icon: Zap, run: toggleTile('godMode'), needs: 'crm', active: !!toggles.state?.godMode, busy: toggles.busy === 'godMode' },
     { id: 'access-checker', label: 'Access Checker', icon: ShieldCheck, panel: 'access-checker', needs: 'env' },
     { id: 'env-vars', label: 'Environment Variables', icon: Variable, panel: 'env-vars', needs: 'env' },
     { id: 'plugin-traces', label: 'Plugin Trace Logs', icon: Bug, panel: 'plugin-traces', needs: 'env' },
@@ -120,7 +147,7 @@ export function PopupApp({ detached = false }: { detached?: boolean }) {
     actions.push(
       f.popup
         ? { id: f.id, label: f.title, icon: f.icon, panel: f.id, needs: 'env' }
-        : { id: f.id, label: f.title, icon: f.icon, external: true, run: () => openConsole(f.id, onRecord && ctx ? { entity: ctx.entityName!, id: ctx.recordId! } : undefined) },
+        : { id: f.id, label: f.title, icon: f.icon, external: true, run: () => openConsole(f.id, onRecord && f.id !== 'sql-query' ? targetParams(f.id, ctx?.entityName, ctx?.recordId) : undefined) },
     );
   }
   const byId = new Map(actions.map((a) => [a.id, a]));
@@ -132,6 +159,8 @@ export function PopupApp({ detached = false }: { detached?: boolean }) {
   // "All tools" is always alphabetical.
   // "All tools (including Favourites)": every tool, alphabetically; favourites also stay in their own section above.
   const others = [...actions].sort((x, y) => byLabel(x.id, y.id));
+  const found = filter.trim() ? others.filter((a) => { const f = FEATURE_MAP.get(a.panel ?? a.id); return matchesQuery(filter, a.label, f?.title, f?.description, f?.category, ...(f?.keywords ?? [])); })
+    .sort((x, y) => Number(matchesQuery(filter, y.label)) - Number(matchesQuery(filter, x.label))) : [];
   const saveFavorites = (list: string[]) => void updateSettings({ popupFavorites: list, popupFavoritesCustomized: true });
 
   const met = (need: Need | undefined, c = ctx) => {
@@ -143,16 +172,17 @@ export function PopupApp({ detached = false }: { detached?: boolean }) {
   };
 
   /** Tiles are never locked: if the context is missing, re-detect once, then explain. */
-  const activate = async (a: QuickAction) => {
+  const activate = async (a: QuickAction, params?: Record<string, string>) => {
     if (customize || a.busy) return;
     let c = ctx;
     if (!met(a.needs, c)) c = await refresh(await resolveTargetTabId());
     if (!met(a.needs, c)) return notify({ tone: 'warning', title: a.label, message: NEED_MESSAGE[a.needs!] });
-    if (a.panel) setPanel(a.panel);
+    if (a.panel) setPanel(a.panel, params);
+    else if (a.external && params) await openConsole(a.id, params);
     else await a.run?.();
   };
 
-  const renderTile = (a: QuickAction) => {
+  const renderTile = (a: QuickAction, params?: Record<string, string>) => {
     const ok = met(a.needs);
     const isFav = favorites.includes(a.id);
     return (
@@ -161,12 +191,12 @@ export function PopupApp({ detached = false }: { detached?: boolean }) {
         className="group relative"
       >
         <button
-          onClick={() => void activate(a)}
+          onClick={() => void activate(a, params)}
           title={ok ? a.label : `${a.label}: ${NEED_MESSAGE[a.needs!]}`}
-          aria-label={a.label}
+          aria-label={a.active ? `${a.label}, on` : a.label}
           tabIndex={customize ? -1 : 0}
           className={cn(
-            'relative flex h-[72px] w-full flex-col items-center justify-center gap-2 rounded-md border border-border bg-panel px-2 text-center text-[12px] leading-tight text-foreground transition-[color,background-color,border-color,transform] hover:bg-secondary active:scale-[0.98]',
+            'ppsc-tile relative flex h-[72px] w-full flex-col items-center justify-center gap-2 rounded-md border border-border bg-panel px-2 text-center text-[12px] leading-tight text-foreground transition-[color,background-color,border-color,transform] hover:bg-secondary active:scale-[0.98]',
             !ok && !customize && 'text-muted-foreground',
             a.active && 'border-primary/40 bg-primary/5',
             customize && 'pointer-events-none',
@@ -174,7 +204,7 @@ export function PopupApp({ detached = false }: { detached?: boolean }) {
         >
           <a.icon className={cn('size-4', a.active ? 'text-primary' : 'text-muted-foreground')} />
           {a.label}
-          {a.active && <span className="absolute right-2 top-2 font-mono text-[10px] leading-none text-primary">on</span>}
+          {a.active && <span className="absolute right-2 top-2 font-mono text-[12px] leading-none text-primary">on</span>}
           {a.external && <ExternalLink className="absolute bottom-2 right-2 size-3 text-muted-foreground" aria-label="opens in console" />}
         </button>
         {customize && (
@@ -195,6 +225,9 @@ export function PopupApp({ detached = false }: { detached?: boolean }) {
     );
   };
 
+  const page = contextTools(ctx, env?.id);
+  const pageTiles = page ? page.tools.filter((id) => byId.has(id)).slice(0, 6) : [];
+  const recent = recentIds.filter((id) => FEATURE_MAP.has(id)).slice(0, 5);
   const Panel = panel ? FEATURE_MAP.get(panel)?.component : null;
   const authName = identity && !('error' in identity) ? identity.fullName ?? identity.userId : undefined;
 
@@ -202,6 +235,7 @@ export function PopupApp({ detached = false }: { detached?: boolean }) {
 
   return (
     <div className="flex h-full flex-col">
+      {docked && env && <div aria-hidden className="h-1 shrink-0" style={{ background: env.color }} />}
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-sidebar px-3">
         <img src="icons/icon32.png" alt="" className="size-6 rounded-sm" />
         <div className="flex min-w-0 items-baseline gap-2">
@@ -212,7 +246,7 @@ export function PopupApp({ detached = false }: { detached?: boolean }) {
           <Button size="iconSm" variant="ghost" title="Help guide (opens in a new tab)" aria-label="Help guide" onClick={() => void sendBackground({ type: 'navigate', url: HELP_GUIDE_URL, newTab: true })}><CircleHelp /></Button>
           <Button size="iconSm" variant="ghost" title="Refresh context and identity" onClick={() => void refreshAll()}><RefreshCw className={cn(loading && 'animate-spin')} /></Button>
           <Button size="iconSm" variant="ghost" title="Connection diagnostics" onClick={() => setPanel('diagnostics')}><Stethoscope /></Button>
-          {!detached && <Button size="iconSm" variant="ghost" title="Pop out into a resizable window" onClick={() => void popOut()}><PictureInPicture2 /></Button>}
+          {!detached && !docked && <Button size="iconSm" variant="ghost" title="Pop out into a resizable window" onClick={() => void popOut()}><PictureInPicture2 /></Button>}
           <Button size="iconSm" variant="ghost" title="Toggle theme" onClick={() => void updateSettings({ theme: settings.theme === 'dark' ? 'light' : 'dark' })}>{settings.theme === 'dark' ? <Sun /> : <Moon />}</Button>
         </div>
       </header>
@@ -222,16 +256,22 @@ export function PopupApp({ detached = false }: { detached?: boolean }) {
       <ImpersonationBanner compact />
       <ProductionBanner compact />
 
-      {panel && Panel ? (
+      {opening ? <LoadingState label={`Opening ${FEATURE_MAP.get(opening)?.title ?? 'the tool'}…`} className="flex-1" /> : panel && Panel ? (
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-2">
             <Button size="xs" variant="ghost" onClick={() => setPanel(null)}><ArrowLeft /> Back</Button>
             <span className="truncate text-[13px] font-medium">{FEATURE_MAP.get(panel)?.title}</span>
-            <Button size="xs" variant="ghost" className="ml-auto" onClick={() => void openConsole(panel, onRecord && ctx ? { entity: ctx.entityName!, id: ctx.recordId! } : undefined)}><ExternalLink /> Open in console</Button>
+            <Button size="xs" variant="ghost" className="ml-auto" onClick={() => void openConsole(panel, open?.params ?? (onRecord ? targetParams(panel, ctx?.entityName, ctx?.recordId) : undefined))}><ExternalLink /> Open in console</Button>
           </div>
-          <div className="min-h-0 flex-1 overflow-auto">
+          {moved && (
+            <div role="status" className="flex items-center gap-2 border-b border-border bg-secondary px-3 py-2 text-[12px]">
+              <span className="min-w-0 flex-1">You moved to another page. This tool still works on {ctx?.entityName ? <b className="font-medium">{ctx.entityName}</b> : 'the earlier page'}{env ? ` in ${env.name}` : ''}.</span>
+              <Button size="xs" variant="outline" onClick={() => void adopt().then(() => setPanel(panel))}>Use this page</Button>
+            </div>
+          )}
+          <div className="min-h-0 flex-1 overflow-auto" key={open?.key}>
             <React.Suspense fallback={<LoadingState />}>
-              <Panel compact openTool={(id, params) => void openConsole(id, params)} />
+              <Panel compact params={open?.params} openTool={openTool} />
             </React.Suspense>
           </div>
         </div>
@@ -275,6 +315,52 @@ export function PopupApp({ detached = false }: { detached?: boolean }) {
             )}
           </section>
 
+          <div role="search">
+            <SearchInput value={filter} onChange={setFilter} placeholder="Filter tools" onEnter={() => { if (found[0]) void activate(found[0]); }} />
+          </div>
+
+          {filter.trim() ? (
+            <section className="space-y-2" aria-label="Matching tools">
+              <div role="status" className={cn('flex h-6 items-center', sectionLabel)}>{found.length ? `${found.length} tool${found.length === 1 ? '' : 's'}` : 'No tool found'}</div>
+              {found.length ? <div className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-2">{found.map((a) => renderTile(a))}</div> : <p className="text-[12px] text-muted-foreground">Try another word, for example “audit”, “role” or “column”.</p>}
+            </section>
+          ) : <>
+          {toggles.ready && (
+            <section className="space-y-2" aria-label="Quick toggles">
+              <div className="flex h-6 items-center justify-between">
+                <span className={sectionLabel}>Quick toggles</span>
+                {!!toggles.active.length && <Button size="xs" variant="ghost" disabled={!!toggles.busy} onClick={() => void toggles.allOff()}>Turn all off ({toggles.active.length})</Button>}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {QUICK_TOGGLES.map((t) => {
+                  const on = !!toggles.state?.[t.id];
+                  const blocked = t.needsForm && !on && !toggles.state?.hasForm;
+                  return (
+                    <Button key={t.id} size="xs" variant={on ? 'default' : 'outline'} aria-pressed={on} disabled={blocked || !!toggles.busy} title={blocked ? 'Open a record first' : t.hint} onClick={() => void toggles.set(t.id, !on)}>
+                      {on && <Check aria-hidden />}{t.label}
+                    </Button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {page && !!pageTiles.length && (
+            <section className="space-y-2" aria-label={page.title}>
+              <div className={cn('flex h-6 items-center', sectionLabel)}>{page.title}</div>
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-2">{pageTiles.map((id) => renderTile(byId.get(id)!, targetParams(id, page.entity, page.id)))}</div>
+            </section>
+          )}
+
+          {!!recent.length && (
+            <section className="space-y-2" aria-label="Recent tools">
+              <div className={cn('flex h-6 items-center', sectionLabel)}>Recent</div>
+              <div className="flex flex-wrap gap-2">
+                {recent.map((id) => { const f = FEATURE_MAP.get(id)!; return <Button key={id} size="xs" variant="outline" onClick={() => { const a = byId.get(id); if (a) void activate(a); else if (f.popup) setPanel(id); else void openConsole(id); }}><f.icon /> {f.title}</Button>; })}
+              </div>
+            </section>
+          )}
+
           <section className="space-y-2">
             <div className="flex h-6 items-center justify-between">
               <span className={sectionLabel}>Favourites</span>
@@ -296,7 +382,9 @@ export function PopupApp({ detached = false }: { detached?: boolean }) {
             </div>
           </section>
 
-          <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 pb-1 text-[11px] text-muted-foreground">
+          </>}
+
+          <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 pb-1 text-[12px] text-muted-foreground">
             <span className="flex items-center gap-1"><Kbd>Ctrl</Kbd><Kbd>Shift</Kbd><Kbd>P</Kbd> Console</span>
             <span className="flex items-center gap-1"><Kbd>Alt</Kbd><Kbd>Shift</Kbd><Kbd>C</Kbd> Copy ID</span>
             <span className="flex items-center gap-1"><Kbd>Alt</Kbd><Kbd>Shift</Kbd><Kbd>L</Kbd> Logical names</span>

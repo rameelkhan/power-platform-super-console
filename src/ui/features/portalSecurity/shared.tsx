@@ -62,7 +62,7 @@ export function ScopeBadge({ p }: { p: PagesPermission }) {
   return <Badge variant="outline" title={p.scope === 'Unknown' ? 'Scope not recognised' : SCOPE_HELP[p.scope]}>{p.scope}</Badge>;
 }
 
-export const PageVerbHeaders = () => <>{PAGE_VERBS.map((v) => <th key={v} className="px-2 py-1.5 text-center font-medium">{PAGE_VERB_LABEL[v]}</th>)}</>;
+export const PageVerbHeaders = () => <>{PAGE_VERBS.map((v) => <th scope="col" key={v} className="px-2 py-1.5 text-center font-medium">{PAGE_VERB_LABEL[v]}</th>)}</>;
 export const PageVerbCells = ({ p }: { p: PagesPermission }) => <>{PAGE_VERBS.map((v) => <td key={v} className="px-2 py-1 text-center">{p.verbs[v] ? <span className="text-success" aria-label="allowed">●</span> : <span className="text-muted-foreground/40" aria-label="not allowed">—</span>}</td>)}</>;
 
 /** Rows for CSV / JSON. */

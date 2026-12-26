@@ -15,7 +15,7 @@ import { cn } from '../../lib/cn';
 const METHOD_COLORS: Record<string, string> = { GET: 'text-success', POST: 'text-warning', PATCH: 'text-accent', PUT: 'text-violet', DELETE: 'text-destructive' };
 
 export function MethodTag({ m }: { m: string }) {
-  return <span className={cn('w-12 shrink-0 font-mono text-[10px] font-bold', METHOD_COLORS[m])}>{m}</span>;
+  return <span className={cn('w-12 shrink-0 font-mono text-[12px] font-bold', METHOD_COLORS[m])}>{m}</span>;
 }
 
 function Menu({ items }: { items: { label: string; icon?: React.ReactNode; onSelect: () => void; danger?: boolean }[] }) {
@@ -100,10 +100,12 @@ export function CollectionsPanel({ collections, activeRequestId, onOpen, onChang
 
   const renderFolder = (c: ApiCollection, f: ApiFolder, depth: number): React.ReactNode => (
     <div key={f.id}>
-      <div className="group flex cursor-pointer items-center gap-1 rounded py-0.5 pr-1 text-[12px] hover:bg-secondary/60" style={{ paddingLeft: depth * 12 + 2 }} onClick={() => toggle(f.id)} title={f.description}>
-        {open.has(f.id) ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
-        <Folder className="size-3.5 text-warning" />
-        <span className="min-w-0 flex-1 truncate">{f.name}</span>
+      <div className="group flex cursor-pointer items-center gap-1 rounded py-0.5 pr-1 text-[12px] hover:bg-secondary/60" style={{ paddingLeft: depth * 12 + 2 }} title={f.description}>
+        <button type="button" aria-expanded={open.has(f.id)} onClick={() => toggle(f.id)} className="flex min-w-0 flex-1 items-center gap-1 text-left">
+          {open.has(f.id) ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
+          <Folder className="size-3.5 text-warning" />
+          <span className="min-w-0 flex-1 truncate">{f.name}</span>
+        </button>
         <Menu
           items={[
             { label: 'New sub-folder', icon: <FolderPlus className="size-3" />, onSelect: () => setPrompt({ title: 'New folder', value: '', onOk: async (v) => { await CollectionService.addFolder(c.id, f.id, v); onChanged(); } }) },
@@ -116,7 +118,7 @@ export function CollectionsPanel({ collections, activeRequestId, onOpen, onChang
         <>
           {f.folders.map((sf) => renderFolder(c, sf, depth + 1))}
           {renderRequests(c, f.requests, depth + 1)}
-          {!f.folders.length && !f.requests.length && <div className="py-0.5 text-[11px] italic text-muted-foreground" style={{ paddingLeft: (depth + 1) * 12 + 6 }}>empty</div>}
+          {!f.folders.length && !f.requests.length && <div className="py-0.5 text-[12px] italic text-muted-foreground" style={{ paddingLeft: (depth + 1) * 12 + 6 }}>empty</div>}
         </>
       )}
     </div>
@@ -133,10 +135,12 @@ export function CollectionsPanel({ collections, activeRequestId, onOpen, onChang
         {!collections.length && <div className="p-2 text-xs text-muted-foreground">No collections. Create one or import a Postman collection.</div>}
         {collections.map((c) => (
           <div key={c.id} className="mb-1">
-            <div className="group flex cursor-pointer items-center gap-1 rounded py-0.5 pr-1 text-[12px] font-medium hover:bg-secondary/60" onClick={() => toggle(c.id)} title={c.description}>
-              {open.has(c.id) ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
-              <span className="min-w-0 flex-1 truncate">{c.name}</span>
-              {c.importWarnings?.length ? <Badge variant="warning" title="Import warnings" onClick={(e) => { e.stopPropagation(); setWarnings({ name: c.name, list: c.importWarnings! }); }}>{c.importWarnings.length}</Badge> : null}
+            <div className="group flex cursor-pointer items-center gap-1 rounded py-0.5 pr-1 text-[12px] font-medium hover:bg-secondary/60" title={c.description}>
+              <button type="button" aria-expanded={open.has(c.id)} onClick={() => toggle(c.id)} className="flex min-w-0 flex-1 items-center gap-1 text-left">
+                {open.has(c.id) ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
+                <span className="min-w-0 flex-1 truncate">{c.name}</span>
+              </button>
+              {c.importWarnings?.length ? <button type="button" aria-label={`${c.importWarnings.length} import warning(s) for ${c.name}`} onClick={() => setWarnings({ name: c.name, list: c.importWarnings! })}><Badge variant="warning">{c.importWarnings.length}</Badge></button> : null}
               <Menu
                 items={[
                   { label: 'New folder', icon: <FolderPlus className="size-3" />, onSelect: () => setPrompt({ title: 'New folder', value: '', onOk: async (v) => { await CollectionService.addFolder(c.id, c.id, v); onChanged(); } }) },

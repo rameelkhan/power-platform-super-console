@@ -5,7 +5,7 @@ import { useAppStore } from '../../state/appStore';
 import { useActiveEnv, useClient } from '../../hooks/useEnv';
 import { SecurityRoleService, countPlan, type ApplyOutcome, type AssignmentPlan, type PlanAction, type Principal, type PrincipalKind, type RoleInfo } from '../../../shared/services/security/SecurityRoleService';
 import { ExportService } from '../../../shared/services/ExportService';
-import { Badge, Button, Card, Checkbox, Tabs } from '../../components/ui/primitives';
+import { Badge, Button, Card, Checkbox, Tabs, tabPanel } from '../../components/ui/primitives';
 import { EmptyState, ErrorState, Notice, PanelHeader } from '../../components/common';
 import { PrincipalPicker, RolePicker } from './shared';
 
@@ -99,7 +99,8 @@ export default function RoleAssignment({ compact }: FeatureProps) {
         </Card>
         <Card className="space-y-3 p-3">
           <div className="text-[13px] font-semibold">2 · Which roles?</div>
-          <Tabs value={mode} onChange={(v) => { setMode(v as SourceMode); setSource([]); reset(); }} className="border-0" items={[{ value: 'pick', label: 'Pick roles' }, { value: 'clone-user', label: 'Clone from a user' }, { value: 'clone-team', label: 'Clone from a team' }]} />
+          <Tabs panelId="role-source" value={mode} onChange={(v) => { setMode(v as SourceMode); setSource([]); reset(); }} className="border-0" items={[{ value: 'pick', label: 'Pick roles' }, { value: 'clone-user', label: 'Clone from a user' }, { value: 'clone-team', label: 'Clone from a team' }]} />
+          <div className="space-y-3" {...tabPanel('role-source', mode)}>
           {mode === 'pick' ? (
             <RolePicker client={client} value={picked} onChange={(v) => { setPicked(v); reset(); }} label="Security roles to assign" />
           ) : (
@@ -119,6 +120,7 @@ export default function RoleAssignment({ compact }: FeatureProps) {
               )}
             </>
           )}
+          </div>
         </Card>
         <Card className="space-y-2 p-3">
           <div className="text-[13px] font-semibold">3 · Options</div>
@@ -148,7 +150,7 @@ export default function RoleAssignment({ compact }: FeatureProps) {
             {plan.counts.unmapped > 0 && <Notice tone="warning" title={`${plan.counts.unmapped} role(s) cannot be assigned`}>The target’s business unit has no copy of these roles. Create or import the role in that business unit first.</Notice>}
             <div className="max-h-[60vh] overflow-auto rounded-md border border-border">
               <table className="w-full text-[12px]">
-                <thead className="sticky top-0 bg-panel text-left text-muted-foreground"><tr><th className="px-2 py-1">{targetKind === 'user' ? 'User' : 'Team'}</th><th className="px-2 py-1">Role</th><th className="px-2 py-1">Business unit</th><th className="px-2 py-1">Action</th><th className="px-2 py-1">Result</th></tr></thead>
+                <thead className="sticky top-0 bg-panel text-left text-muted-foreground"><tr><th scope="col" className="px-2 py-1">{targetKind === 'user' ? 'User' : 'Team'}</th><th scope="col" className="px-2 py-1">Role</th><th scope="col" className="px-2 py-1">Business unit</th><th scope="col" className="px-2 py-1">Action</th><th scope="col" className="px-2 py-1">Result</th></tr></thead>
                 <tbody>
                   {plan.items.map((it, i) => {
                     const o = outcomeOf(i);
@@ -157,7 +159,7 @@ export default function RoleAssignment({ compact }: FeatureProps) {
                         <td className="px-2 py-1">{it.target.name}</td>
                         <td className="px-2 py-1 font-medium">{it.role.name}</td>
                         <td className="px-2 py-1 text-muted-foreground">{it.role.businessUnitName ?? '—'}</td>
-                        <td className="px-2 py-1"><Badge variant={ACTION_BADGE[it.action].variant}>{ACTION_BADGE[it.action].label}</Badge>{it.reason && it.action !== 'has' && <div className="text-[11px] text-muted-foreground">{it.reason}</div>}</td>
+                        <td className="px-2 py-1"><Badge variant={ACTION_BADGE[it.action].variant}>{ACTION_BADGE[it.action].label}</Badge>{it.reason && it.action !== 'has' && <div className="text-[12px] text-muted-foreground">{it.reason}</div>}</td>
                         <td className="px-2 py-1">{o ? (o.ok ? <span className="text-success">✓ done{o.error ? ` (${o.error})` : ''}</span> : <span className="text-destructive">✖ {o.error}</span>) : '—'}</td>
                       </tr>
                     );

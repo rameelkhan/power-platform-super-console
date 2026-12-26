@@ -188,8 +188,8 @@ export default function PolymorphicLookupManager({ params }: FeatureProps) {
                           {l.isPolymorphic && <Badge variant="cyan">{l.targets.length} tables</Badge>}
                           {!l.editable && <Badge variant="outline">read-only</Badge>}
                         </div>
-                        <code className="block truncate font-mono text-[11px] text-violet">{l.logicalName}</code>
-                        <span className="block truncate text-[11px] text-muted-foreground">→ {l.targets.map((t) => t.referencedEntity).join(', ') || '—'}</span>
+                        <code className="block truncate font-mono text-[12px] text-violet">{l.logicalName}</code>
+                        <span className="block truncate text-[12px] text-muted-foreground">→ {l.targets.map((t) => t.referencedEntity).join(', ') || '—'}</span>
                       </button>
                     </li>
                   ))}
@@ -361,9 +361,9 @@ function LookupDetail({ table, lookup, prefix, targetOptions, listId, busy, labe
           rows={lookup.targets}
           rowKey={(t) => t.relationshipId}
           columns={[
-            { key: 'referencedEntity', header: 'Table', render: (t) => <span>{labelOf(t.referencedEntity)} <code className="font-mono text-[11px] text-violet">{t.referencedEntity}</code></span> },
-            { key: 'schemaName', header: 'Relationship', render: (t) => <code className="font-mono text-[11px]">{t.schemaName}</code> },
-            { key: 'navigationProperty', header: 'Navigation property', render: (t) => <code className="font-mono text-[11px]">{t.navigationProperty}</code> },
+            { key: 'referencedEntity', header: 'Table', render: (t) => <span>{labelOf(t.referencedEntity)} <code className="font-mono text-[12px] text-violet">{t.referencedEntity}</code></span> },
+            { key: 'schemaName', header: 'Relationship', render: (t) => <code className="font-mono text-[12px]">{t.schemaName}</code> },
+            { key: 'navigationProperty', header: 'Navigation property', render: (t) => <code className="font-mono text-[12px]">{t.navigationProperty}</code> },
             { key: 'cascadeDelete', header: 'On delete' },
             { key: 'flags', header: '', render: (t) => (t.isManaged ? <Badge variant="outline">Managed</Badge> : null) },
             {

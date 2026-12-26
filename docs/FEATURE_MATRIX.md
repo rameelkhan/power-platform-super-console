@@ -54,6 +54,16 @@ Status legend
 | DT | Document Template Manager (manage, back up, copy with type code repair) | Tested (mocked) | documentTemplates.test | Pending |
 | TI | Table Icon Manager (gallery, SVG file, web resource) | Tested (mocked) | tableIcons.test | Pending |
 | MT | Modern Theme Designer (create, edit, apply to environment or app) | Tested (mocked) | modernTheme.test | Pending |
+| RP | Rail and side panel (state, toggles, tool hand-over, page following) | Tested (mocked); loads in headless Edge | railAndPanel.test | Pending |
+| QT | Quick Toggles, Debug Switches, recent and context tools | Tested (mocked) | railAndPanel.test | Pending |
+| FF | Find on Form (jump, reasons for hidden and locked) | Tested (mocked) | newRecordTools.test, railAndPanel.test | Pending |
+| CP | Compare records, users, roles | Tested (mocked) | newRecordTools.test | Pending |
+| BF | Bulk Update from FetchXML | Tested (mocked) | newRecordTools.test | Pending |
+| AR | Audit restore (preview, If-Match) | Tested (mocked) | newRecordTools.test | Pending |
+| CB | Explain Command Bar Buttons (ribbon, modern, live marks) | Tested (mocked) | columnAndCommandBar.test | Pending |
+| CM | Column Metadata | Tested (mocked) | columnAndCommandBar.test | Pending |
+| FR | Form reading that does not block the page | Tested (mocked); measured on a simulated slow form in Edge | columnAndCommandBar.test | Pending |
+| A11 | Accessibility of shared controls (Field, Tabs, DataTable, Ctrl+K) | Tested (mocked) | railAndPanel.test | Screen reader pending |
 | SG | Tool sections: Power Pages section, collapse / expand one or all, remembered | Tested (mocked) | powerPagesAndSecurityTools.test, newAdminToolsUi.test | Pending |
 | PF | Popup favourites (star, drag & drop order, never-disabled tiles; alphabetical until customised; All tools always alphabetical) | Tested (mocked) | accessAndFavorites.test | Pending |
 | OR | Alphabetical tool order in console sidebar, home page and Ctrl+K | Tested (mocked) | createRecordAndOrdering.test | Pending |

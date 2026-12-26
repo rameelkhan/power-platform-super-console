@@ -207,7 +207,7 @@ export default function CreateUpdateRecord({ params, compact }: FeatureProps) {
                       <span className="truncate">{a.displayName || a.logicalName}</span>
                       {REQUIRED.has(a.requiredLevel) && <span className="text-destructive" title="Business required">*</span>}
                     </div>
-                    <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                    <div className="flex items-center gap-1 text-[12px] text-muted-foreground">
                       <code className="truncate font-mono text-violet">{a.logicalName}</code>
                       <Badge variant="outline" className="shrink-0">{a.typeName}</Badge>
                     </div>

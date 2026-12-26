@@ -1,13 +1,14 @@
 import * as React from 'react';
 import { BROWSER } from '../../../shared/utils/browserInfo';
-import { Download, Keyboard, Settings, Upload } from 'lucide-react';
+import { Download, Keyboard, Settings, Upload, X } from 'lucide-react';
 import type { FeatureProps } from '../types';
 import { useAppStore } from '../../state/appStore';
-import { Button, Card, Field, Input, Kbd, Select, Switch, Tabs } from '../../components/ui/primitives';
+import { Badge, Button, Card, Field, Input, Kbd, Select, Switch, Tabs, tabPanel } from '../../components/ui/primitives';
 import { Notice, PanelHeader } from '../../components/common';
 import { ConfigService } from '../../../shared/services/ConfigService';
 import { ExportService, ImportService } from '../../../shared/services/ExportService';
-import { DEFAULT_SHORTCUTS } from '../../../shared/types/settings';
+import { DEFAULT_SHORTCUTS, MAX_RAIL_TOOLS } from '../../../shared/types/settings';
+import { RAIL_TOOLS } from '../../../shared/railTools';
 import { timestampForFile } from '../../../shared/utils/browser';
 import { useConfirm } from '../../components/Dialog';
 
@@ -35,9 +36,9 @@ export default function SettingsPanel(_: FeatureProps) {
     <div className="flex h-full min-h-0 flex-col">
       <PanelHeader icon={<Settings className="size-5" />} title="Settings" subtitle="Preferences are synchronised between the popup and the full console." />
       <div className="px-4 pt-2">
-        <Tabs value={tab} onChange={setTab} items={[{ value: 'general', label: 'General' }, { value: 'shortcuts', label: 'Keyboard shortcuts' }, { value: 'data', label: 'Configuration import/export' }]} />
+        <Tabs panelId="settings" value={tab} onChange={setTab} items={[{ value: 'general', label: 'General' }, { value: 'shortcuts', label: 'Keyboard shortcuts' }, { value: 'data', label: 'Configuration import/export' }]} />
       </div>
-      <div className="min-h-0 flex-1 overflow-auto p-4">
+      <div className="min-h-0 flex-1 overflow-auto p-4" {...tabPanel('settings', tab)}>
         {tab === 'general' && (
           <Card className="max-w-3xl px-4 py-1">
             <Row title="Theme" description="Dark is the default.">
@@ -47,10 +48,52 @@ export default function SettingsPanel(_: FeatureProps) {
                 <option value="system">System</option>
               </Select>
             </Row>
-            <Row title="Popup size" description="Auto sizes from your screen resolution. Chromium browsers cap toolbar popups at 800×600 and does not let you drag-resize them, so choose 'Resizable window' to open PPSC quick actions in a window you can stretch freely (size and position are remembered).">
+            <Row title="Text size" description="Applies to every PPSC screen.">
+              <Select className="w-48" aria-label="Text size" value={s.display.textSize} onChange={(e) => void update({ display: { ...s.display, textSize: e.target.value as typeof s.display.textSize } })}>
+                <option value="normal">Normal</option>
+                <option value="large">Large (112%)</option>
+                <option value="xlarge">Extra large (125%)</option>
+              </Select>
+            </Row>
+            <Row title="Spacing" description="Compact shows more rows in tables, menus and tiles.">
+              <Select className="w-48" aria-label="Spacing" value={s.display.density} onChange={(e) => void update({ display: { ...s.display, density: e.target.value as typeof s.display.density } })}>
+                <option value="comfortable">Comfortable</option>
+                <option value="compact">Compact</option>
+              </Select>
+            </Row>
+            <Row title="Show the rail" description="The strip on the edge of Dynamics 365 pages: environment, unsaved fields, identity, quick toggles and pinned tools.">
+              <Switch checked={s.rail.enabled} onCheckedChange={(v) => void update({ rail: { ...s.rail, enabled: v } })} label="Show the rail" />
+            </Row>
+            {s.rail.enabled && (
+              <>
+                <Row title="Rail position">
+                  <Select className="w-48" aria-label="Rail position" value={s.rail.side} onChange={(e) => void update({ rail: { ...s.rail, side: e.target.value as typeof s.rail.side } })}>
+                    <option value="right">Right edge</option>
+                    <option value="left">Left edge</option>
+                  </Select>
+                </Row>
+                <Row title="Tools on the rail" description={`Up to ${MAX_RAIL_TOOLS}. They open in the side panel, or in the console when a tool needs the room.`}>
+                  <div className="flex max-w-md flex-col items-end gap-2">
+                    <div className="flex flex-wrap justify-end gap-1">
+                      {RAIL_TOOLS.filter((t) => s.rail.pinned.includes(t.id)).map(({ id, label }) => (
+                        <Badge key={id} variant="outline" className="gap-1">{label}
+                          <button type="button" aria-label={`Remove ${label} from the rail`} onClick={() => void update({ rail: { ...s.rail, pinned: s.rail.pinned.filter((x) => x !== id) } })}><X className="size-3" /></button>
+                        </Badge>
+                      ))}
+                    </div>
+                    <Select className="w-48" aria-label="Add a tool to the rail" value="" disabled={s.rail.pinned.length >= MAX_RAIL_TOOLS} onChange={(e) => e.target.value && void update({ rail: { ...s.rail, pinned: [...s.rail.pinned, e.target.value] } })}>
+                      <option value="">Add a tool…</option>
+                      {RAIL_TOOLS.filter((t) => !s.rail.pinned.includes(t.id)).map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+                    </Select>
+                  </div>
+                </Row>
+              </>
+            )}
+            <Row title="Toolbar button opens" description="The side panel stays open while you work and follows the tab you are on. Popup: auto sizes from your screen resolution. Chromium browsers cap toolbar popups at 800×600 and does not let you drag-resize them, so choose 'Resizable window' to open PPSC quick actions in a window you can stretch freely (size and position are remembered).">
               <Select className="w-48" value={s.popup.mode} onChange={(e) => void update({ popup: { ...s.popup, mode: e.target.value as typeof s.popup.mode } })}>
-                <option value="auto">Auto (screen resolution)</option>
-                <option value="custom">Custom size</option>
+                <option value="dock">Side panel</option>
+                <option value="auto">Popup (screen resolution)</option>
+                <option value="custom">Popup (custom size)</option>
                 <option value="window">Resizable window</option>
               </Select>
             </Row>

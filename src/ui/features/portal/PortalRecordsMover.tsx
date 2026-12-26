@@ -393,7 +393,7 @@ export default function PortalRecordsMover(_: FeatureProps) {
                           const allOn = usable.length > 0 && usable.every((t) => picked.has(t.def.suffix));
                           return (
                             <div key={g}>
-                              <div className="sticky top-0 z-10 flex items-center bg-panel px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                              <div className="sticky top-0 z-10 flex items-center bg-panel px-3 py-1 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
                                 {GROUP_LABEL[g]}
                                 <button className="ml-auto normal-case text-primary hover:underline" onClick={() => setGroup(g, !allOn)}>{allOn ? 'Clear' : 'Select all'}</button>
                               </div>
@@ -429,7 +429,7 @@ export default function PortalRecordsMover(_: FeatureProps) {
                         const parents = parentLabels(def);
                         const span = 4 + parents.length;
                         const tick = (on: boolean) => { const n = new Set(excluded[active] ?? []); for (const r of rows) { if (on) n.delete(r.id); else n.add(r.id); } setExcluded({ ...excluded, [active]: n }); };
-                        const filterCell = (label: string, value: string | undefined, set: (v: string) => void) => <th className="px-2 pb-1.5 font-normal"><Input value={value ?? ''} onChange={(e) => set(e.target.value)} placeholder="Filter" className="h-6 min-w-20 text-xs" aria-label={`Filter ${label}`} /></th>;
+                        const filterCell = (label: string, value: string | undefined, set: (v: string) => void) => <th scope="col" className="px-2 pb-1.5 font-normal"><Input value={value ?? ''} onChange={(e) => set(e.target.value)} placeholder="Filter" className="h-6 min-w-20 text-xs" aria-label={`Filter ${label}`} /></th>;
                         const ex = excluded[active] ?? new Set<string>();
                         return (
                           <>
@@ -446,9 +446,9 @@ export default function PortalRecordsMover(_: FeatureProps) {
                             <div className="min-h-0 flex-1 overflow-auto">
                               <table className="w-full text-[12px]">
                                 <thead className="sticky top-0 bg-panel text-left text-muted-foreground">
-                                  <tr><th className="w-8 px-3 py-1.5" /><th className="px-2">Name</th>{parents.map((p) => <th key={p} className="px-2">{p}</th>)}<th className="px-2">Created</th><th className="px-2">Modified</th></tr>
+                                  <tr><th scope="col" className="w-8 px-3 py-1.5" /><th scope="col" className="px-2">Name</th>{parents.map((p) => <th scope="col" key={p} className="px-2">{p}</th>)}<th scope="col" className="px-2">Created</th><th scope="col" className="px-2">Modified</th></tr>
                                   <tr>
-                                    <th />
+                                    <th scope="col" />
                                     {filterCell('Name', recFilter.name, (v) => setRecFilter({ ...recFilter, name: v }))}
                                     {parents.map((p, i) => <React.Fragment key={p}>{filterCell(p, recFilter.parents?.[i], (v) => setRecFilter({ ...recFilter, parents: parents.map((_, k) => (k === i ? v : recFilter.parents?.[k] ?? '')) }))}</React.Fragment>)}
                                     {filterCell('Created', recFilter.createdon, (v) => setRecFilter({ ...recFilter, createdon: v }))}
@@ -519,7 +519,7 @@ export default function PortalRecordsMover(_: FeatureProps) {
             </div>
             <Card className="overflow-auto">
               <table className="w-full text-[13px]">
-                <thead className="bg-panel text-left text-xs text-muted-foreground"><tr><th className="px-3 py-1.5">Table</th><th className="px-2">Status</th><th className="px-2 text-right">Read</th><th className="px-2 text-right">Created</th><th className="px-2 text-right">Updated</th><th className="px-2 text-right">Skipped</th><th className="px-2 text-right">Failed</th></tr></thead>
+                <thead className="bg-panel text-left text-xs text-muted-foreground"><tr><th scope="col" className="px-3 py-1.5">Table</th><th scope="col" className="px-2">Status</th><th scope="col" className="px-2 text-right">Read</th><th scope="col" className="px-2 text-right">Created</th><th scope="col" className="px-2 text-right">Updated</th><th scope="col" className="px-2 text-right">Skipped</th><th scope="col" className="px-2 text-right">Failed</th></tr></thead>
                 <tbody>
                   {live.sort((a, b) => pickedOrder(pickedDefs, a.table) - pickedOrder(pickedDefs, b.table)).map((t) => (
                     <tr key={t.table} className="border-t border-border/50">

@@ -47,10 +47,10 @@ afterEach(() => {
 });
 
 describe('GOD Mode page function (mocked Xrm, serialised like chrome.scripting)', () => {
-  it('shows all, makes all optional, enables all except field-security-restricted columns, then restores', () => {
+  it('shows all, makes all optional, enables all except field-security-restricted columns, then restores', async () => {
     const m = mockForm();
     const god = isolated(page.pageGodMode);
-    const on = god(true, { showAll: true, optional: true, enableAll: true });
+    const on = await god(true, { showAll: true, optional: true, enableAll: true });
     expect(on.enabled).toBe(true);
     expect(m.controls.every((c) => c.st.visible)).toBe(true);
     expect(m.tab.visible && m.sec.visible).toBe(true);
@@ -62,7 +62,7 @@ describe('GOD Mode page function (mocked Xrm, serialised like chrome.scripting)'
     expect(on.counts).toMatchObject({ shown: 2, tabs: 1, sections: 1, optional: 2, enabled: 1 });
     expect(isolated(page.pageGodModeState)().enabled).toBe(true);
 
-    const off = god(false);
+    const off = await god(false);
     expect(off.enabled).toBe(false);
     expect(m.controls.map((c) => [c.st.visible, c.st.disabled])).toEqual([[true, true], [false, true], [false, false]]);
     expect(m.attrs.map((a) => a.st.level)).toEqual(['required', 'recommended', 'none']);
@@ -72,14 +72,14 @@ describe('GOD Mode page function (mocked Xrm, serialised like chrome.scripting)'
     expect(isolated(page.pageGodModeState)().enabled).toBe(false);
   });
 
-  it('honours individual options and reports when no form is open', () => {
+  it('honours individual options and reports when no form is open', async () => {
     const m = mockForm();
-    isolated(page.pageGodMode)(true, { showAll: false, optional: true, enableAll: false });
+    await isolated(page.pageGodMode)(true, { showAll: false, optional: true, enableAll: false });
     expect(m.controls[2].st.visible).toBe(false);
     expect(m.controls[0].st.disabled).toBe(true);
     expect(m.attrs[0].st.level).toBe('none');
     delete (window as any).Xrm;
-    expect(isolated(page.pageGodMode)(true).error).toMatch(/No model-driven form/);
+    expect((await isolated(page.pageGodMode)(true)).error).toMatch(/No model-driven form/);
   });
 });
 

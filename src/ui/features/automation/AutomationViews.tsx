@@ -44,7 +44,7 @@ export function toneColor(v: string): string | undefined {
 
 export function Chip({ color, children, title }: { color?: string; children: React.ReactNode; title?: string }) {
   const c = color ?? MUTED;
-  return <span title={title} className="inline-flex items-center rounded-full border px-1.5 py-px text-[11px] font-medium leading-4" style={{ color: c, borderColor: `${c}88`, background: `${c}1f` }}>{children}</span>;
+  return <span title={title} className="inline-flex items-center rounded-full border px-1.5 py-px text-[12px] font-medium leading-4" style={{ color: c, borderColor: `${c}88`, background: `${c}1f` }}>{children}</span>;
 }
 export const KindChip = ({ kind }: { kind: string }) => <Chip color={KIND_COLOR[kind]}>{KIND_LABEL[kind] ?? kind}</Chip>;
 export const ToneChip = ({ value, label }: { value: string; label?: string }) => <Chip color={toneColor(value)}>{label ?? value}</Chip>;
@@ -62,17 +62,17 @@ export function LinkButtons({ links, className }: { links: ComponentLink[]; clas
   // The same destination is never offered twice.
   const seen = new Set<string>();
   links = links.filter((l) => { const k = l.tool ? `tool:${l.tool.id}:${JSON.stringify(l.tool.params)}` : l.url; if (seen.has(k)) return false; seen.add(k); return true; });
-  if (!links.length) return <span className="text-[11px] text-muted-foreground">—</span>;
+  if (!links.length) return <span className="text-[12px] text-muted-foreground">—</span>;
   return (
     <span className={cn('inline-flex flex-wrap items-center gap-1', className)}>
       {links.map((l) => l.tool ? (
         <button key={`tool:${l.tool.id}:${JSON.stringify(l.tool.params)}`} type="button" disabled={!openTool} title={l.label} aria-label={l.label} onClick={(e) => { e.stopPropagation(); openTool?.(l.tool!.id, l.tool!.params); }}
-          className="inline-flex items-center gap-0.5 rounded-full border px-1.5 py-px text-[11px] font-medium leading-4 hover:underline" style={{ color: TARGET_COLOR[l.target], borderColor: `${TARGET_COLOR[l.target]}88`, background: `${TARGET_COLOR[l.target]}14` }}>
+          className="inline-flex items-center gap-0.5 rounded-full border px-1.5 py-px text-[12px] font-medium leading-4 hover:underline" style={{ color: TARGET_COLOR[l.target], borderColor: `${TARGET_COLOR[l.target]}88`, background: `${TARGET_COLOR[l.target]}14` }}>
           {l.label}<ExternalLink className="size-2.5" />
         </button>
       ) : (
         <a key={l.url} href={l.url} target="_blank" rel="noreferrer noopener" title={`${l.label}\n${l.url}`} aria-label={`${l.label} (${TARGET_LABEL[l.target]})`} onClick={(e) => e.stopPropagation()}
-          className="inline-flex items-center gap-0.5 rounded-full border px-1.5 py-px text-[11px] font-medium leading-4 hover:underline" style={{ color: TARGET_COLOR[l.target], borderColor: `${TARGET_COLOR[l.target]}88`, background: `${TARGET_COLOR[l.target]}14` }}>
+          className="inline-flex items-center gap-0.5 rounded-full border px-1.5 py-px text-[12px] font-medium leading-4 hover:underline" style={{ color: TARGET_COLOR[l.target], borderColor: `${TARGET_COLOR[l.target]}88`, background: `${TARGET_COLOR[l.target]}14` }}>
           {l.label}<ExternalLink className="size-2.5" />
         </a>
       ))}
@@ -99,6 +99,7 @@ export function refFromNode(n: DepNode): ComponentRef {
 export function JsonView({ value, className }: { value: unknown; className?: string }) {
   const text = React.useMemo(() => JSON.stringify(value, null, 2) ?? '', [value]);
   const parts = React.useMemo(() => {
+    if (text.length > 200_000) return [text]; // one element per value would freeze the page
     const out: React.ReactNode[] = [];
     const rx = /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false)\b|\bnull\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
     let last = 0, m: RegExpExecArray | null, i = 0;
@@ -156,10 +157,11 @@ export function ResultPanel<T extends object>({ title, rows, columns, json, file
       {view === 'json' ? <JsonView value={jsonValue} /> : (
         <div className="overflow-auto rounded-md border border-border">
           <table ref={tableRef} className="w-full text-[12px]">
-            <thead className="sticky top-0 bg-panel text-left text-muted-foreground"><tr>{columns.map((c) => <th key={c.key} className="px-2 py-1 font-medium">{c.header}</th>)}</tr></thead>
+            <thead className="sticky top-0 bg-panel text-left text-muted-foreground"><tr>{columns.map((c) => <th scope="col" key={c.key} className="px-2 py-1 font-medium">{c.header}</th>)}</tr></thead>
             <tbody>
               {shown.map((r, i) => (
-                <tr key={i} className={cn('border-t border-border/50 align-top hover:bg-muted/30', onRowClick && 'cursor-pointer')} onClick={() => onRowClick?.(r)}>
+                <tr key={i} className={cn('border-t border-border/50 align-top hover:bg-muted/30', onRowClick && 'cursor-pointer focus-visible:bg-secondary')} onClick={() => onRowClick?.(r)} tabIndex={onRowClick ? 0 : undefined}
+                  onKeyDown={onRowClick ? (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onRowClick(r); } } : undefined}>
                   {columns.map((c) => <td key={c.key} className="px-2 py-1">{c.render ? c.render(r) : String((r as any)[c.key] ?? '')}</td>)}
                 </tr>
               ))}
@@ -217,11 +219,11 @@ export function FieldDependenciesView({ client, d }: { client: DataverseClient; 
             rows={res.rows}
             json={res}
             columns={[
-              { key: 'type', header: 'Component', render: (r) => <span className="inline-flex flex-col gap-0.5"><KindChip kind={r.kind} /><span className="text-[10px] text-muted-foreground">{r.type}</span></span>, text: (r) => `${r.type} ${KIND_LABEL[r.kind]}` },
-              { key: 'name', header: 'Name', render: (r) => <span className="font-medium">{r.name}{r.detail && <div className="text-[11px] font-normal text-muted-foreground">{r.detail}</div>}</span>, text: (r) => `${r.name} ${r.detail ?? ''}` },
+              { key: 'type', header: 'Component', render: (r) => <span className="inline-flex flex-col gap-0.5"><KindChip kind={r.kind} /><span className="text-[12px] text-muted-foreground">{r.type}</span></span>, text: (r) => `${r.type} ${KIND_LABEL[r.kind]}` },
+              { key: 'name', header: 'Name', render: (r) => <span className="font-medium">{r.name}{r.detail && <div className="text-[12px] font-normal text-muted-foreground">{r.detail}</div>}</span>, text: (r) => `${r.name} ${r.detail ?? ''}` },
               { key: 'usage', header: 'How it uses the column' },
               { key: 'confidence', header: 'Confidence', render: (r) => <ToneChip value={r.confidence} /> },
-              { key: 'source', header: 'Read from', render: (r) => <span className="font-mono text-[11px] text-muted-foreground">{r.source}</span> },
+              { key: 'source', header: 'Read from', render: (r) => <span className="font-mono text-[12px] text-muted-foreground">{r.source}</span> },
             ]}
           />
           <details className="text-xs"><summary className="cursor-pointer text-muted-foreground">Sources checked ({res.sources.filter((s) => s.ok).length}/{res.sources.length} readable)</summary>
@@ -279,7 +281,7 @@ export function AllComponentsView({ d, linkCtx }: { d: AutomationDiscovery; link
           { key: 'state', header: 'State', render: (r) => (r.state ? <ToneChip value={r.state} /> : null) },
           { key: 'mode', header: 'Mode', render: (r) => (r.mode && r.mode !== '—' ? <ToneChip value={r.mode} /> : null) },
           { key: 'confidence', header: 'Confidence', render: (r) => <ToneChip value={r.confidence} /> },
-          { key: 'id', header: 'Id', render: (r) => <span className="font-mono text-[10px] text-muted-foreground">{r.id}</span> },
+          { key: 'id', header: 'Id', render: (r) => <span className="font-mono text-[12px] text-muted-foreground">{r.id}</span> },
           ...(linkCtx ? [{ key: 'open', header: 'Open in', render: (r: ComponentRow) => <LinkButtons links={r.ref ? componentLinks(linkCtx, r.ref) : []} />, text: () => '' }] : []),
         ]}
       />
@@ -315,7 +317,7 @@ export function GraphView({ graph, entity, linkCtx }: { graph: DepGraph; entity:
           <Button size="iconSm" variant="outline" aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(2, +(z + 0.15).toFixed(2)))}><Plus /></Button>
         </span>
       </div>
-      <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-3 text-[12px] text-muted-foreground">
         <span className="inline-flex items-center gap-1"><svg width="26" height="6"><line x1="0" y1="3" x2="26" y2="3" stroke="#64748b" strokeWidth="2" /></svg> confirmed</span>
         <span className="inline-flex items-center gap-1"><svg width="26" height="6"><line x1="0" y1="3" x2="26" y2="3" stroke="#f59e0b" strokeWidth="2" strokeDasharray="4 3" /></svg> inferred</span>
         <span>{layout.nodes.length} nodes · {layout.edges.length} links{layout.hidden ? ` · ${layout.hidden} hidden (use the type filter)` : ''} · click a node to trace its chain back to <code className="font-mono">{entity}</code></span>

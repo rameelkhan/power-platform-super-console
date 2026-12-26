@@ -7,7 +7,7 @@ import { CodeGenerationService, DEFAULT_GEN_OPTIONS, type GenOptions, type GenTa
 import { SolutionMetadataService, loadGenTable, type SolutionInfo, type SolutionTable } from '../../../shared/services/codegen/GenMetadataLoader';
 import type { NamingStyle } from '../../../shared/services/codegen/naming';
 import { downloadBlob, downloadText, timestampForFile } from '../../../shared/utils/browser';
-import { Badge, Button, Card, Checkbox, Input, Select, Tabs } from '../../components/ui/primitives';
+import { Badge, Button, Card, Checkbox, Input, Select, Tabs, tabPanel } from '../../components/ui/primitives';
 import { CopyButton, EmptyState, ErrorState, LoadingState, Notice, PanelHeader } from '../../components/common';
 import { EntityPicker } from '../../components/EnvironmentWidgets';
 import { useAsync } from '../../hooks/useEnv';
@@ -97,7 +97,8 @@ export default function ConstantGenerator({ compact }: FeatureProps) {
     <div className={cn('grid min-h-0 flex-1 gap-3 overflow-auto', compact ? 'p-2' : 'p-4 lg:grid-cols-[minmax(320px,400px)_1fr]')}>
       <div className="space-y-3">
         <Card className="space-y-2 p-3">
-          <Tabs value={source} onChange={(v) => { setSource(v as 'tables' | 'solution'); setResult(null); }} className="border-0" items={[{ value: 'tables', label: 'Tables' }, { value: 'solution', label: 'Solution' }]} />
+          <Tabs panelId="constants-source" value={source} onChange={(v) => { setSource(v as 'tables' | 'solution'); setResult(null); }} className="border-0" items={[{ value: 'tables', label: 'Tables' }, { value: 'solution', label: 'Solution' }]} />
+          <div className="space-y-3" {...tabPanel('constants-source', source)}>
           {source === 'tables' ? (
             <>
               <div className="flex gap-1">
@@ -137,6 +138,7 @@ export default function ConstantGenerator({ compact }: FeatureProps) {
               {solTables?.some((t) => t.membership !== 'owned') && <Notice tone="info">“Referenced only” tables belong to another solution; they are unchecked by default. Membership comes from <code>solutioncomponent.rootcomponentbehavior</code>.</Notice>}
             </>
           )}
+          </div>
         </Card>
 
         <Card className="space-y-2 p-3 text-[13px]">

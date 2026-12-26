@@ -35,9 +35,14 @@ export function useShortcuts(handlers: Record<string, () => void>) {
   }, [shortcuts, handlers]);
 }
 
-/** Apply the theme class to <html>; also follows the system theme when chosen. */
+/** Apply theme, text size and density to <html>; also follows the system theme when chosen. */
 export function useThemeClass() {
   const theme = useAppStore((s) => s.settings.theme);
+  const display = useAppStore((s) => s.settings.display);
+  useEffect(() => {
+    document.documentElement.dataset.text = display.textSize;
+    document.documentElement.dataset.density = display.density;
+  }, [display]);
   useEffect(() => {
     const apply = () => {
       const dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);

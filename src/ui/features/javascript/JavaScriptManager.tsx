@@ -4,8 +4,8 @@ import type { FeatureProps } from '../types';
 import { useAppStore } from '../../state/appStore';
 import { useActiveEnv, useAsync, useClient } from '../../hooks/useEnv';
 import { WebResourceService, WEB_RESOURCE_TYPES, TEXT_TYPES, hashContent, readOnlyReason, type CodeSnapshot, type WebResourceSummary } from '../../../shared/services/WebResourceService';
-import { Badge, Button, Card, Field, Input, Select, Tabs, Textarea } from '../../components/ui/primitives';
-import { EmptyState, ErrorState, LoadingState, Notice, PanelHeader, SearchInput } from '../../components/common';
+import { Badge, Button, Card, Field, Input, Select, Tabs, Textarea, tabPanel } from '../../components/ui/primitives';
+import { Capped, EmptyState, ErrorState, LoadingState, Notice, PanelHeader, SearchInput } from '../../components/common';
 import { CodeEditor, DiffViewer, type CodeEditorHandle } from '../../components/editors';
 import { useConfirm } from '../../components/Dialog';
 import { cn } from '../../lib/cn';
@@ -154,7 +154,7 @@ function Editor({ res, onClosed }: { res: WebResourceSummary; onClosed: () => vo
         {managed && <Badge variant="secondary">managed</Badge>}
         {locked && <Badge variant="outline" className="gap-1"><Lock className="size-3" /> read-only</Badge>}
         {locked ? null : dirty ? <Badge variant="warning">modified · draft saved locally</Badge> : <Badge variant="success">in sync with server</Badge>}
-        <Tabs value={view} onChange={setView} className="ml-3 border-0" items={[{ value: 'edit', label: 'Edit' }, { value: 'diff', label: <span className="flex items-center gap-1"><GitCompare className="size-3.5" /> Diff</span> }, ...(res.webresourcetype === 3 ? [{ value: 'preview' as const, label: <span className="flex items-center gap-1"><FlaskConical className="size-3.5" /> Preview</span> }] : []), { value: 'snapshots', label: <span className="flex items-center gap-1"><History className="size-3.5" /> Snapshots ({snapshots.length})</span> }]} />
+        <Tabs panelId="js-editor" value={view} onChange={setView} className="ml-3 border-0" items={[{ value: 'edit', label: 'Edit' }, { value: 'diff', label: <span className="flex items-center gap-1"><GitCompare className="size-3.5" /> Diff</span> }, ...(res.webresourcetype === 3 ? [{ value: 'preview' as const, label: <span className="flex items-center gap-1"><FlaskConical className="size-3.5" /> Preview</span> }] : []), { value: 'snapshots', label: <span className="flex items-center gap-1"><History className="size-3.5" /> Snapshots ({snapshots.length})</span> }]} />
         <div className="ml-auto flex gap-1.5">
           {!locked && view === 'edit' && <Button size="sm" variant="outline" onClick={() => void editorRef.current?.format()}><Wand2 /> Format</Button>}
           {!locked && <Button size="sm" variant="outline" disabled={!dirty} onClick={() => setCode(serverContent)}>Revert</Button>}
@@ -165,7 +165,7 @@ function Editor({ res, onClosed }: { res: WebResourceSummary; onClosed: () => vo
       </div>
       {locked && <Notice tone="warning" className="mx-3 mt-2" title="Read-only">{lockedReason} You can read, search and copy the code; nothing can be changed or published.</Notice>}
       {!locked && draftInfo && <Notice tone="info" className="mx-3 mt-2">{draftInfo}</Notice>}
-      <div className="min-h-0 flex-1">
+      <div className="min-h-0 flex-1" {...tabPanel('js-editor', view)}>
         {view === 'edit' && <CodeEditor ref={editorRef} value={code} onChange={locked ? undefined : setCode} language={lang} readOnly={locked} onSave={() => !locked && dirty && void save(false)} />}
         {view === 'diff' && <DiffViewer original={serverContent} modified={code} language={lang} />}
         {view === 'preview' && <PreviewPanel code={code} />}
@@ -221,18 +221,18 @@ export default function JavaScriptManager({ params }: FeatureProps) {
             </Select>
           </div>
           <div className="min-h-0 flex-1 overflow-auto">
-            {list.loading ? <LoadingState /> : list.error ? <ErrorState error={list.error} onRetry={list.reload} /> : rows.map((w) => (
+            {list.loading ? <LoadingState /> : list.error ? <ErrorState error={list.error} onRetry={list.reload} /> : <Capped items={rows}>{(w) => (
               <button key={w.webresourceid} onClick={() => setOpen(w)} className={cn('block w-full border-b border-border/50 px-3 py-1.5 text-left hover:bg-secondary/50', open?.webresourceid === w.webresourceid && 'bg-primary/10')}>
                 <div className="flex items-center gap-1">
                   <code className="truncate font-mono text-[12px]">{w.name}</code>
                   {draftIds.has(w.webresourceid) && <Badge variant="warning">draft</Badge>}
                   {readOnlyReason(w) && <Lock className="size-3 shrink-0 text-muted-foreground" aria-label="read-only" />}
                 </div>
-                <div className="text-[11px] text-muted-foreground">{w.displayname} · {w.modifiedon ? new Date(w.modifiedon).toLocaleDateString() : ''}</div>
+                <div className="text-[12px] text-muted-foreground">{w.displayname} · {w.modifiedon ? new Date(w.modifiedon).toLocaleDateString() : ''}</div>
               </button>
-            ))}
+            )}</Capped>}
           </div>
-          <div className="border-t border-border px-3 py-1 text-[11px] text-muted-foreground">{rows.length} web resources</div>
+          <div className="border-t border-border px-3 py-1 text-[12px] text-muted-foreground">{rows.length} web resources</div>
         </div>
         <div className="min-h-0">{open ? <Editor key={open.webresourceid} res={open} onClosed={() => setOpen(null)} /> : <EmptyState title="Select a web resource" icon={<FileCode2 className="size-8" />} />}</div>
       </div>

@@ -221,7 +221,7 @@ export async function previewDml(client: DataverseClient, plan: InsertPlan | Upd
   assertUrlLength(plan.matchFetchXml);
   const found = await FetchXmlQueryService.all(client, plan.matchFetchXml, { pageSize: 5000, maxRecords: MAX_DML_RECORDS + 1, signal: opts.signal, onProgress: (n) => opts.onProgress?.(n) });
   if (found.truncated || found.rows.length > MAX_DML_RECORDS) {
-    throw new SqlError(`More than ${MAX_DML_RECORDS} records match. Nothing was changed.`, { name: 'UnsafeStatement', hint: 'Narrow the WHERE clause and run in batches, or use a Dataverse bulk delete job for large clean-ups.' });
+    throw new SqlError(`More than ${MAX_DML_RECORDS} records match. Nothing was changed.`, { name: 'UnsafeStatement', hint: 'Narrow the filter and run in batches, or use a Dataverse bulk delete job for large clean-ups.' });
   }
   const nameColumn = plan.previewColumns[1]?.key;
   const targets = found.rows.map((r): DmlTarget => {
@@ -319,7 +319,7 @@ export async function runDml(client: DataverseClient, preview: DmlPreview, opts:
   const { plan } = preview;
   const { execution } = opts;
   const out: DmlOutcome = { operation: plan.kind, total: preview.count, succeeded: 0, failed: [], createdIds: [], notAttempted: 0, durationMs: 0 };
-  const operation = `SQL ${plan.kind.toUpperCase()} ${plan.table}`;
+  const operation = `${(plan.kind !== 'insert' && plan.source) || 'SQL'} ${plan.kind.toUpperCase()} ${plan.table}`;
   if (opts.transactional && preview.count > 0) {
     out.transactional = true;
     if (opts.signal?.aborted) {

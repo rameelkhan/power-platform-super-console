@@ -109,6 +109,8 @@ Also applies to joined columns and grouped columns. Activity party columns (To, 
 
 ## Data change safety
 
+Prefer FetchXML? **Bulk Update from FetchXML** runs an UPDATE or DELETE on what a FetchXML query selects, through the same preview and execution code (`previewDml`, `runDml`).
+
 1. The statement is translated and the request shown.
 2. UPDATE / DELETE first **query the matching record ids**; nothing is written.
 3. A confirmation shows the environment and the record count. More than 50 records or no WHERE needs you to type `UPDATE`, `DELETE` or `CREATE`; Production follows the app's typed-confirmation rule for destructive actions.

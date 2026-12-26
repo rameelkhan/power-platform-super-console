@@ -7,7 +7,24 @@ Every tool is available in the full console (sidebar, Ctrl+K). Sidebar sections 
 
 **Impersonation Manager ⚡**: user search by name, email, domain, SystemUser ID or Entra object ID, with active/disabled/all filters and paging. Shows full name, email, domain, both IDs, business unit, access mode, roles and teams. The authenticated identity and the impersonated identity are shown separately. Activation is verified by WhoAmI, with a FetchXML eq-userid query as a fallback (WhoAmI can report the signed-in user on browser-session requests). Header mode is CallerObjectId by default, with legacy MSCRMCallerID opt-in. "Also impersonate the CRM page" is on by default: a declarativeNetRequest session rule sets the header on every /api/ request to the org, so the CRM page also runs as the user, and CRM tabs are reloaded on start and stop. Turn it off to impersonate PPSC requests only. Also: session-only/persisted mode, remembered target (pre-select only), switch, Stop, local history, and detailed failures with troubleshooting.
 
+## Rail and side panel
+**Rail**: strip on the edge of Dynamics 365 pages, titled with the environment type in the environment colour, or with the environment's name (capitals) when hidden: environment facts, unsaved fields (jump to one), signed-in or impersonated user, quick toggles and up to six chosen tools. Left or right, hideable, keyboard operable (toolbar pattern), drawn in a closed shadow root.
+**Side panel**: opens from the toolbar button (default) and the rail, stays open while you change pages, follows the active Dynamics 365 tab, and asks before it moves an open tool to another record. It keeps its own environment, so it never switches the console's. A *Filter tools* box searches names, descriptions and keywords. The popup stays available in Settings and for browsers without a side panel.
+**Context and recent tools**: record tools on a record, query and bulk tools on a list, then the last eight tools; in the panel, popup, Home and Ctrl+K.
+**Display**: text size (normal, large, extra large) and spacing (comfortable, compact).
+**Accessibility**: labels, hints and errors linked to fields; keyboard rows, `aria-sort` and named checkboxes in tables; arrow keys and linked panels in tabs; combobox pattern in Ctrl+K; text contrast of at least 4.5:1 and control borders of 3:1 in both themes; reduced motion and Windows high contrast; no text below 12 px.
+
 ## Record & form
+**Quick Toggles ⚡**: blur values, outline unsaved fields, collapse the form, logical names and GOD Mode, with ON state and *Turn all off*. This tab only.
+
+**Find on Form ⚡**: jump to a field; explains why a field is hidden or locked by comparing the live form with its published definition, column metadata and column security; lists columns that are not on the form.
+
+**Explain Command Bar Buttons ⚡**: classic buttons from `RetrieveEntityRibbon` and modern ones from `appaction`, for form, main list and sub-grid. Checks form state, table, record and miscellaneous privileges, column values, client and table rules; names JavaScript and Power Fx rules without running them; compares with the buttons on the open page. Read-only.
+
+**Column Metadata ⚡**: every property of a column in readable groups, choices, formula and raw JSON; CSV of a table's columns. Copy one section or everything, choices included, as tables. *Logical columns only* (on by default) leaves out companions such as `createdbyname` (`AttributeOf` is set) from the list and the CSV.
+
+**Debug Switches ⚡**: Microsoft's documented form flags (`DisableFormHandlers`, `DisableFormLibraries`, `DisableWebResourceControls`, `DisableFormCommandbar`, `DisableBusinessProcessFlow`) plus `monitor` and `ribbondebug`, in this tab or a new one. Keeps other URL parameters.
+
 **Copy ID ⚡**: record, table, table metadata id, object type code, record URL, user, business unit, organization, user Entra id, app, form, and selected sub-grid rows.
 
 **Open Record by ID ⚡**: table picker with GUID validation, optional existence check (clear error if missing or not visible), opens in the current app (new tab or the current CRM tab).
@@ -53,6 +70,8 @@ Other features: an optional solution with its publisher prefix, eligibility chec
 
 **Audit History**: record history (current or selected) via RetrieveRecordChangeHistory, with old/new formatted values. Table history via the audit table with paging. Filters by date, user, attribute and operation, plus search, expandable entries and transaction ids. Export to CSV and JSON.
 
+**Audit restore**: in record history, preview now / before for one update and write back the ticked columns, with `If-Match` so a record changed meanwhile is left alone.
+
 **Audit Administration**: configuration inspection (organization, table and column audit flags, retention), bulk review of many records, bulk navigation, analysis report (by user, operation, attribute, table, day), and **DeleteRecordChangeHistory** with a typed confirmation. It explains why rewriting audit values is unsupported and what to do instead.
 
 **Auditing Manager**: enable or disable auditing per table and per column (all column types, including lookup, customer, owner and multi-select choice). Table list with search and filters (enabled, disabled, custom, standard). The column grid shows display/logical name, data type, primary flags and audit status, with search, status/type filters, select all and bulk enable/disable. A confirmation summary is shown before changes. Changes use a full-definition `PUT` with `MSCRM.MergeLabels: true` (optional solution), then a publish and a re-read; success is reported only when verified. Per-item results, retry of failures, export. Organization auditing status, with an enable action. Details: [power-platform-super-console.md](../power-platform-super-console.md).
@@ -68,6 +87,10 @@ Other features: an optional solution with its publisher prefix, eligibility chec
 **Users with Table Access ⚡**: for a table, every user who can reach it (directly or through a team) with each privilege and access level, the roles that give it, filters and CSV/JSON export.
 
 ## Data
+**Compare**: two records, users or security roles side by side, differences first, with search and CSV. Read-only.
+
+**Bulk Update from FetchXML**: update or delete what a FetchXML query selects, with a list to untick records, typed confirmation for broad changes, up to 5,000 records. Uses the same engine as SQL Query.
+
 **Create / Update from JSON**: send a Web API (OData) JSON body, or an array of bodies, to create or update records. The record id is optional: with an id you choose *upsert* (create-or-update, `PATCH entityset(id)`), *create only* (POST with the id in the body, fails if it exists) or *update only* (`If-Match: *`). Without an id the record is created with a new id. Annotations copied from a read response (`@odata.etag`, formatted values, `_x_value`) are removed, `@odata.bind` is kept. A request preview comes first; options for returning the saved record and for bypassing plug-ins / flows.
 
 **Data Migrator**: an 11-step wizard for moving records between environments. Modes: direct, export to JSON, import from JSON. The source is the active environment; the target is a saved environment or a temporary in-memory connection by URL. Each table has its own columns, FetchXML/filter builder (AND/OR, related-table conditions), lookup mapping rules (GUID, name, column, alternate key; owner/user/team/customer/polymorphic handling; skip/null/fail behaviour), GUID strategy (preserve, new GUID with run map and duplicate matching, upsert by GUID or alternate key) and operation settings. You set the execution sequence (drag and drop); dependency and cycle warnings come with a recommended order, and a staged relink pass handles circular references. Preview runs validation and a dry run. Execution pages through records with bounded parallelism, pause/resume/cancel, fail-fast or continue, retry of failed records, and JSON/CSV reports including a re-importable failed-records file. The versioned JSON format (`ppsc.datamigration` 1.0) is validated on load. Details: [power-platform-super-console.md](../power-platform-super-console.md).
@@ -131,7 +154,7 @@ The Power Pages tools have their own section: **Power Pages Code Studio** and **
 **Settings**: theme (dark default, light, system), read-only mode, API version, timeout, retries, page size, logical-names default, log size, in-console shortcuts, configuration export/import (merge or replace).
 
 ## Global search (Ctrl/⌘+K)
-Searches features, tables, columns (current table), environment variables, global choices, web resources, API requests and collections, and saved environments. Results are grouped by category and keyboard-navigable.
+Choosing a table shows its actions (Backspace returns). Before you type it shows the tools for the open page and the recent ones. Searches features, tables, columns (current table), environment variables, global choices, web resources, API requests and collections, and saved environments. Results are grouped by category and keyboard-navigable.
 
 
 **Power Pages Site Transfer — problems**: known problems (names too long, empty records in the target) are shown before anything is written; records, links and web file contents that do not move, and tables that stop, are grouped by cause with what to do, on screen and in the CSV; empty `powerpagecomponent` rows left by an interrupted import are filled from the source (option, `mspp_` only).

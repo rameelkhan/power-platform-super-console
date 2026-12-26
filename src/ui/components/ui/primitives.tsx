@@ -13,7 +13,7 @@ export const buttonVariants = cva(
         secondary: 'bg-secondary text-secondary-foreground hover:bg-muted border border-border',
         outline: 'border border-border bg-transparent hover:bg-secondary',
         ghost: 'hover:bg-secondary text-muted-foreground hover:text-foreground',
-        destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90',
+        destructive: 'bg-destructive-band text-white hover:bg-destructive-band/90',
         warning: 'bg-warning text-black hover:bg-warning/90',
         link: 'text-primary underline-offset-4 hover:underline px-0',
       },
@@ -73,17 +73,46 @@ export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLab
   return <label className={cn('text-xs font-medium text-muted-foreground', className)} {...props} />;
 }
 
+const FIELD_CONTROLS = 'input:not([type=hidden]):not([hidden]), select, textarea, button[aria-haspopup], button[role=switch]';
+
+/**
+ * A labelled control. The label, hint and error are connected to whatever control is rendered inside, including controls
+ * wrapped in pickers that take no id, so the link is made on the rendered elements after every render.
+ */
 export function Field({ label, hint, error, children, className }: { label: React.ReactNode; hint?: React.ReactNode; error?: string; children: React.ReactNode; className?: string }) {
+  const base = React.useId();
+  const labelId = `${base}-label`;
+  const noteId = `${base}-note`;
+  const body = React.useRef<HTMLDivElement>(null);
+  const [target, setTarget] = React.useState<{ id?: string; many: boolean }>({ many: false });
+  const hasNote = !!(error || hint);
+  // No dependency list on purpose: the control inside can be swapped at any render.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  React.useLayoutEffect(() => {
+    const controls = Array.from(body.current?.querySelectorAll<HTMLElement>(FIELD_CONTROLS) ?? []);
+    const first = controls[0];
+    if (first && !first.id) first.id = `${base}-control`;
+    for (const c of controls) {
+      // Only manage what this field set: a control with its own description keeps it.
+      const own = c.getAttribute('aria-describedby');
+      if (hasNote && !own) c.setAttribute('aria-describedby', noteId);
+      else if (!hasNote && own === noteId) c.removeAttribute('aria-describedby');
+      if (error) { c.setAttribute('aria-invalid', 'true'); c.dataset.fieldInvalid = '1'; }
+      else if (c.dataset.fieldInvalid) { c.removeAttribute('aria-invalid'); delete c.dataset.fieldInvalid; }
+    }
+    const next = { id: first?.id, many: controls.length > 1 };
+    setTarget((cur) => (cur.id === next.id && cur.many === next.many ? cur : next));
+  });
   return (
-    <div className={cn('flex flex-col gap-1', className)}>
-      <Label>{label}</Label>
-      {children}
-      {error ? <span className="text-xs text-destructive">{error}</span> : hint ? <span className="text-xs text-muted-foreground">{hint}</span> : null}
+    <div className={cn('flex flex-col gap-1', className)} role={target.many ? 'group' : undefined} aria-labelledby={target.many ? labelId : undefined}>
+      <Label id={labelId} htmlFor={target.id}>{label}</Label>
+      <div ref={body} className="contents">{children}</div>
+      {error ? <span id={noteId} role="alert" className="text-xs text-destructive">{error}</span> : hint ? <span id={noteId} className="text-xs text-muted-foreground">{hint}</span> : null}
     </div>
   );
 }
 
-const badgeVariants = cva('inline-flex items-center gap-1 rounded px-1.5 py-1 text-[11px] font-medium leading-none', {
+const badgeVariants = cva('inline-flex items-center gap-1 rounded px-1.5 py-1 text-[12px] font-medium leading-none', {
   variants: {
     variant: {
       default: 'bg-primary/10 text-primary',
@@ -120,14 +149,14 @@ export function Switch({ checked, onCheckedChange, disabled, label, id }: { chec
   );
 }
 
-export function Checkbox({ checked, onChange, label, disabled, indeterminate }: { checked: boolean; onChange: (v: boolean) => void; label?: React.ReactNode; disabled?: boolean; indeterminate?: boolean }) {
+export function Checkbox({ checked, onChange, label, disabled, indeterminate, ariaLabel }: { checked: boolean; onChange: (v: boolean) => void; label?: React.ReactNode; disabled?: boolean; indeterminate?: boolean; /** Name for a checkbox shown without a visible label. */ ariaLabel?: string }) {
   const ref = React.useRef<HTMLInputElement>(null);
   React.useEffect(() => {
     if (ref.current) ref.current.indeterminate = !!indeterminate;
   }, [indeterminate]);
   return (
     <label className={cn('inline-flex cursor-pointer items-center gap-2 text-[13px]', disabled && 'cursor-not-allowed opacity-60')}>
-      <input ref={ref} type="checkbox" className="h-3.5 w-3.5 accent-[hsl(var(--primary))]" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <input ref={ref} type="checkbox" aria-label={ariaLabel} className="h-3.5 w-3.5 accent-[hsl(var(--primary))]" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       {label}
     </label>
   );
@@ -138,30 +167,61 @@ export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElemen
 }
 
 export function Kbd({ children }: { children: React.ReactNode }) {
-  return <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded border border-border border-b-2 bg-secondary px-1 font-mono text-[11px] leading-none text-muted-foreground">{children}</kbd>;
+  return <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded border border-border border-b-2 bg-secondary px-1 font-mono text-[12px] leading-none text-muted-foreground">{children}</kbd>;
 }
 
-export function Tabs<T extends string>({ value, onChange, items, className }: { value: T; onChange: (v: T) => void; items: { value: T; label: React.ReactNode; count?: number }[]; className?: string }) {
+/** Arrow keys, Home and End for a row (or column) of tabs or toolbar buttons. Returns the index to move to, or null. */
+export function rovingIndex(key: string, index: number, count: number, vertical = false): number | null {
+  if (!count) return null;
+  if (key === (vertical ? 'ArrowDown' : 'ArrowRight')) return (index + 1) % count;
+  if (key === (vertical ? 'ArrowUp' : 'ArrowLeft')) return (index - 1 + count) % count;
+  if (key === 'Home') return 0;
+  if (key === 'End') return count - 1;
+  return null;
+}
+
+/**
+ * Tab row. One Tab stop; arrow keys, Home and End move between tabs. Pass `panelId` and put
+ * {...tabPanel(panelId, value)} on the content's element so assistive technology can go from the tab to what it controls.
+ */
+export function Tabs<T extends string>({ value, onChange, items, className, label, panelId }: { value: T; onChange: (v: T) => void; items: { value: T; label: React.ReactNode; count?: number }[]; className?: string; label?: string; panelId?: string }) {
+  const refs = React.useRef<(HTMLButtonElement | null)[]>([]);
+  const current = Math.max(0, items.findIndex((i) => i.value === value));
   return (
-    <div role="tablist" className={cn('flex items-center gap-0.5 border-b border-border', className)}>
-      {items.map((it) => (
+    <div role="tablist" aria-label={label} className={cn('flex items-center gap-0.5 border-b border-border', className)}>
+      {items.map((it, i) => (
         <button
           key={it.value}
+          ref={(el) => { refs.current[i] = el; }}
+          type="button"
           role="tab"
+          id={panelId ? `${panelId}-tab-${it.value || 'all'}` : undefined}
+          aria-controls={panelId && value === it.value ? panelId : undefined}
           aria-selected={value === it.value}
+          tabIndex={i === current ? 0 : -1}
+          onKeyDown={(e) => {
+            const next = rovingIndex(e.key, i, items.length);
+            if (next === null) return;
+            e.preventDefault();
+            refs.current[next]?.focus();
+            onChange(items[next].value);
+          }}
           onClick={() => onChange(it.value)}
           className={cn(
-            '-mb-px flex items-center gap-2 border-b-2 px-3 py-2 text-[13px] transition-colors',
+            'shrink-0 whitespace-nowrap -mb-px flex items-center gap-2 border-b-2 px-3 py-2 text-[13px] transition-colors',
             value === it.value ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
           )}
         >
           {it.label}
-          {it.count !== undefined && <span className="font-mono text-[11px] text-muted-foreground">{it.count}</span>}
+          {it.count !== undefined && <span className="font-mono text-[12px] text-muted-foreground">{it.count}</span>}
         </button>
       ))}
     </div>
   );
 }
+
+/** Attributes for the element that holds the content of a <Tabs panelId>: `<div {...tabPanel('settings', tab)}>`. */
+export const tabPanel = (id: string, tab: string) => ({ role: 'tabpanel', id, 'aria-labelledby': `${id}-tab-${tab || 'all'}` });
 
 /** Lightweight CSS tooltip (accessible via title + aria-describedby fallbacks). */
 export function Tooltip({ content, children, side = 'top' }: { content: React.ReactNode; children: React.ReactNode; side?: 'top' | 'bottom' }) {

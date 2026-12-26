@@ -30,19 +30,19 @@ function TraceDetails({ t }: { t: PluginTrace }) {
       {t.exception && (
         <div>
           <div className="flex items-center text-xs font-semibold text-destructive">Exception / stack trace <CopyButton value={t.exception} label="exception" /></div>
-          <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-md border border-destructive/30 bg-background p-2 font-mono text-[11px]">{t.exception}</pre>
+          <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-md border border-destructive/30 bg-background p-2 font-mono text-[12px]">{t.exception}</pre>
         </div>
       )}
       {t.messageBlock && (
         <div>
           <div className="flex items-center text-xs font-semibold text-muted-foreground">Trace message block <CopyButton value={t.messageBlock} label="trace" /></div>
-          <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-md bg-background p-2 font-mono text-[11px]">{t.messageBlock}</pre>
+          <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-md bg-background p-2 font-mono text-[12px]">{t.messageBlock}</pre>
         </div>
       )}
       {t.profile && (
         <div>
           <div className="text-xs font-semibold text-muted-foreground">Profile</div>
-          <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-md bg-background p-2 font-mono text-[11px]">{t.profile}</pre>
+          <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-md bg-background p-2 font-mono text-[12px]">{t.profile}</pre>
         </div>
       )}
     </div>
@@ -192,7 +192,7 @@ export default function PluginTraceViewer({ compact }: FeatureProps) {
             renderExpanded={(t) => <TraceDetails t={t} />}
             columns={[
               { key: 'createdOn', header: 'Created', render: (t) => <span className="whitespace-nowrap text-xs">{new Date(t.createdOn).toLocaleString()}</span>, width: '150px' },
-              { key: 'typeName', header: 'Plugin type', render: (t) => <span className="break-all font-mono text-[11px]">{t.typeName.split(',')[0]}</span> },
+              { key: 'typeName', header: 'Plugin type', render: (t) => <span className="break-all font-mono text-[12px]">{t.typeName.split(',')[0]}</span> },
               { key: 'messageName', header: 'Message', render: (t) => <Badge variant="outline">{t.messageName}</Badge> },
               ...(compact ? [] : [{ key: 'primaryEntity', header: 'Entity', render: (t: PluginTrace) => <code className="font-mono text-xs">{t.primaryEntity}</code> }]),
               { key: 'durationMs', header: 'Duration', render: (t) => (t.durationMs !== null ? <span className={cn('text-xs', t.durationMs > 2000 && 'text-warning')}>{formatDuration(t.durationMs)}</span> : '—'), value: (t) => t.durationMs ?? -1 },

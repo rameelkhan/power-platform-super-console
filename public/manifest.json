@@ -3,7 +3,7 @@
   "name": "Power Platform Super Console (PPSC)",
   "short_name": "PPSC",
   "description": "Developer & admin toolkit for Dataverse / Dynamics 365: impersonation, record inspector, Web API playground and more.",
-  "version": "2026.12.24.2",
+  "version": "2026.12.26.1",
   "minimum_chrome_version": "116",
   "icons": {
     "16": "icons/icon16.png",
@@ -13,12 +13,14 @@
   },
   "action": {
     "default_title": "Power Platform Super Console",
-    "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",
       "48": "icons/icon48.png"
     }
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
   },
   "background": {
     "service_worker": "background.js",
@@ -45,7 +47,7 @@
       "all_frames": false
     }
   ],
-  "permissions": ["storage", "scripting", "activeTab", "tabs", "contextMenus", "clipboardWrite", "identity", "browsingData", "declarativeNetRequestWithHostAccess"],
+  "permissions": ["storage", "scripting", "activeTab", "tabs", "contextMenus", "clipboardWrite", "identity", "browsingData", "declarativeNetRequestWithHostAccess", "sidePanel"],
   "host_permissions": [
     "https://*.dynamics.com/*",
     "https://*.dynamics.cn/*",
@@ -75,6 +77,9 @@
     },
     "open-god-mode": {
       "description": "Toggle GOD Mode on the current form (assign a key in chrome://extensions/shortcuts)"
+    },
+    "open-side-panel": {
+      "description": "Open the PPSC side panel (assign a key in chrome://extensions/shortcuts)"
     },
     "open-form-inspector": {
       "description": "Open Form Inspector (assign a key in chrome://extensions/shortcuts)"

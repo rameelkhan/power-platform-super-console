@@ -4,7 +4,7 @@ import { useAsync } from '../../hooks/useEnv';
 import { OperationLogService } from '../../../shared/services/OperationLogService';
 import { DataverseUpdateExecutionService } from '../../../shared/services/recordEditor/DataverseUpdateExecutionService';
 import type { OperationLogEntry } from '../../../shared/types/settings';
-import { Badge, Button, Tabs } from '../../components/ui/primitives';
+import { Badge, Button, Tabs, tabPanel } from '../../components/ui/primitives';
 import { EmptyState, LoadingState, PanelHeader } from '../../components/common';
 import { DataTable } from '../../components/DataTable';
 import { ExportService } from '../../../shared/services/ExportService';
@@ -29,7 +29,8 @@ export default function OperationLog(_: FeatureProps) {
           </>
         }
       />
-      <div className="px-4 pt-2"><Tabs value={tab} onChange={setTab} items={[{ value: 'ops', label: 'All requests', count: ops.data?.length }, { value: 'updates', label: 'Record Inspector updates', count: updates.data?.length }]} /></div>
+      <div className="px-4 pt-2"><Tabs panelId="operation-log" value={tab} onChange={setTab} items={[{ value: 'ops', label: 'All requests', count: ops.data?.length }, { value: 'updates', label: 'Record Inspector updates', count: updates.data?.length }]} /></div>
+      <div className="contents" {...tabPanel('operation-log', tab)}>
       {tab === 'ops' ? (
         ops.loading ? <LoadingState /> : (
           <DataTable
@@ -69,6 +70,7 @@ export default function OperationLog(_: FeatureProps) {
           ]}
         />
       )}
+      </div>
     </div>
   );
 }

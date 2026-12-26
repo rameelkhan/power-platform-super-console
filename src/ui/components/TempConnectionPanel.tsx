@@ -103,7 +103,7 @@ export function TempConnectionPanel({ label, onConnected, onDisconnected, connec
           <Button size="xs" variant="ghost" className="ml-auto" onClick={() => void disconnect()}><Unplug /> Disconnect</Button>
         </div>
         <div className="text-xs text-muted-foreground">{connected.summary} · <code>{connected.env.url.replace('https://', '')}</code></div>
-        <div className="text-[11px] text-muted-foreground">Held in memory only. It ends when you disconnect, close this tab or reload the extension. Your browser’s own sign-in is not used or changed.</div>
+        <div className="text-[12px] text-muted-foreground">Held in memory only. It ends when you disconnect, close this tab or reload the extension. Your browser’s own sign-in is not used or changed.</div>
       </div>
     );
   }
@@ -163,7 +163,7 @@ export function TempConnectionPanel({ label, onConnected, onDisconnected, connec
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" disabled={busy} onClick={() => void connect(false)}>{busy ? <Loader2 className="animate-spin" /> : <Plug />} Connect</Button>
           <Button size="sm" variant="outline" disabled={busy} title="Skip the password and sign in with a code: works with MFA, conditional access and federated accounts" onClick={() => void connect(true)}>Connect with MFA / code sign-in</Button>
-          <span className="text-[11px] text-muted-foreground">Secrets stay in memory and are discarded when the connection ends.</span>
+          <span className="text-[12px] text-muted-foreground">Secrets stay in memory and are discarded when the connection ends.</span>
         </div>
       )}
     </div>

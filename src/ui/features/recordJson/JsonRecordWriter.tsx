@@ -134,7 +134,7 @@ export default function JsonRecordWriter({ params, compact }: FeatureProps) {
               <Checkbox checked={!!exec.bypassBusinessLogicExecution?.customSync} onChange={(v) => setExec({ ...exec, bypassBusinessLogicExecution: { customSync: v, customAsync: !!exec.bypassBusinessLogicExecution?.customAsync } })} label="Bypass custom synchronous plug-ins" />
               <Checkbox checked={!!exec.bypassBusinessLogicExecution?.customAsync} onChange={(v) => setExec({ ...exec, bypassBusinessLogicExecution: { customAsync: v, customSync: !!exec.bypassBusinessLogicExecution?.customSync } })} label="Bypass custom asynchronous plug-ins" />
               <Checkbox checked={!!exec.suppressCallbackRegistrationExpanderJob} onChange={(v) => setExec({ ...exec, suppressCallbackRegistrationExpanderJob: v })} label="Do not trigger Power Automate flows" />
-              <p className="text-[11px] text-muted-foreground">Bypassing needs the “Bypass Custom Business Logic” privilege.</p>
+              <p className="text-[12px] text-muted-foreground">Bypassing needs the “Bypass Custom Business Logic” privilege.</p>
             </div>
           </details>
         </Card>
@@ -158,9 +158,9 @@ export default function JsonRecordWriter({ params, compact }: FeatureProps) {
               {plan.map((w) => (
                 <div key={w.index} className="rounded-md border border-border/60 p-2 text-[12px]">
                   <div className="flex flex-wrap items-center gap-2"><Badge variant={w.error ? 'destructive' : 'outline'}>{w.method}</Badge><code className="font-mono">{w.path}</code><span className="text-muted-foreground">· {w.action}</span></div>
-                  {Object.keys(w.headers).length > 0 && <div className="font-mono text-[11px] text-muted-foreground">{Object.entries(w.headers).map(([k, v]) => `${k}: ${v}`).join(' · ')}</div>}
+                  {Object.keys(w.headers).length > 0 && <div className="font-mono text-[12px] text-muted-foreground">{Object.entries(w.headers).map(([k, v]) => `${k}: ${v}`).join(' · ')}</div>}
                   {w.error && <div className="text-destructive">{w.error}</div>}
-                  {w.notes.map((n, i) => <div key={i} className="text-[11px] text-muted-foreground">{n}</div>)}
+                  {w.notes.map((n, i) => <div key={i} className="text-[12px] text-muted-foreground">{n}</div>)}
                 </div>
               ))}
             </div>
@@ -179,7 +179,7 @@ export default function JsonRecordWriter({ params, compact }: FeatureProps) {
                     {r.id && <Button size="xs" variant="ghost" onClick={() => void navigator.clipboard.writeText(r.id!)}>Copy id</Button>}
                   </div>
                   {r.error && <div className="mt-1 whitespace-pre-wrap text-destructive">{r.error}</div>}
-                  {r.representation !== undefined && <pre className="mt-1 max-h-40 overflow-auto rounded bg-muted/40 p-1 font-mono text-[11px]">{JSON.stringify(r.representation, null, 2)}</pre>}
+                  {r.representation !== undefined && <pre className="mt-1 max-h-40 overflow-auto rounded bg-muted/40 p-1 font-mono text-[12px]">{JSON.stringify(r.representation, null, 2)}</pre>}
                 </div>
               ))}
             </div>

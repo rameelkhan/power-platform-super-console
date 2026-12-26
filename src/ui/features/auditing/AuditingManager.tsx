@@ -99,7 +99,7 @@ export default function AuditingManager(_: FeatureProps) {
             {enabling > 0 && <Badge variant="success">ENABLE auditing: {enabling}</Badge>}{' '}
             {disabling > 0 && <Badge variant="destructive">DISABLE auditing: {disabling}</Badge>}
           </p>
-          <div className="max-h-40 overflow-auto rounded border border-border p-2 font-mono text-[11px]">
+          <div className="max-h-40 overflow-auto rounded border border-border p-2 font-mono text-[12px]">
             {changes.map((c) => <div key={targetKey(c.target)}>{c.enabled ? '＋' : '－'} {c.label}</div>)}
           </div>
           <p className="text-xs text-muted-foreground">
@@ -228,7 +228,7 @@ export default function AuditingManager(_: FeatureProps) {
                     >
                       <span className="min-w-0 flex-1">
                         <span className="block truncate">{t.displayName}</span>
-                        <code className="block truncate font-mono text-[11px] text-violet">{t.logicalName}</code>
+                        <code className="block truncate font-mono text-[12px] text-violet">{t.logicalName}</code>
                       </span>
                       {t.auditEnabled ? <Badge variant="success">On</Badge> : <Badge variant="secondary">Off</Badge>}
                     </button>
@@ -238,7 +238,7 @@ export default function AuditingManager(_: FeatureProps) {
               </ul>
             )}
           </div>
-          <div className="border-t border-border px-3 py-1 text-[11px] text-muted-foreground">{visibleTables.length} / {tables.data?.length ?? 0} tables</div>
+          <div className="border-t border-border px-3 py-1 text-[12px] text-muted-foreground">{visibleTables.length} / {tables.data?.length ?? 0} tables</div>
         </div>
 
         {/* Table detail */}
@@ -319,7 +319,7 @@ export default function AuditingManager(_: FeatureProps) {
                         <Button size="xs" variant={a.auditEnabled ? 'outline' : 'secondary'} disabled={busy} onClick={(e) => { e.stopPropagation(); void execute(attrChanges([a], !a.auditEnabled), `${a.auditEnabled ? 'Disable' : 'Enable'} auditing for ${table}.${a.logicalName}?`); }}>
                           {a.auditEnabled ? 'Disable' : 'Enable'}
                         </Button>
-                      ) : <span className="text-[11px] text-muted-foreground" title={a.restriction ?? ''}>{a.restriction}</span>),
+                      ) : <span className="text-[12px] text-muted-foreground" title={a.restriction ?? ''}>{a.restriction}</span>),
                     },
                   ]}
                 />

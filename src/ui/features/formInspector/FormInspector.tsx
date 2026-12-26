@@ -6,7 +6,7 @@ import { useActiveEnv, useAsync, useClient } from '../../hooks/useEnv';
 import { PageService } from '../../../shared/services/PageService';
 import { MetadataService } from '../../../shared/services/MetadataService';
 import type { DataverseClient } from '../../../shared/dataverse/DataverseClient';
-import { Badge, Button, Card, Tabs } from '../../components/ui/primitives';
+import { Badge, Button, Card, Tabs, tabPanel } from '../../components/ui/primitives';
 import { CopyButton, EmptyState, ErrorState, GuidText, KeyValueGrid, LoadingState, LogicalNameBadge, Notice, PanelHeader, SearchInput } from '../../components/common';
 import { DataTable } from '../../components/DataTable';
 import { JsonViewer } from '../../components/JsonViewer';
@@ -92,7 +92,7 @@ export default function FormInspector({ params, compact, openTool }: FeatureProp
   ) : (
     <>
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">
-        <Tabs<Section>
+        <Tabs<Section> panelId="form-inspector"
           value={section}
           onChange={setSection}
           className="border-0"
@@ -112,7 +112,7 @@ export default function FormInspector({ params, compact, openTool }: FeatureProp
         {['attributes', 'controls', 'layout'].includes(section) && <SearchInput value={q} onChange={setQ} className="ml-auto w-56" />}
         {section === 'controls' && <Button size="xs" variant={onlyHidden ? 'default' : 'outline'} onClick={() => setOnlyHidden(!onlyHidden)}><EyeOff /> Hidden/disabled only</Button>}
       </div>
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div className="min-h-0 flex-1 overflow-auto" {...tabPanel('form-inspector', section)}>
         {section === 'overview' && (
           <div className="grid gap-3 p-4 lg:grid-cols-3">
             <Card className="p-3"><div className="mb-2 text-xs font-medium text-muted-foreground">Entity & record</div><KeyValueGrid items={[['Table', <LogicalNameBadge key="t" name={data.entity.name} />], ['Record ID', <GuidText key="r" value={data.entity.id} />], ['Primary value', data.entity.primaryValue ?? '—'], ['Dirty', data.entity.isDirty ? <Badge key="d" variant="warning">Unsaved changes</Badge> : 'No']]} /></Card>

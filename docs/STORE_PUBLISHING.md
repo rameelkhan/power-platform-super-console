@@ -21,12 +21,12 @@ Both stores accept the **same ZIP**: `release/ppsc-<version>.zip`, built by `npm
 
 | File | Use |
 |---|---|
-| `01-console.png` … `13-popup.png` | Screenshots, 1280×800. There are 13: Edge takes up to ten, Chrome takes five (suggested 01, 02, 03, 04 and 05). The file names say which tool each one shows |
+| `01-console.png` … `18-compare-records.png` | Screenshots, 1280×800. There are 18: Edge takes up to ten, Chrome takes five (suggested 01, 02, 03, 04 and 05). The file names say which tool each one shows. 01–13 keep their order (13 shows the side panel, which looks like the popup); 14–18 are the rail, Find on Form, Explain Command Bar Buttons, Column Metadata and Compare |
 | `promo-small-440x280.png` | Small promo tile (both stores) |
 | `promo-large-1400x560.png` | Chrome marquee tile, Edge large promo tile |
 | `logo-300x300.png` | Edge logo |
 
-They show the real extension with made-up Contoso data. After a visible change, run `npm run build` and then `npm run screenshots` to make them again, or `npm run screenshots -- 09 12` for only the images whose names start with those numbers (needs Node 22+ and Chrome or Edge; captions are in `scripts/store-screenshots.mjs`), and look at every image before uploading. Never use real customer data.
+They show the real extension with made-up Contoso data. After a visible change, run `npm run build` and then `npm run screenshots` to make them again, or `npm run screenshots -- 09 12` for only the images whose names start with those numbers, `01 promo` for the promo tiles and the logo (needs Node 22+ and Chrome or Edge; captions are in `scripts/store-screenshots.mjs`), and look at every image before uploading. Never use real customer data.
 
 **Privacy policy**: publish `docs/PRIVACY_POLICY.md` at a public URL (for example GitHub Pages, a GitHub repo file, or your website). Replace the contact placeholder first.
 
@@ -64,7 +64,7 @@ PPSC helps developers and administrators inspect, test and troubleshoot their ow
 **Detailed description:**
 > Power Platform Super Console (PPSC) — Everything Dataverse. One Powerful Console.
 >
-> A developer and administrator toolkit for Microsoft Dataverse, Dynamics 365 CE and model-driven Power Apps, with a quick popup and a full-page console.
+> A developer and administrator toolkit for Microsoft Dataverse, Dynamics 365 CE and model-driven Power Apps, with a rail and side panel next to your form and a full-page console.
 >
 > • Record Inspector: view and edit every column with metadata-driven editors, previews and optional business-logic suppression
 > • Impersonation Manager (CallerObjectId), verified by Dataverse, clearly indicated
@@ -74,6 +74,9 @@ PPSC helps developers and administrators inspect, test and troubleshoot their ow
 > • Environment variables, plug-in trace logs, audit history, translations, option sets, JavaScript web resources
 > • Document Template Manager: copy Word and Excel templates between environments
 > • Table icons for custom tables, and a Modern Theme Designer for model-driven apps
+> • Quick toggles, Find on Form and Debug Switches for the open form
+> • Explain why a command bar button is hidden; full column metadata
+> • Compare records, users and security roles; bulk update from FetchXML; restore old values from the audit history
 > • Clear cookies & cache for Dataverse environments
 >
 > Security first: all requests run inside your own signed-in Dynamics 365 tab with your own permissions. No servers, no telemetry, no stored passwords. Read-only mode, production warnings and confirmations for every change.
@@ -90,7 +93,7 @@ Chrome asks for these on the **Privacy practices** tab. Edge does not ask per pe
 ### 5.2 Permissions
 
 **storage**
-> PPSC uses chrome.storage to keep the user's own settings on their device: (1) preferences, saved environments, favourite tools, API request collections, saved queries, test-data templates, unsaved code drafts and a local log of the operations PPSC performed (method, path and status, never record contents), and (2) in session storage only, the active impersonation and temporary sign-in tokens, which are cleared when the browser closes. This data is not sent to the developer or any server; PPSC has no backend.
+> PPSC uses chrome.storage to keep the user's own settings on their device: (1) preferences, saved environments, favourite and recent tools, API request collections, saved queries, test-data templates, unsaved code drafts and a local log of the operations PPSC performed (method, path and status, never record contents), and (2) in session storage only, the active impersonation and temporary sign-in tokens, which are cleared when the browser closes. This data is not sent to the developer or any server; PPSC has no backend.
 
 **scripting**
 > PPSC works on Microsoft Dataverse / Dynamics 365 pages the user has open. chrome.scripting is used to (1) run the user's Dataverse Web API requests inside their own signed-in Dynamics 365 tab, so requests use the user's existing session and permissions and go only to that same organization, and (2) read and temporarily adjust the open form through Microsoft's documented Client API (Xrm): reading the record ID and fields, showing logical names, filling test data, or making hidden fields visible on the user's own screen. Scripts are only injected into the user's Dynamics 365 tabs, and only when the user uses a feature. No remote code is loaded; all injected functions are bundled with the extension.
@@ -99,10 +102,13 @@ Chrome asks for these on the **Privacy practices** tab. Edge does not ask per pe
 > PPSC needs chrome.tabs to work with the Dynamics 365 environments the user has open: (1) find the open tab that belongs to the selected environment, so requests run in the right organization, (2) detect which environment, table and record the user is viewing, (3) open records, table lists, admin pages and the PPSC console in a new tab or window when the user clicks, and (4) reload that environment's tabs after the user clears its cache or starts or stops impersonation, so the change takes effect. PPSC does not collect or send browsing history.
 
 **activeTab**
-> PPSC uses activeTab so its toolbar popup and keyboard shortcuts act on the page the user is looking at when they invoke the extension. For example: copying the current record ID (Alt+Shift+C), showing logical names on the open form (Alt+Shift+L), or opening all attributes of the current record. It is used only after a user action such as clicking the icon, pressing a shortcut or choosing a menu item.
+> PPSC uses activeTab so its side panel, toolbar popup and keyboard shortcuts act on the page the user is looking at when they invoke the extension. For example: copying the current record ID (Alt+Shift+C), showing logical names on the open form (Alt+Shift+L), or opening all attributes of the current record. It is used only after a user action such as clicking the icon, pressing a shortcut or choosing a menu item.
+
+**sidePanel**
+> PPSC uses chrome.sidePanel to show its tools next to the Dynamics 365 page the user is working on, so they can check or change a record without leaving the form. The panel opens only when the user clicks the toolbar button, the PPSC rail on a Dynamics 365 page or the right-click menu, or presses a shortcut. The user can choose the toolbar popup instead in Settings. It shows only pages included in the extension.
 
 **contextMenus**
-> PPSC adds a "Power Platform Super Console" right-click menu, shown only on Dynamics 365 pages, so developers and administrators can reach common actions without opening the popup: copy the record ID, table logical name or record URL, show or hide logical names, open all attributes of the record, unlock the form (GOD Mode, a temporary on-screen change) and open the Form Inspector. An action runs only when the user clicks it.
+> PPSC adds a "Power Platform Super Console" right-click menu, shown only on Dynamics 365 pages, so developers and administrators can reach common actions without opening the side panel or popup: open the side panel, copy the record ID, table logical name or record URL, show or hide logical names, open all attributes of the record, unlock the form (GOD Mode, a temporary on-screen change) and open the Form Inspector. An action runs only when the user clicks it.
 
 **clipboardWrite**
 > PPSC copies technical values to the clipboard when the user asks, through copy buttons, the right-click menu or a keyboard shortcut: record and user IDs, table and column logical names, record URLs, FetchXML, SQL and Web API queries, JSON results and tables of choice values that paste into Excel or Word. PPSC only writes to the clipboard; it does not use this permission to read it.
@@ -125,7 +131,7 @@ Answer **No, I am not using remote code**.
 
 ### 5.4 Edge: notes for certification (includes the permissions)
 > PPSC is a developer and admin toolkit for Microsoft Dataverse / Dynamics 365. It needs a Dataverse environment: sign in to one in a tab, open any record, then click the PPSC icon. It has no backend server.
-> Permissions: storage (local settings); scripting and tabs/activeTab (run Web API requests and Client API calls in the user's signed-in Dynamics tab, open records); contextMenus and clipboardWrite (copy IDs and names); identity (optional Entra sign-in); browsingData (clear cookies and cache for chosen environments only); declarativeNetRequestWithHostAccess (add the impersonation header for one environment while the user impersonates); Dynamics hosts (the environments); login.microsoftonline.com (tokens); maker and admin sites (environment banner only).
+> Permissions: storage (local settings); scripting and tabs/activeTab (run Web API requests and Client API calls in the user's signed-in Dynamics tab, open records); sidePanel (shows PPSC next to the page); contextMenus and clipboardWrite (copy IDs and names); identity (optional Entra sign-in); browsingData (clear cookies and cache for chosen environments only); declarativeNetRequestWithHostAccess (add the impersonation header for one environment while the user impersonates); Dynamics hosts (the environments); login.microsoftonline.com (tokens); maker and admin sites (environment banner only).
 > All code is bundled; sandbox.html runs the user's own script only on "Run preview".
 
 ### 5.5 Data usage (both stores)
@@ -142,7 +148,7 @@ Certify all three statements: data is not sold, not used for purposes unrelated 
 The privacy policy must agree with these answers. It needs to say that connection-string passwords and secrets are held in memory only and sent only to Microsoft sign-in, and that the optional MyMemory translation engine sends label text to api.mymemory.translated.net after the user agrees.
 
 ## 6. Notes for reviewers / certification
-> PPSC requires access to a Microsoft Dataverse / Dynamics 365 environment (e.g. a free trial from https://dynamics.microsoft.com). Sign in to the environment in a tab, open any record, then click the PPSC icon. The extension has no backend; all calls go from the browser to the signed-in environment. Without an environment, the popup and console open but show "No environment selected".
+> PPSC requires access to a Microsoft Dataverse / Dynamics 365 environment (e.g. a free trial from https://dynamics.microsoft.com). Sign in to the environment in a tab, open any record, then click the PPSC icon. The extension has no backend; all calls go from the browser to the signed-in environment. Without an environment, the side panel and console open but show "No environment selected".
 
 If you can, give testers a trial org with a test user (Edge allows credentials in the certification notes; never share production credentials).
 

@@ -7,7 +7,7 @@ npm run build
 Steps:
 1. `scripts/generate-icons.mjs` writes `public/icons/icon{16,32,48,128}.png` (pure Node PNG encoder).
 2. `tsc --noEmit` (strict).
-3. `vite build` → `dist/`: `popup.html`, `console.html`, `background.js` (ES-module service worker), hashed assets, `manifest.json`, `sandbox.html`, icons.
+3. `vite build` → `dist/`: `popup.html`, `sidepanel.html`, `console.html`, `background.js` (ES-module service worker), hashed assets, `manifest.json`, `sandbox.html`, icons.
 4. `vite build --config vite.content.config.ts` → `dist/content.js` (classic IIFE; content scripts cannot be ES modules).
 
 Monaco and its workers are bundled locally (MV3 forbids remote code). They are lazy-loaded only by tools that need an editor, so the popup stays small.

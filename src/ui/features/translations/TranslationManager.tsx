@@ -242,10 +242,10 @@ export default function TranslationManager(_: FeatureProps) {
           <table className="w-full text-[13px]">
             <thead className="sticky top-0 z-10 bg-panel text-left text-xs text-muted-foreground">
               <tr className="border-b border-border">
-                <th className="w-8 py-1.5 pl-3"><input type="checkbox" className="accent-[hsl(var(--primary))]" aria-label="Select all visible rows" checked={allVisibleSelected} disabled={!selectableVisible.length} onChange={(e) => setSelected((s) => { const n = new Set(s); selectableVisible.forEach((it) => (e.target.checked ? n.add(it.id) : n.delete(it.id))); return n; })} /></th>
-                <th className="px-2 py-1.5">Type</th>
-                <th className="px-2 py-1.5">Element</th>
-                {shownLangs.map((l) => <th key={l} className="min-w-[200px] px-2 py-1.5">{languageName(l)} <span className="font-mono">({l})</span>{l === base && <Badge className="ml-1">base</Badge>}</th>)}
+                <th scope="col" className="w-8 py-1.5 pl-3"><input type="checkbox" className="accent-[hsl(var(--primary))]" aria-label="Select all visible rows" checked={allVisibleSelected} disabled={!selectableVisible.length} onChange={(e) => setSelected((s) => { const n = new Set(s); selectableVisible.forEach((it) => (e.target.checked ? n.add(it.id) : n.delete(it.id))); return n; })} /></th>
+                <th scope="col" className="px-2 py-1.5">Type</th>
+                <th scope="col" className="px-2 py-1.5">Element</th>
+                {shownLangs.map((l) => <th scope="col" key={l} className="min-w-[200px] px-2 py-1.5">{languageName(l)} <span className="font-mono">({l})</span>{l === base && <Badge className="ml-1">base</Badge>}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -255,7 +255,7 @@ export default function TranslationManager(_: FeatureProps) {
                   <tr key={it.id} className="border-b border-border/50 align-top">
                     <td className="py-1 pl-3 pt-2">{it.editable && <input type="checkbox" className="accent-[hsl(var(--primary))]" aria-label={`Select ${it.context}`} checked={selected.has(it.id)} onChange={(e) => toggleRow(it.id, e.target.checked)} />}</td>
                     <td className="px-2 py-1"><Badge variant="outline">{KIND_LABELS[it.kind]}</Badge></td>
-                    <td className="px-2 py-1"><code className="break-all font-mono text-[11px] text-violet">{it.context}</code>{!it.editable && <div className="text-[11px] text-warning">{it.reason}</div>}</td>
+                    <td className="px-2 py-1"><code className="break-all font-mono text-[12px] text-violet">{it.context}</code>{!it.editable && <div className="text-[12px] text-warning">{it.reason}</div>}</td>
                     {shownLangs.map((l) => {
                       const v = valueOf(it, l);
                       const changed = pending[it.id]?.[l] !== undefined;
@@ -265,7 +265,7 @@ export default function TranslationManager(_: FeatureProps) {
                           {it.editable ? (
                             <div className="relative">
                               <Input dir="auto" lang={lcidLang(l)} value={v} onChange={(e) => edit(it, l, e.target.value)} title={auto ? 'Machine translated. Review before saving' : undefined} className={cn('h-7', changed && 'border-primary bg-primary/5', auto && 'pr-12', !v && 'border-warning/50', differ && 'border-cyan/40')} aria-label={`${it.context} ${l}`} />
-                              {auto && <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 font-mono text-[10px] text-primary">auto</span>}
+                              {auto && <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 font-mono text-[12px] text-primary">auto</span>}
                             </div>
                           ) : <span className="text-xs text-muted-foreground">—</span>}
                         </td>
@@ -315,7 +315,7 @@ export default function TranslationManager(_: FeatureProps) {
             {preview.warnings.length > 0 && <Notice tone="warning" title={`${preview.warnings.length} warning(s)`}>{preview.warnings.slice(0, 30).map((e) => <div key={e} className="text-xs">{e}</div>)}</Notice>}
             <Card className="max-h-[420px] overflow-auto">
               <table className="w-full text-xs">
-                <thead className="sticky top-0 bg-panel text-left text-muted-foreground"><tr><th className="px-2 py-1">Element</th><th className="px-2">Lang</th><th className="px-2">Before</th><th className="px-2">After</th></tr></thead>
+                <thead className="sticky top-0 bg-panel text-left text-muted-foreground"><tr><th scope="col" className="px-2 py-1">Element</th><th scope="col" className="px-2">Lang</th><th scope="col" className="px-2">Before</th><th scope="col" className="px-2">After</th></tr></thead>
                 <tbody>
                   {preview.changes.map((c, i) => (
                     <tr key={i} className="border-t border-border/50">

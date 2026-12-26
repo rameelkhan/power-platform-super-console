@@ -54,7 +54,7 @@ export function TextAttributeEditor({ attr, value, onChange, invalid, autoFocus 
   return (
     <div className="flex items-center gap-1">
       <Input type={type} value={v} maxLength={attr.maxLength} onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)} className={cn(invalid && 'border-destructive')} autoFocus={autoFocus} aria-label={attr.logicalName} />
-      {attr.maxLength && <span className="shrink-0 text-[10px] text-muted-foreground">{v.length}/{attr.maxLength}</span>}
+      {attr.maxLength && <span className="shrink-0 text-[12px] text-muted-foreground">{v.length}/{attr.maxLength}</span>}
     </div>
   );
 }
@@ -64,7 +64,7 @@ export function MemoAttributeEditor({ attr, value, onChange, invalid, autoFocus 
   return (
     <div>
       <Textarea rows={4} value={v} maxLength={attr.maxLength} onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)} className={cn('font-mono text-xs', invalid && 'border-destructive')} autoFocus={autoFocus} aria-label={attr.logicalName} />
-      {attr.maxLength && <div className="text-right text-[10px] text-muted-foreground">{v.length}/{attr.maxLength}</div>}
+      {attr.maxLength && <div className="text-right text-[12px] text-muted-foreground">{v.length}/{attr.maxLength}</div>}
     </div>
   );
 }
@@ -95,7 +95,7 @@ export function NumberAttributeEditor({ attr, value, onChange, invalid, autoFocu
         autoFocus={autoFocus}
         aria-label={attr.logicalName}
       />
-      {attr.precision !== undefined && !isInt && <span className="shrink-0 text-[10px] text-muted-foreground">{attr.precision} dp</span>}
+      {attr.precision !== undefined && !isInt && <span className="shrink-0 text-[12px] text-muted-foreground">{attr.precision} dp</span>}
     </div>
   );
 }
@@ -249,7 +249,7 @@ export function LookupAttributeEditor({ attr, value, onChange, client, invalid }
           <span className="flex min-w-0 flex-1 items-center gap-1 text-[13px]">
             <Badge variant="secondary" className="font-mono">{current.entity}</Badge>
             <span className="truncate font-medium">{current.name ?? '(unnamed)'}</span>
-            <code className="hidden truncate font-mono text-[10px] text-muted-foreground xl:inline">{current.id}</code>
+            <code className="hidden truncate font-mono text-[12px] text-muted-foreground xl:inline">{current.id}</code>
           </span>
         ) : (
           <span className="flex-1 text-[13px] text-muted-foreground">— none —</span>
@@ -283,14 +283,14 @@ export function LookupAttributeEditor({ attr, value, onChange, client, invalid }
               >
                 <span className="min-w-0 flex-1 truncate">{r.name}</span>
                 <Badge variant="secondary">{r.entityDisplayName}</Badge>
-                <code className="font-mono text-[10px] text-muted-foreground">{r.id}</code>
+                <code className="font-mono text-[12px] text-muted-foreground">{r.id}</code>
               </button>
             ))}
             {!busy && !results.length && !err && <div className="p-2 text-xs text-muted-foreground">No records found.</div>}
             {busy && <div className="flex items-center gap-1 p-2 text-xs text-muted-foreground"><Loader2 className="size-3 animate-spin" /> Searching…</div>}
             {next && !busy && <Button size="xs" variant="ghost" className="w-full" onClick={() => void run(true)}>Load more</Button>}
           </div>
-          <div className="mt-1 text-[10px] text-muted-foreground">Eligible targets from relationship metadata: {targets.join(', ')}</div>
+          <div className="mt-1 text-[12px] text-muted-foreground">Eligible targets from relationship metadata: {targets.join(', ')}</div>
         </div>
       )}
     </div>
@@ -315,7 +315,7 @@ export function FileAttributeEditor({ attr, value, onChange, record }: EditorPro
         <input type="file" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) onChange(await readFile(f)); }} />
       </label>
       {fv && <Button size="xs" variant="ghost" onClick={() => onChange(null)}>Undo</Button>}
-      {attr.maxSizeInKB && <span className="text-[10px] text-muted-foreground">max {attr.maxSizeInKB} KB</span>}
+      {attr.maxSizeInKB && <span className="text-[12px] text-muted-foreground">max {attr.maxSizeInKB} KB</span>}
     </div>
   );
 }

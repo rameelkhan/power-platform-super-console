@@ -7,8 +7,8 @@ import { ChoiceService, type ChoiceSet } from '../../../shared/services/ChoiceSe
 import { MetadataService } from '../../../shared/services/MetadataService';
 import { ExportService } from '../../../shared/services/ExportService';
 import { languageName } from '../../../shared/utils/format';
-import { Badge, Button, Card, Select, Tabs } from '../../components/ui/primitives';
-import { CopyButton, EmptyState, ErrorState, LoadingState, LogicalNameBadge, PanelHeader, SearchInput } from '../../components/common';
+import { Badge, Button, Card, Select, Tabs, tabPanel } from '../../components/ui/primitives';
+import { Capped, CopyButton, EmptyState, ErrorState, LoadingState, LogicalNameBadge, PanelHeader, SearchInput } from '../../components/common';
 import { EntityPicker } from '../../components/EnvironmentWidgets';
 import { cn } from '../../lib/cn';
 import { useAppStore } from '../../state/appStore';
@@ -50,9 +50,9 @@ function ChoiceTable({ c, lang }: { c: ChoiceSet; lang: number | '' }) {
             <span className="truncate text-[14px] font-semibold">{c.displayName || c.name}</span>
             <Badge variant="outline">{c.kind}</Badge>
             {c.isGlobal && <Badge variant="cyan">global{c.globalName ? `: ${c.globalName}` : ''}</Badge>}
-            <span className="text-[11px] text-muted-foreground">{c.options.length} options</span>
+            <span className="text-[12px] text-muted-foreground">{c.options.length} options</span>
           </div>
-          <div className="text-[11px] text-muted-foreground">
+          <div className="text-[12px] text-muted-foreground">
             Column: <code className="font-mono text-violet">{c.attribute ?? c.name}</code>
           </div>
         </div>
@@ -60,7 +60,7 @@ function ChoiceTable({ c, lang }: { c: ChoiceSet; lang: number | '' }) {
       </div>
       <table className="w-full text-[13px]">
         <thead className="bg-secondary/40 text-left text-xs text-muted-foreground">
-          <tr>{cols.map((k) => <th key={k.key} className={cn('px-3 py-1 font-medium', (k.key === 'value' || k.key === 'state') && 'text-right')}>{k.title}</th>)}</tr>
+          <tr>{cols.map((k) => <th scope="col" key={k.key} className={cn('px-3 py-1 font-medium', (k.key === 'value' || k.key === 'state') && 'text-right')}>{k.title}</th>)}</tr>
         </thead>
         <tbody>
           {c.options.map((o) => (
@@ -109,7 +109,7 @@ export default function OptionSetExplorer({ params, compact }: FeatureProps) {
     <div className="flex h-full min-h-0 flex-col">
       <PanelHeader icon={<ListTree className="size-5" />} title="Option Set Explorer" subtitle="Global and local choices with integer values and localized labels." actions={<div className="flex gap-2"><CopyTablesButton sets={tab === 'local' ? sets : sel ? [sel] : []} lang={lang} size="sm" label={tab === 'local' ? 'Copy all' : 'Copy table'} /><Button size="sm" variant="outline" disabled={!sets.length} onClick={() => ExportService.csv(`choices-${tab}${entity ? '-' + entity : ''}`, exportRows(sets))}><Download /> Export CSV</Button></div>} />
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">
-        <Tabs value={tab} onChange={(v) => { setTab(v); setSel(null); }} className="border-0" items={[{ value: 'global', label: 'Global choices' }, { value: 'local', label: 'Table choices (local + bound)' }]} />
+        <Tabs panelId="option-sets" value={tab} onChange={(v) => { setTab(v); setSel(null); }} className="border-0" items={[{ value: 'global', label: 'Global choices' }, { value: 'local', label: 'Table choices (local + bound)' }]} />
         {tab === 'local' && <div className="w-56"><EntityPicker value={entity} onChange={setEntity} /></div>}
         <SearchInput value={q} onChange={setQ} placeholder={tab === 'local' ? 'Search name, column, label or value' : 'Search name, label or value'} className="w-64" />
         <Select value={lang} onChange={(e) => setLang(e.target.value ? Number(e.target.value) : '')} className="w-44" aria-label="Label language">
@@ -117,23 +117,24 @@ export default function OptionSetExplorer({ params, compact }: FeatureProps) {
           {(langs.data?.provisioned ?? []).map((l) => <option key={l} value={l}>{languageName(l)} ({l})</option>)}
         </Select>
       </div>
+      <div className="contents" {...tabPanel('option-sets', tab)}>
       {tab === 'local' ? (
         <div className="min-h-0 flex-1 space-y-3 overflow-auto p-4">
-          {!entity ? <EmptyState title="Pick a table" message="Choose a table to see all of its choice columns (choices, multi-select, Yes/No, Status and Status Reason)." /> : src.loading ? <LoadingState /> : src.error ? <ErrorState error={src.error} onRetry={src.reload} /> : !sets.length ? <EmptyState title="No choices found" /> : sets.map((c) => <ChoiceTable key={c.key} c={c} lang={lang} />)}
+          {!entity ? <EmptyState title="Pick a table" message="Choose a table to see all of its choice columns (choices, multi-select, Yes/No, Status and Status Reason)." /> : src.loading ? <LoadingState /> : src.error ? <ErrorState error={src.error} onRetry={src.reload} /> : !sets.length ? <EmptyState title="No choices found" /> : <Capped items={sets} size={50}>{(c) => <ChoiceTable key={c.key} c={c} lang={lang} />}</Capped>}
         </div>
       ) : (
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(280px,380px)_1fr]">
         <div className="min-h-0 overflow-auto border-r border-border">
-          {src.loading ? <LoadingState /> : src.error ? <ErrorState error={src.error} onRetry={src.reload} /> : !sets.length ? <EmptyState title="No choices found" /> : sets.map((c) => (
+          {src.loading ? <LoadingState /> : src.error ? <ErrorState error={src.error} onRetry={src.reload} /> : !sets.length ? <EmptyState title="No choices found" /> : <Capped items={sets}>{(c) => (
             <button key={c.key} onClick={() => setSel(c)} className={cn('block w-full border-b border-border/50 px-3 py-1.5 text-left hover:bg-secondary/50', sel?.key === c.key && 'bg-primary/10')}>
               <div className="flex items-center gap-1.5">
                 <span className="truncate text-[13px]">{c.displayName}</span>
                 <Badge variant="outline">{c.kind}</Badge>
-                <span className="ml-auto text-[11px] text-muted-foreground">{c.options.length}</span>
+                <span className="ml-auto text-[12px] text-muted-foreground">{c.options.length}</span>
               </div>
-              <code className="font-mono text-[11px] text-violet">{c.name}</code>
+              <code className="font-mono text-[12px] text-violet">{c.name}</code>
             </button>
-          ))}
+          )}</Capped>}
         </div>
         <div className="min-h-0 overflow-auto p-4">
           {!sel ? <EmptyState title="Select a choice" /> : (
@@ -147,11 +148,11 @@ export default function OptionSetExplorer({ params, compact }: FeatureProps) {
               </Card>
               <Card>
                 <table className="w-full text-[13px]">
-                  <thead className="text-left text-xs text-muted-foreground"><tr className="border-b border-border"><th className="px-3 py-1.5">Value</th><th className="px-2">Label</th>{(langs.data?.provisioned ?? []).length > 1 && <th className="px-2">All languages</th>}<th className="px-2">Description</th></tr></thead>
+                  <thead className="text-left text-xs text-muted-foreground"><tr className="border-b border-border"><th scope="col" className="px-3 py-1.5">Value</th><th scope="col" className="px-2">Label</th>{(langs.data?.provisioned ?? []).length > 1 && <th scope="col" className="px-2">All languages</th>}<th scope="col" className="px-2">Description</th></tr></thead>
                   <tbody>
                     {sel.options.map((o) => (
                       <tr key={o.value} className="border-b border-border/50 align-top">
-                        <td className="px-3 py-1.5"><span className="inline-flex items-center"><code className="font-mono text-cyan">{o.value}</code><CopyButton value={String(o.value)} label="value" /></span>{o.state !== undefined && <div className="text-[10px] text-muted-foreground">state {o.state}</div>}</td>
+                        <td className="px-3 py-1.5"><span className="inline-flex items-center"><code className="font-mono text-cyan">{o.value}</code><CopyButton value={String(o.value)} label="value" /></span>{o.state !== undefined && <div className="text-[12px] text-muted-foreground">state {o.state}</div>}</td>
                         <td className="px-2 py-1.5">{o.color && <span className="mr-1 inline-block size-2.5 rounded-full" style={{ background: o.color }} />}{lang ? o.labels[lang] ?? <i className="text-muted-foreground">missing</i> : o.label}</td>
                         {(langs.data?.provisioned ?? []).length > 1 && <td className="px-2 py-1.5 text-xs">{Object.entries(o.labels).map(([k, v]) => <div key={k}><span className="text-muted-foreground">{k}:</span> {v}</div>)}</td>}
                         <td className="px-2 py-1.5 text-xs text-muted-foreground">{o.description}</td>
@@ -165,6 +166,7 @@ export default function OptionSetExplorer({ params, compact }: FeatureProps) {
         </div>
       </div>
       )}
+      </div>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { ChevronLeft, ChevronRight, Copy, Download, FileCode2, Loader2, Play, Plus, Save, Square, Trash2, Upload, Wand2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Copy, Download, FileCode2, ListChecks, Loader2, Play, Plus, Save, Square, Trash2, Upload, Wand2 } from 'lucide-react';
 import type { FeatureProps } from '../types';
 import { useAppStore } from '../../state/appStore';
 import { useActiveEnv, useAsync, useClient } from '../../hooks/useEnv';
@@ -12,7 +12,7 @@ import { MetadataService } from '../../../shared/services/MetadataService';
 import { ExportService } from '../../../shared/services/ExportService';
 import { downloadText, readFileAsText } from '../../../shared/utils/browser';
 import { Badge, Button, Card, Checkbox, Input, Select } from '../../components/ui/primitives';
-import { CopyButton, EmptyState, ErrorState, Notice, PanelHeader, SearchInput } from '../../components/common';
+import { Capped, CopyButton, EmptyState, ErrorState, Notice, PanelHeader, SearchInput } from '../../components/common';
 import { EntityPicker } from '../../components/EnvironmentWidgets';
 import { Dialog } from '../../components/Dialog';
 import { CodeEditor } from '../../components/editors';
@@ -161,15 +161,17 @@ function Results({ rows, columns, primaryId, onView }: { rows: FxRow[]; columns:
       <div className="min-h-0 flex-1 overflow-auto">
         <table className="w-full border-collapse text-[12px]" data-testid="fx-grid">
           <thead className="sticky top-0 bg-panel"><tr>
-            <th className="w-14 px-1" />
+            <th scope="col" className="w-14 px-1"><span className="sr-only">Row actions</span></th>
             {columns.map((c) => (
-              <th key={c} style={{ resize: 'horizontal', overflow: 'hidden', minWidth: 80 }} className="cursor-pointer whitespace-nowrap border-b border-border px-2 py-1 text-left font-mono font-medium" onClick={() => setSort(sort?.col === c ? (sort.dir === 1 ? { col: c, dir: -1 } : null) : { col: c, dir: 1 })}>
-                {c}{sort?.col === c ? (sort.dir === 1 ? ' ▲' : ' ▼') : ''}
+              <th scope="col" key={c} style={{ resize: 'horizontal', overflow: 'hidden', minWidth: 80 }} aria-sort={sort?.col === c ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'} className="whitespace-nowrap border-b border-border px-2 py-1 text-left font-mono font-medium">
+                <button type="button" className="w-full text-left hover:text-primary" onClick={() => setSort(sort?.col === c ? (sort.dir === 1 ? { col: c, dir: -1 } : null) : { col: c, dir: 1 })}>
+                  {c}<span aria-hidden>{sort?.col === c ? (sort.dir === 1 ? ' ▲' : ' ▼') : ''}</span>
+                </button>
               </th>
             ))}
           </tr></thead>
           <tbody>
-            {shown.map((r, i) => (
+            <Capped items={shown} colSpan={columns.length + 1}>{(r, i) => (
               <tr key={r.id ?? i} className="border-b border-border/40 hover:bg-muted/40">
                 <td className="whitespace-nowrap px-1">
                   <Button size="iconSm" variant="ghost" title="View full record" aria-label="View record" onClick={() => onView(r)}><FileCode2 /></Button>
@@ -184,7 +186,7 @@ function Results({ rows, columns, primaryId, onView }: { rows: FxRow[]; columns:
                   );
                 })}
               </tr>
-            ))}
+            )}</Capped>
           </tbody>
         </table>
       </div>
@@ -192,11 +194,11 @@ function Results({ rows, columns, primaryId, onView }: { rows: FxRow[]; columns:
   );
 }
 
-export default function FetchXmlBuilder({ compact }: FeatureProps) {
+export default function FetchXmlBuilder({ compact, params, openTool }: FeatureProps) {
   const client = useClient();
   const env = useActiveEnv();
   const notify = useAppStore((s) => s.notify);
-  const [xml, setXml] = React.useState(STARTER);
+  const [xml, setXml] = React.useState(() => params?.xml ?? (params?.entity ? buildFetchXml(emptyModel(params.entity)) : STARTER));
   const [tab, setTab] = React.useState<'builder' | 'xml'>('builder');
   const [pageSize, setPageSize] = React.useState(50);
   const [maxAll, setMaxAll] = React.useState(10000);
@@ -291,7 +293,7 @@ export default function FetchXmlBuilder({ compact }: FeatureProps) {
           </div>
           {folders.map((f) => (
             <div key={f}>
-              <div className="text-[11px] font-semibold text-muted-foreground">{f || 'Unfiled'}</div>
+              <div className="text-[12px] font-semibold text-muted-foreground">{f || 'Unfiled'}</div>
               {saved.filter((s) => s.folder === f).map((s) => (
                 <div key={s.id} className={cn('flex items-center gap-1 rounded px-1', currentId === s.id && 'bg-primary/10')}>
                   <button className="min-w-0 flex-1 truncate text-left hover:underline" onClick={() => { setXml(s.xml); setCurrentId(s.id); setSaveName(s.name); setSaveFolder(s.folder); setRes(null); resetPaging(); }}>{s.name}</button>
@@ -315,6 +317,7 @@ export default function FetchXmlBuilder({ compact }: FeatureProps) {
           <Button size="sm" variant="outline" disabled={!res?.page?.more || !!busy} onClick={() => void run(pageNo + 1, cookies[pageNo])}>Next <ChevronRight /></Button>
           <label className="ml-auto flex items-center gap-1 text-xs">max <Input type="number" min={1} value={maxAll} onChange={(e) => setMaxAll(Math.max(1, Number(e.target.value) || 1))} className="w-24" aria-label="Maximum records" /></label>
           <Button size="sm" variant="outline" disabled={!!busy || !!errors.length} onClick={() => void runAll()}>Retrieve all</Button>
+          {openTool && !parsed.model?.aggregate && <Button size="sm" variant="outline" disabled={!!busy || !!errors.length || !entity} title="Update or delete the records this query finds" onClick={() => openTool('bulk-fetchxml', { xml })}><ListChecks /> Bulk change…</Button>}
           {busy && <Button size="sm" variant="outline" onClick={() => abort.current?.abort()}><Square /> Stop</Button>}
         </div>
         {busy && <div className="text-xs text-muted-foreground">{busy}</div>}

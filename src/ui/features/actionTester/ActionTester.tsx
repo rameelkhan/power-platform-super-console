@@ -65,7 +65,7 @@ export default function ActionTester({ compact }: FeatureProps) {
         message: (
           <div className="space-y-2 text-[13px]">
             <p>{sel.source === 'customapi' ? 'Custom API' : 'Custom action'} <code className="font-mono">{sel.name}</code> will run in <b>{env.name}</b>{writes ? ' and may change data' : ''}. Its plug-ins and workflow steps run as they would for any caller.</p>
-            <pre className="max-h-40 overflow-auto rounded bg-secondary p-2 font-mono text-[11px]">{built.request.method} /{built.request.path}{built.request.body ? `\n${JSON.stringify(built.request.body, null, 2)}` : ''}</pre>
+            <pre className="max-h-40 overflow-auto rounded bg-secondary p-2 font-mono text-[12px]">{built.request.method} /{built.request.path}{built.request.body ? `\n${JSON.stringify(built.request.body, null, 2)}` : ''}</pre>
           </div>
         ),
       });
@@ -162,12 +162,12 @@ export default function ActionTester({ compact }: FeatureProps) {
             {ops.loading && !ops.data ? <LoadingState label="Reading custom APIs and actions…" /> : ops.error ? <ErrorState error={ops.error} onRetry={ops.reload} /> : rows.map((o) => (
               <button key={`${o.source}:${o.id}`} onClick={() => choose(o)} className={cn('block w-full border-b border-border/50 px-3 py-1.5 text-left hover:bg-secondary/50', sel?.id === o.id && sel.source === o.source && 'bg-primary/10')}>
                 <div className="flex items-center gap-1"><code className="truncate font-mono text-[12px]">{o.name}</code>{!o.active && <Badge variant="warning">off</Badge>}</div>
-                <div className="truncate text-[11px] text-muted-foreground">{o.source === 'customapi' ? 'API' : 'Action'} · {o.isFunction ? 'function' : 'action'} · {o.binding === 'Global' ? 'global' : o.boundEntity} · {o.request.length} in / {o.response.length} out</div>
+                <div className="truncate text-[12px] text-muted-foreground">{o.source === 'customapi' ? 'API' : 'Action'} · {o.isFunction ? 'function' : 'action'} · {o.binding === 'Global' ? 'global' : o.boundEntity} · {o.request.length} in / {o.response.length} out</div>
               </button>
             ))}
             {ops.data && !rows.length && <div className="p-4 text-center text-xs text-muted-foreground">Nothing matches.</div>}
           </div>
-          <div className="border-t border-border px-3 py-1 text-[11px] text-muted-foreground">{rows.length} of {ops.data?.length ?? 0}</div>
+          <div className="border-t border-border px-3 py-1 text-[12px] text-muted-foreground">{rows.length} of {ops.data?.length ?? 0}</div>
         </div>
         <div className="min-h-0 overflow-auto">{sel ? detail : <EmptyState title="Select a custom API or action" message="Its parameters appear here, with a live preview of the request." icon={<Webhook className="size-8" />} />}</div>
       </div>

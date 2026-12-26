@@ -12,7 +12,8 @@
   --panel: 240 4% 10%;
   --sidebar: 240 3% 6%;
   --border: 240 3% 16%;
-  --input: 240 3% 22%;
+  /* 3:1 against every surface (WCAG 1.4.11): it draws the edge of inputs and the "off" switch. */
+  --input: 240 3% 44%;
   --ring: 212 90% 62%;
   --primary: 212 90% 62%;
   --primary-foreground: 220 30% 8%;
@@ -22,7 +23,9 @@
   --muted-foreground: 240 3% 64%;
   --accent: 212 90% 62%;
   --accent-foreground: 220 30% 8%;
-  --destructive: 358 75% 59%;
+  /* Readable as text on dark surfaces; fills with white text use --destructive-band. */
+  --destructive: 358 75% 68%;
+  --destructive-band: 0 72% 42%;
   --destructive-foreground: 0 0% 100%;
   --success: 151 50% 53%;
   --warning: 36 90% 55%;
@@ -41,20 +44,21 @@
   --panel: 0 0% 100%;
   --sidebar: 240 5% 96%;
   --border: 240 5% 89%;
-  --input: 240 5% 82%;
+  --input: 240 5% 54%;
   --ring: 208 85% 40%;
-  --primary: 208 85% 40%;
+  --primary: 208 85% 37%;
   --primary-foreground: 0 0% 100%;
   --secondary: 240 5% 94%;
   --secondary-foreground: 0 0% 9%;
   --muted: 240 5% 96%;
   --muted-foreground: 0 0% 36%;
-  --accent: 208 85% 40%;
+  --accent: 208 85% 37%;
   --accent-foreground: 0 0% 100%;
-  --destructive: 0 72% 51%;
+  --destructive: 0 72% 43%;
+  --destructive-band: 0 72% 42%;
   --destructive-foreground: 0 0% 100%;
-  --success: 142 76% 32%;
-  --warning: 32 90% 38%;
+  --success: 142 76% 24%;
+  --warning: 32 90% 29%;
   --cyan: 175 60% 26%;
   --violet: 213 50% 34%;
   --impersonation: 322 70% 40%;
@@ -104,6 +108,41 @@ body {
 /* One icon stroke everywhere (lucide adds the .lucide class). */
 svg.lucide {
   stroke-width: 1.75;
+}
+
+/* ---------- display settings (Settings > Display) ----------
+   Every font size in this stylesheet is multiplied by --text-scale at build time (see postcss.config.js). */
+:root { --text-scale: 1; }
+:root[data-text='large'] { --text-scale: 1.12; }
+:root[data-text='xlarge'] { --text-scale: 1.25; }
+
+:root[data-density='compact'] .ppsc-cell { padding-top: 1px; padding-bottom: 1px; }
+:root[data-density='compact'] .ppsc-nav { height: 26px; }
+:root[data-density='compact'] .ppsc-tile { height: auto; min-height: 56px; padding-block: 6px; gap: 4px; }
+:root:is([data-text='large'], [data-text='xlarge']) .ppsc-tile { height: auto; min-height: 72px; padding-block: 6px; }
+:root[data-density='compact']:is([data-text='large'], [data-text='xlarge']) .ppsc-tile { min-height: 56px; }
+:root[data-density='compact'] .ppsc-card { padding: 10px; }
+:root[data-density='compact'] .ppsc-stack { margin-bottom: 16px; }
+
+/* ---------- motion and contrast preferences of the system ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  /* Progress must stay visible without movement. */
+  .ppsc-progress { width: 100% !important; }
+}
+
+/* Windows high contrast: backgrounds are dropped, so state that is carried by colour gets an edge. */
+@media (forced-colors: active) {
+  button, [role='tab'], [role='switch'], .ppsc-tile { border: 1px solid ButtonText; }
+  [role='switch'][aria-checked='true'], [role='tab'][aria-selected='true'], [role='option'][aria-selected='true'], [aria-pressed='true'], tr[aria-current='true'] { outline: 2px solid Highlight; outline-offset: -2px; }
+  [role='switch'] > span { forced-color-adjust: none; background: ButtonText; }
+  :focus-visible { outline: 3px solid Highlight; }
+  svg.lucide { color: CanvasText; }
 }
 
 @keyframes ppsc-slide {

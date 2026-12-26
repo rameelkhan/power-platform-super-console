@@ -7,7 +7,7 @@ import { AuditService, type AuditEntry } from '../../../shared/services/AuditSer
 import { NavigationService } from '../../../shared/services/NavigationService';
 import { ExportService } from '../../../shared/services/ExportService';
 import { isGuid, normalizeGuid } from '../../../shared/utils/guid';
-import { Badge, Button, Card, Field, Input, Tabs, Textarea } from '../../components/ui/primitives';
+import { Badge, Button, Card, Field, Input, Tabs, Textarea, tabPanel } from '../../components/ui/primitives';
 import { EmptyState, ErrorState, KeyValueGrid, LoadingState, Notice, PanelHeader } from '../../components/common';
 import { EntityPicker } from '../../components/EnvironmentWidgets';
 import { DataTable } from '../../components/DataTable';
@@ -138,11 +138,11 @@ export default function AuditAdmin(_: FeatureProps) {
           Supported alternatives: export and annotate audit data externally, correct the <i>current</i> record value (which creates a new audit entry), or delete a record's full change history with <code>DeleteRecordChangeHistory</code> where policy permits.
         </Notice>
         <div className="flex flex-wrap items-center gap-2">
-          <Tabs<Tab> value={tab} onChange={setTab} className="border-0" items={[{ value: 'config', label: 'Configuration' }, { value: 'review', label: 'Bulk review & deletion' }, { value: 'analysis', label: 'Analysis & reporting' }, { value: 'retention', label: 'Retention' }]} />
+          <Tabs<Tab> panelId="audit-admin" value={tab} onChange={setTab} className="border-0" items={[{ value: 'config', label: 'Configuration' }, { value: 'review', label: 'Bulk review & deletion' }, { value: 'analysis', label: 'Analysis & reporting' }, { value: 'retention', label: 'Retention' }]} />
           <div className="w-56"><EntityPicker value={entity} onChange={setEntity} placeholder={tab === 'analysis' ? 'Table (empty = all)' : 'Table'} /></div>
         </div>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto p-4">
+      <div className="min-h-0 flex-1 overflow-auto p-4" {...tabPanel('audit-admin', tab)}>
         {tab === 'config' && (config.loading ? <LoadingState /> : config.error ? <ErrorState error={config.error} /> : config.data && (
           <div className="space-y-3">
             <Card className="p-3">

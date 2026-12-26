@@ -8,7 +8,7 @@ import { WebResourceService, type WebResourceSummary } from '../../../shared/ser
 import { PolymorphicLookupService } from '../../../shared/services/PolymorphicLookupService';
 import { validResourceName } from '../../../shared/services/TableIconService';
 import { downloadText, readFileAsText } from '../../../shared/utils/browser';
-import { Badge, Button, Card, Checkbox, Field, Input, Select, Tabs } from '../../components/ui/primitives';
+import { Badge, Button, Card, Checkbox, Field, Input, Select, Tabs, tabPanel } from '../../components/ui/primitives';
 import { CopyButton, EmptyState, ErrorState, Notice, PanelHeader } from '../../components/common';
 import { useConfirm } from '../../components/Dialog';
 import { useAppStore } from '../../state/appStore';
@@ -153,8 +153,8 @@ function Designer({ env, client }: { env: DataverseEnvironment; client: Datavers
             </Card>
 
             <Card className="p-3">
-              <Tabs value={tab} onChange={setTab} items={[{ value: 'theme', label: 'Theme' }, { value: 'header', label: 'App header' }, { value: 'palette', label: 'Palette', count: Object.values(theme.slots).filter(Boolean).length }, { value: 'xml', label: 'XML' }]} />
-              <div className="pt-3">
+              <Tabs panelId="modern-theme" value={tab} onChange={setTab} items={[{ value: 'theme', label: 'Theme' }, { value: 'header', label: 'App header' }, { value: 'palette', label: 'Palette', count: Object.values(theme.slots).filter(Boolean).length }, { value: 'xml', label: 'XML' }]} />
+              <div className="pt-3" {...tabPanel('modern-theme', tab)}>
                 {tab === 'theme' && (
                   <div className="grid gap-3 sm:grid-cols-2">
                     <ColorField label="Base colour" value={theme.basePaletteColor} fallback="#0F6CBD" onChange={(v) => set({ basePaletteColor: v })} />

@@ -5,8 +5,8 @@ import { useActiveEnv, useClient } from '../../hooks/useEnv';
 import { SecurityRoleService, matrixToRecords, type Principal } from '../../../shared/services/security/SecurityRoleService';
 import { UserSecurityService, grantsOfUser, type MergedTableRow, type UserRef, type UserRoleGrant, type UserRoleIndex } from '../../../shared/services/security/UserSecurityService';
 import { ExportService } from '../../../shared/services/ExportService';
-import { Badge, Button, Checkbox, Select, Tabs } from '../../components/ui/primitives';
-import { EmptyState, ErrorState, LoadingState, PanelHeader, SearchInput } from '../../components/common';
+import { Badge, Button, Checkbox, Select, Tabs, tabPanel } from '../../components/ui/primitives';
+import { Capped, EmptyState, ErrorState, LoadingState, PanelHeader, SearchInput } from '../../components/common';
 import { DepthLegend, PrincipalPicker, VerbCells, VerbHeaders } from './shared';
 
 type View = 'user' | 'all';
@@ -32,7 +32,7 @@ function RolesPanel({ grants }: { grants: UserRoleGrant[] }) {
       {grants.length ? (
         <div className="max-h-56 overflow-auto border-t border-border/60">
           <table className="w-full text-[12px]">
-            <thead className="sticky top-0 bg-panel text-left text-muted-foreground"><tr className="border-b border-border"><th className="px-4 py-1.5 font-medium">Role</th><th className="px-2 py-1.5 font-medium">Business unit</th><th className="px-2 py-1.5 font-medium">Granted via</th></tr></thead>
+            <thead className="sticky top-0 bg-panel text-left text-muted-foreground"><tr className="border-b border-border"><th scope="col" className="px-4 py-1.5 font-medium">Role</th><th scope="col" className="px-2 py-1.5 font-medium">Business unit</th><th scope="col" className="px-2 py-1.5 font-medium">Granted via</th></tr></thead>
             <tbody>
               {grants.map((g, i) => (
                 <tr key={`${g.role.roleid}${i}`} className="border-b border-border/40 hover:bg-muted/30">
@@ -106,8 +106,9 @@ export default function UserSecurity({ params, openTool, compact }: FeatureProps
 
   const body = (
     <div className="flex min-h-0 flex-1 flex-col">
-      <Tabs value={view} onChange={(v) => { setView(v); setError(null); if (v === 'all' && !idx && !busy) void loadAll(includeDisabled); }} className="px-3"
+      <Tabs panelId="user-security" value={view} onChange={(v) => { setView(v); setError(null); if (v === 'all' && !idx && !busy) void loadAll(includeDisabled); }} className="px-3"
         items={[{ value: 'user', label: 'One user' }, { value: 'all', label: 'All users and their roles', count: idx?.users.size }]} />
+      <div className="contents" {...tabPanel('user-security', view)}>
       {view === 'user' ? (
         <>
           <div className="border-b border-border px-4 py-2"><PrincipalPicker client={client} kind="user" multi={false} label="User" value={user} onChange={(v) => { setUser(v); if (v[0]) void loadUser(v[0]); else setAccess(null); }} /></div>
@@ -126,21 +127,21 @@ export default function UserSecurity({ params, openTool, compact }: FeatureProps
                   </span>
                 </div>
                 <table className="w-full text-[12px]">
-                  <thead className="sticky top-0 z-10 bg-panel text-muted-foreground"><tr className="border-b border-border"><th className="px-3 py-1.5 text-left font-medium">Table</th><VerbHeaders /></tr></thead>
+                  <thead className="sticky top-0 z-10 bg-panel text-muted-foreground"><tr className="border-b border-border"><th scope="col" className="px-3 py-1.5 text-left font-medium">Table</th><VerbHeaders /></tr></thead>
                   <tbody>
-                    {tables.map((r) => (
+                    <Capped items={tables} colSpan={9}>{(r) => (
                       <tr key={r.table} className="border-b border-border/50 hover:bg-muted/30" title={Object.entries(r.grantedBy).map(([v, n]) => `${v}: ${n!.join(', ')}`).join('\n')}>
-                        <td className="px-3 py-1"><button className="font-medium text-primary hover:underline" title="Show every user and role with access to this table" onClick={() => openTool?.('table-user-access', { entity: r.table })}>{r.displayName}</button><div className="font-mono text-[11px] text-muted-foreground">{r.table}</div></td>
+                        <td className="px-3 py-1"><button className="font-medium text-primary hover:underline" title="Show every user and role with access to this table" onClick={() => openTool?.('table-user-access', { entity: r.table })}>{r.displayName}</button><div className="font-mono text-[12px] text-muted-foreground">{r.table}</div></td>
                         <VerbCells perms={r.perms} />
                       </tr>
-                    ))}
+                    )}</Capped>
                     {!tables.length && <tr><td colSpan={9} className="p-6 text-center text-muted-foreground">{access.tables.length ? 'No table matches the filter.' : 'These roles grant no table privileges.'}</td></tr>}
                   </tbody>
                 </table>
               </>
             )}
           </div>
-          {access && <div className="space-y-1 border-t border-border px-4 py-1.5"><DepthLegend /><div className="text-[11px] text-muted-foreground">Per privilege the highest access level of all the user’s roles wins. Hover a row to see which roles give it.</div></div>}
+          {access && <div className="space-y-1 border-t border-border px-4 py-1.5"><DepthLegend /><div className="text-[12px] text-muted-foreground">Per privilege the highest access level of all the user’s roles wins. Hover a row to see which roles give it.</div></div>}
         </>
       ) : (
         <>
@@ -159,11 +160,11 @@ export default function UserSecurity({ params, openTool, compact }: FeatureProps
               <div className="p-6 text-center"><Button onClick={() => void loadAll(includeDisabled)}>{busy ? <Loader2 className="animate-spin" /> : <Users />} Load all users</Button></div>
             ) : (
               <table className="w-full text-[12px]">
-                <thead className="sticky top-0 z-10 bg-panel text-left text-muted-foreground"><tr className="border-b border-border"><th className="px-3 py-1.5 font-medium">User</th><th className="px-2 py-1.5 font-medium">Business unit</th><th className="px-2 py-1.5 font-medium">Security roles</th></tr></thead>
+                <thead className="sticky top-0 z-10 bg-panel text-left text-muted-foreground"><tr className="border-b border-border"><th scope="col" className="px-3 py-1.5 font-medium">User</th><th scope="col" className="px-2 py-1.5 font-medium">Business unit</th><th scope="col" className="px-2 py-1.5 font-medium">Security roles</th></tr></thead>
                 <tbody>
                   {people.slice(0, 1500).map(({ u, grants }) => (
                     <tr key={u.id} className="border-b border-border/50 align-top hover:bg-muted/30">
-                      <td className="px-3 py-1"><button className="font-medium text-primary hover:underline" title="Show this user’s table permissions" onClick={() => open(u)}>{u.name}</button>{u.disabled && <Badge variant="secondary" className="ml-1">disabled</Badge>}<div className="text-[11px] text-muted-foreground">{u.email}</div></td>
+                      <td className="px-3 py-1"><button className="font-medium text-primary hover:underline" title="Show this user’s table permissions" onClick={() => open(u)}>{u.name}</button>{u.disabled && <Badge variant="secondary" className="ml-1">disabled</Badge>}<div className="text-[12px] text-muted-foreground">{u.email}</div></td>
                       <td className="px-2 py-1 text-muted-foreground">{u.businessUnit ?? '—'}</td>
                       <td className="px-2 py-1"><div className="flex flex-wrap gap-1">{grants.map((g, i) => <RoleBadge key={`${g.role.roleid}${i}`} g={g} />)}{!grants.length && <span className="text-muted-foreground">none</span>}</div></td>
                     </tr>
@@ -174,9 +175,10 @@ export default function UserSecurity({ params, openTool, compact }: FeatureProps
             )}
             {people.length > 1500 && <div className="p-3 text-center text-xs text-muted-foreground">Showing the first 1500 of {people.length}. Narrow the filter, or export to get all of them.</div>}
           </div>
-          {idx && <div className="border-t border-border px-4 py-1.5 text-[11px] text-muted-foreground">Grey badges are roles a user holds directly; outlined badges come from a team. Non-interactive (application) users are left out.</div>}
+          {idx && <div className="border-t border-border px-4 py-1.5 text-[12px] text-muted-foreground">Grey badges are roles a user holds directly; outlined badges come from a team. Non-interactive (application) users are left out.</div>}
         </>
       )}
+      </div>
     </div>
   );
   if (compact) return body;

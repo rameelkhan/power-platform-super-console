@@ -3,7 +3,7 @@ import { ChevronRight, UserCheck } from 'lucide-react';
 import type { DataverseResponse } from '../../../shared/types/dataverse';
 import { describeError } from '../../../shared/dataverse/errors';
 import { formatBytes, formatDuration } from '../../../shared/utils/format';
-import { Badge, Button, Tabs } from '../../components/ui/primitives';
+import { Badge, Button, Tabs, tabPanel } from '../../components/ui/primitives';
 import { CopyButton, SearchInput } from '../../components/common';
 import { JsonViewer } from '../../components/JsonViewer';
 import { CodeEditor } from '../../components/editors';
@@ -41,7 +41,7 @@ function MetadataExplorer({ xml }: { xml: string }) {
             <span className="text-xs text-muted-foreground">key {e.key} · {e.props.length} props · {e.nav.length} nav</span>
           </button>
           {open === e.name && (
-            <div className="grid gap-2 border-t border-border p-2 text-[11px] md:grid-cols-2">
+            <div className="grid gap-2 border-t border-border p-2 text-[12px] md:grid-cols-2">
               <div><div className="font-semibold">Properties</div>{e.props.map((p) => <div key={p} className="font-mono">{p}</div>)}</div>
               <div><div className="font-semibold">Navigation properties</div>{e.nav.map((p) => <div key={p} className="font-mono">{p}</div>)}</div>
             </div>
@@ -81,7 +81,7 @@ export function ResponseViewer({ result, onNextPage, compact }: { result: Playgr
           <Badge variant="secondary" title={r.impersonation.reason}>authenticated identity</Badge>
         ) : null}
         {next && onNextPage && <Button size="xs" variant="outline" onClick={() => onNextPage(next)}>Next page →</Button>}
-        <span className="ml-auto min-w-0 max-w-full truncate font-mono text-[10px] text-muted-foreground" title={result.url}>{result.url}</span>
+        <span className="ml-auto min-w-0 max-w-full truncate font-mono text-[12px] text-muted-foreground" title={result.url}>{result.url}</span>
         <CopyButton value={raw} label="response body" />
       </div>
       {err && (
@@ -91,9 +91,9 @@ export function ResponseViewer({ result, onNextPage, compact }: { result: Playgr
         </div>
       )}
       {!compact && (
-        <Tabs value={tab} onChange={setTab} className="px-2" items={[{ value: 'pretty', label: 'Body' }, { value: 'raw', label: 'Raw' }, { value: 'headers', label: 'Headers', count: r ? Object.keys(r.headers).length : 0 }, ...(isMetadata ? [{ value: 'metadata' as const, label: '$metadata explorer' }] : [])]} />
+        <Tabs panelId="playground-response" value={tab} onChange={setTab} className="px-2" items={[{ value: 'pretty', label: 'Body' }, { value: 'raw', label: 'Raw' }, { value: 'headers', label: 'Headers', count: r ? Object.keys(r.headers).length : 0 }, ...(isMetadata ? [{ value: 'metadata' as const, label: '$metadata explorer' }] : [])]} />
       )}
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div className="min-h-0 flex-1 overflow-auto" {...tabPanel('playground-response', tab)}>
         {(tab === 'pretty' || compact) && (r && r.data !== null && typeof r.data === 'object' ? <JsonViewer value={r.data} className="m-2 border-0" defaultOpen={2} /> : <pre className="whitespace-pre-wrap break-all p-3 font-mono text-[12px]">{raw || (r?.status === 204 ? '204 No Content' : '')}</pre>)}
         {tab === 'raw' && !compact && <CodeEditor value={raw} readOnly language={isMetadata ? 'xml' : 'json'} />}
         {tab === 'headers' && !compact && r && (

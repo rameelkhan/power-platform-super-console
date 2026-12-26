@@ -10,6 +10,22 @@ Use a **non-production** environment. Record results in the "Real-env" column of
 - Create an Account with a primary contact, a choice, a currency value, an image and (optionally) a custom file column.
 - Load `dist/` unpacked; keep the service-worker console open.
 
+## 0a. Rail, side panel and accessibility
+1. Reload the extension, then an account record. The rail shows the environment colour and your initials. Change a field: the unsaved count appears; select the field in the list and check the form jumps to it.
+2. Click the toolbar button: the side panel opens. Go to another record: the context follows. Open Find on Form, go to a third record: the panel offers **Use this page**.
+3. From the rail open a tool with the panel closed, then with it open. Set *Toolbar button opens* to a popup and back.
+4. **Quick toggles**: blur on a form, a list and the timeline; reload (still blurred); highlight; collapse; **Turn all off**.
+5. **Find on Form**: compare the reasons with a field hidden in the form design, one hidden by a business rule, a calculated column and a column with column security.
+6. **Debug Switches**: change a field, choose *Reload this page* (warning), then switch each part off in a new tab. Check Live monitor and Command Checker appear.
+7. **Audit restore**: change a text, a lookup and the status, restore them one by one; repeat while another user saves the record (refused).
+8. **Compare**: two accounts, two users with a team role, two roles; check a few values by hand.
+9. **Bulk Update from FetchXML** on test records: update a choice and a lookup, untick one record, then delete. Try a query with a 1:N join and with `top`.
+10. **Large form** (hundreds of fields, scripts): open Find on Form and Record Workbench from the rail; scroll and type in the form meanwhile; close the panel while it still reads. The page must stay usable and no "page unresponsive" message may appear.
+11. **Explain Command Bar Buttons**: compare *Shown* with the real bar on a form and a list; check a button hidden by a value rule, a script and a missing privilege.
+12. **Column Metadata**: a text, a lookup, a choice, a formula and a secured column. With *Logical columns only* on, `createdby` is listed and `createdbyname` is not, also in the CSV; off, both are. Copy one section, the choices of a choice and a multi-select column, and *Copy all*; paste into Excel, Word and Notepad.
+13. Rail title: the environment type when open, the environment name (also a long one) when hidden, left and right. *Filter tools* with the keyboard only.
+14. Without the mouse: rail, panel, Ctrl+K, a table with clickable rows, tabs. Repeat with Narrator or NVDA, with Windows high contrast, with extra large text and with reduced motion.
+
 ## 1. Detection & popup
 1. Open the Account record → click PPSC. Expect: environment auto-added, type badge, authenticated user = User A, context `account · <id>`.
 2. Copy Record ID / Copy Logical Name → paste somewhere and compare.

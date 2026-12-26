@@ -9,7 +9,7 @@ import { CollectionService, emptyCollection, emptyRequest, findRequest } from '.
 import { PLAYGROUND_EXAMPLES, WebApiPlaygroundService, odataToQuery, resolveRequestUrl, variablesMap, type ODataOptions } from '../../../shared/services/WebApiPlaygroundService';
 import { StorageKeys, StorageService } from '../../../shared/storage/StorageService';
 import { newId } from '../../../shared/utils/guid';
-import { Badge, Button, Checkbox, Input, Select, Tabs, Textarea } from '../../components/ui/primitives';
+import { Badge, Button, Checkbox, Input, Select, Tabs, Textarea, tabPanel } from '../../components/ui/primitives';
 import { EmptyState, Notice } from '../../components/common';
 import { JsonEditor } from '../../components/editors';
 import { useConfirm } from '../../components/Dialog';
@@ -39,7 +39,7 @@ function ODataBuilder({ onApply }: { onApply: (o: ODataOptions) => void }) {
         <Checkbox checked={!!o.count} onChange={(v) => setO({ ...o, count: v })} label={<span className="font-mono text-xs">$count=true</span>} />
         <Button size="xs" onClick={() => onApply(o)}>Apply to query params</Button>
       </div>
-      <div className="text-[11px] text-muted-foreground">Server-driven paging: set a page size via the <code>Prefer: odata.maxpagesize=N</code> header; use "Next page" on the response.</div>
+      <div className="text-[12px] text-muted-foreground">Server-driven paging: set a page size via the <code>Prefer: odata.maxpagesize=N</code> header; use "Next page" on the response.</div>
     </div>
   );
 }
@@ -174,7 +174,7 @@ export default function Playground({ compact, params }: FeatureProps) {
         )}
         {!compact && <Button variant="outline" onClick={() => void save()}><Save /> Save{dirty && owner ? '*' : ''}</Button>}
       </div>
-      <div className="flex flex-wrap items-center gap-2 border-b border-border px-2 py-1 text-[11px]">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border px-2 py-1 text-[12px]">
         <Globe2 className="size-3 text-muted-foreground" />
         <code className="min-w-0 flex-1 truncate font-mono text-muted-foreground" title={previewUrl}>{previewUrl}</code>
         {impersonation ? (
@@ -190,14 +190,14 @@ export default function Playground({ compact, params }: FeatureProps) {
       </div>
       {!compact && (
         <>
-          <Tabs value={tab} onChange={setTab} className="px-2" items={[{ value: 'params', label: 'Params', count: req.query.filter((q) => q.enabled).length }, { value: 'odata', label: 'OData builder' }, { value: 'headers', label: 'Headers', count: req.headers.filter((h) => h.enabled).length }, { value: 'body', label: 'Body' }, { value: 'docs', label: 'Description' }]} />
-          <div className="h-[220px] overflow-auto p-2">
+          <Tabs panelId="playground-request" value={tab} onChange={setTab} className="px-2" items={[{ value: 'params', label: 'Params', count: req.query.filter((q) => q.enabled).length }, { value: 'odata', label: 'OData builder' }, { value: 'headers', label: 'Headers', count: req.headers.filter((h) => h.enabled).length }, { value: 'body', label: 'Body' }, { value: 'docs', label: 'Description' }]} />
+          <div className="h-[220px] overflow-auto p-2" {...tabPanel('playground-request', tab)}>
             {tab === 'params' && <KeyValueEditor items={req.query} onChange={(q) => update({ query: q })} keyPlaceholder="$filter" />}
             {tab === 'odata' && <ODataBuilder onApply={(o) => { const add = odataToQuery(o).map((x) => ({ ...x, id: newId() })); update({ query: [...req.query.filter((q) => !add.some((a) => a.key === q.key)), ...add] }); setTab('params'); }} />}
             {tab === 'headers' && (
               <div className="space-y-2">
                 <KeyValueEditor items={req.headers} onChange={(h) => update({ headers: h })} keyPlaceholder="Header" />
-                <div className="text-[11px] text-muted-foreground">Sent automatically: Accept, OData-Version 4.0, OData-MaxVersion 4.0, Content-Type (when a body is present), Prefer: odata.include-annotations="*". Authentication uses your Dataverse session — never paste tokens here.</div>
+                <div className="text-[12px] text-muted-foreground">Sent automatically: Accept, OData-Version 4.0, OData-MaxVersion 4.0, Content-Type (when a body is present), Prefer: odata.include-annotations="*". Authentication uses your Dataverse session — never paste tokens here.</div>
               </div>
             )}
             {tab === 'body' && (
@@ -236,13 +236,13 @@ export default function Playground({ compact, params }: FeatureProps) {
   return (
     <div className="grid h-full min-h-0 grid-cols-[260px_minmax(0,1fr)]">
       <div className="flex min-h-0 flex-col border-r border-border">
-        <Tabs value={side} onChange={setSide} className="px-1" items={[{ value: 'collections', label: 'Collections' }, { value: 'history', label: <Clock className="size-3.5" /> }, { value: 'examples', label: <BookOpen className="size-3.5" /> }]} />
-        <div className="min-h-0 flex-1">
+        <Tabs panelId="playground-side" value={side} onChange={setSide} className="px-1" items={[{ value: 'collections', label: 'Collections' }, { value: 'history', label: <Clock className="size-3.5" /> }, { value: 'examples', label: <BookOpen className="size-3.5" /> }]} />
+        <div className="min-h-0 flex-1" {...tabPanel('playground-side', side)}>
           {side === 'collections' && <CollectionsPanel collections={collections} activeRequestId={owner ? req.id : undefined} onOpen={(cid, r) => loadRequest(r, cid)} onChanged={reloadCollections} />}
           {side === 'history' && (
             <div className="h-full overflow-auto p-1">
               {(history.data ?? []).filter((h) => h.environmentId === env.id).map((h) => (
-                <button key={h.id} className="flex w-full items-center gap-1 rounded px-1 py-0.5 text-left text-[11px] hover:bg-secondary/60" onClick={() => loadRequest({ ...h.request, id: newId() }, null)} title={h.url}>
+                <button key={h.id} className="flex w-full items-center gap-1 rounded px-1 py-0.5 text-left text-[12px] hover:bg-secondary/60" onClick={() => loadRequest({ ...h.request, id: newId() }, null)} title={h.url}>
                   <MethodTag m={h.method} />
                   <span className="min-w-0 flex-1 truncate font-mono">{h.url.replace(/^https:\/\/[^/]+\/api\/data\/v[\d.]+\//, '')}</span>
                   <Badge variant={h.status && h.status < 400 ? 'success' : 'destructive'}>{h.status || 'ERR'}</Badge>

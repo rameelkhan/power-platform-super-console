@@ -61,5 +61,18 @@ Requests are executed with `chrome.scripting.executeScript({ world: 'ISOLATED' }
 ## Record Inspector (Module 14) pipeline
 `AttributeMetadataResolver` (metadata + typed casts + choices + N:1 relationships) → `EditorAttribute[]` (editor kind, editability and reason) → `RecordEditorService.load` (full record, ETag, entity sets) → immutable change set (`setProposed`, `resetAttribute`, `validateChangeSet`) → `buildUpdatePayload` (nav-property `@odata.bind`, multi-select strings, date behaviours, image base64, file uploads separate) → `UpdatePreviewDialog` with fresh `AdvancedUpdateOptions` → `DataverseUpdateExecutionService.execute` → `DataverseClient.updateRecord` (frozen options) → result, local history, reload from server.
 
+## Rail and side panel
+`src/content/rail.ts` is plain DOM in the content script; it talks to the worker with `rail.state`, `rail.open` and `page.exec`, which for a content script always acts on the sender's own tab. `sidepanel.html` renders `PopupApp docked` with the store surface `panel`, which has its own active environment. `chrome.sidePanel.open()` must run inside the user's click, so the worker opens the panel first and passes the tool through `ppsc.panelRequest` (session storage, window id, 15 s lifetime). `usePageFollow` tracks the active tab. The toolbar button's behaviour is set by `applyLaunchMode` in the worker.
+
+## Reading a form without freezing it
+The Client API is slow on large forms and runs on the page's only thread. Rules for functions in `pageFunctions.ts` that go through a whole form:
+- Work in slices of about 12 ms (`breathe`), stop after 15 s and return `partial`.
+- Ask only for what the tool shows. Find on Form uses `getFormMap` (no values, choices or texts); Record Workbench in the panel does not touch the form.
+- The worker checks that the page answers before it starts a heavy read, shares one run between callers (`SHARED_READS`) and **never repeats** a read that timed out: the first one may still be running.
+- Closing the side panel ends its `ppsc-panel` port, which stops reads in progress (`__ppscStopReads`).
+- Functions that change the form (GOD Mode, Logical Names, fill and clear) also work in slices, but always run to the end; the worker runs them one after the other per tab (`FORM_WRITES`).
+- Long lists on PPSC's own pages use `DataTable` or `Capped`, never a plain `map` over records or metadata.
+- `useActiveEnv` and `useClient` keep their object while nothing relevant changed, so a context refresh does not restart tools.
+
 ## Popup vs console
 One codebase: features render with `compact` in the popup (inline panels) and full layout in the console (workspace tabs that stay mounted so unsaved work survives tab switches). The popup's "Open Full Console" / "Console" buttons hand over the current tool and record.

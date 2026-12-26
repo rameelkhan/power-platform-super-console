@@ -80,7 +80,7 @@ export function AttributesStep({ table, update }: TableStepProps) {
             </span>
           ) },
           { key: 'category', header: 'Migration', render: (a) => <span title={a.note}><Badge variant={CATEGORY_VARIANT[a.category] ?? 'outline'}>{a.category}</Badge></span> },
-          { key: 'note', header: 'Handling', render: (a) => <span className="text-[11px] text-muted-foreground">{a.note ?? (a.validForCreate === false ? 'Update only' : a.validForUpdate === false ? 'Create only' : '')}</span> },
+          { key: 'note', header: 'Handling', render: (a) => <span className="text-[12px] text-muted-foreground">{a.note ?? (a.validForCreate === false ? 'Update only' : a.validForUpdate === false ? 'Create only' : '')}</span> },
         ]}
       />
       <Notice tone="info">
@@ -170,7 +170,7 @@ export function FiltersStep({ table, update, source }: TableStepProps) {
           <Button size="sm" variant="outline" onClick={() => setBuilder({ conditions: [...b.conditions, { id: newId(), attribute: '', operator: 'eq', value: '' }] })}><Plus /> Add condition</Button>
           <details className="text-xs">
             <summary className="cursor-pointer text-muted-foreground">Generated FetchXML</summary>
-            <pre className="mt-1 max-h-60 overflow-auto rounded bg-muted p-2 font-mono text-[11px]">{generated}</pre>
+            <pre className="mt-1 max-h-60 overflow-auto rounded bg-muted p-2 font-mono text-[12px]">{generated}</pre>
           </details>
         </Card>
       ) : (
@@ -187,7 +187,7 @@ export function FiltersStep({ table, update, source }: TableStepProps) {
           {result.sample && (
             <div className="max-h-72 overflow-auto">
               <table className="text-xs">
-                <thead><tr>{[table.primaryIdAttribute, ...table.attributes.slice(0, 8)].map((a) => <th key={a} className="px-2 text-left font-mono">{a}</th>)}</tr></thead>
+                <thead><tr>{[table.primaryIdAttribute, ...table.attributes.slice(0, 8)].map((a) => <th scope="col" key={a} className="px-2 text-left font-mono">{a}</th>)}</tr></thead>
                 <tbody>
                   {result.sample.map((r, i) => (
                     <tr key={i} className="border-t border-border">
@@ -256,8 +256,8 @@ export function LookupsStep({ plan, table, update, target, source }: TableStepPr
         <table className="w-full text-[12px]">
           <thead className="text-left text-muted-foreground">
             <tr>
-              <th className="p-1">Source lookup</th><th className="p-1">Target table</th><th className="p-1">Strategy</th><th className="p-1">Matching column / key</th>
-              <th className="p-1">GUID first</th><th className="p-1">Unresolved</th><th className="p-1">Multiple matches</th><th className="p-1">Pass</th>
+              <th scope="col" className="p-1">Source lookup</th><th scope="col" className="p-1">Target table</th><th scope="col" className="p-1">Strategy</th><th scope="col" className="p-1">Matching column / key</th>
+              <th scope="col" className="p-1">GUID first</th><th scope="col" className="p-1">Unresolved</th><th scope="col" className="p-1">Multiple matches</th><th scope="col" className="p-1">Pass</th>
             </tr>
           </thead>
           <tbody>
@@ -298,7 +298,7 @@ export function LookupsStep({ plan, table, update, target, source }: TableStepPr
                     </Select>
                   </td>
                   <td className="p-1">
-                    <Checkbox checked={!!r.deferred || auto} disabled={auto && !r.deferred} onChange={(v) => setRule(i, { deferred: v })} label={<span className="text-[11px]">{auto && !r.deferred ? 'Relink (auto)' : 'Relink pass'}</span>} />
+                    <Checkbox checked={!!r.deferred || auto} disabled={auto && !r.deferred} onChange={(v) => setRule(i, { deferred: v })} label={<span className="text-[12px]">{auto && !r.deferred ? 'Relink (auto)' : 'Relink pass'}</span>} />
                   </td>
                 </tr>
               );

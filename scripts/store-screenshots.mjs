@@ -1,12 +1,13 @@
 // Store listing images: opens the built extension (dist/) in headless Chrome or Edge with made-up
 // sample data, captures the real screens and frames them with captions. Writes docs/store/*.png.
 // No Dataverse environment, no network and no user profile is used. Needs Node 22+ and `npm run build` first.
-// `npm run screenshots -- 09 12` makes only the images whose names start with 09 or 12.
+// `npm run screenshots -- 09 12` makes only the images whose names start with 09 or 12 (`01 promo` for the promo tiles and logo).
 import http from 'node:http';
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { crc32 } from 'node:zlib';
 import { spawn } from 'node:child_process';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -23,8 +24,31 @@ const browser = [
 if (!browser) throw new Error('Chrome or Edge not found. Set CHROME_PATH.');
 if (!existsSync(resolve(dist, 'console.html'))) throw new Error('dist/ not found. Run `npm run build` first.');
 
+/* ---------- Sample command bar definition: Dataverse sends it as XML inside a ZIP file ---------- */
+const button = (id, label, enable, display = '', action = '') => ({
+  control: `<Button Id="${id}" Command="${id}.Command" LabelText="${label}" />`,
+  command: `<CommandDefinition Id="${id}.Command"><EnableRules>${enable.map((r) => `<EnableRule Id="${r}" />`).join('')}</EnableRules><DisplayRules>${display && `<DisplayRule Id="${display}" />`}</DisplayRules><Actions>${action && `<JavaScriptFunction FunctionName="${action}" Library="$webresource:new_/scripts/account.js" />`}</Actions></CommandDefinition>`,
+});
+const buttons = [
+  button('Mscrm.Form.account.Save', 'Save', ['Existing'], 'CanWrite'),
+  button('Mscrm.Form.account.Deactivate', 'Deactivate', ['Existing', 'IsActive'], 'CanWrite'),
+  button('new.account.ApproveCredit', 'Approve Credit', ['Existing', 'OnHold'], 'CanWrite', 'Contoso.Account.approveCredit'),
+  button('new.account.CreateProject', 'Create Project', ['Existing', 'HasContract'], '', 'Contoso.Account.createProject'),
+  button('new.account.Merge', 'Merge Duplicates', ['Creating'], 'CanWrite', 'Contoso.Account.merge'),
+];
+const ribbonXml = `<RibbonDefinitions><RibbonDefinition><UI><Ribbon><Tabs><Tab Id="Main"><Groups><Group Id="Main"><Controls>${buttons.map((b) => b.control).join('')}</Controls></Group></Groups></Tab></Tabs></Ribbon></UI><CommandDefinitions>${buttons.map((b) => b.command).join('')}</CommandDefinitions><RuleDefinitions><DisplayRules><DisplayRule Id="CanWrite"><EntityPrivilegeRule PrivilegeType="Write" PrivilegeDepth="Basic" /></DisplayRule></DisplayRules><EnableRules><EnableRule Id="Existing"><FormStateRule State="Existing" /></EnableRule><EnableRule Id="Creating"><FormStateRule State="Create" /></EnableRule><EnableRule Id="IsActive"><ValueRule Field="statecode" Value="0" /></EnableRule><EnableRule Id="OnHold"><ValueRule Field="creditonhold" Value="true" /></EnableRule><EnableRule Id="HasContract"><CustomRule FunctionName="Contoso.Account.hasContract" Library="$webresource:new_/scripts/account.js" /></EnableRule></EnableRules></RuleDefinitions></RibbonDefinition></RibbonDefinitions>`;
+/** A ZIP file with one uncompressed entry. */
+const zipOf = (name, text) => {
+  const n = Buffer.from(name), d = Buffer.from(text), sum = crc32(d);
+  const local = Buffer.alloc(30), central = Buffer.alloc(46), end = Buffer.alloc(22);
+  local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4); local.writeUInt32LE(sum, 14); local.writeUInt32LE(d.length, 18); local.writeUInt32LE(d.length, 22); local.writeUInt16LE(n.length, 26);
+  central.writeUInt32LE(0x02014b50, 0); central.writeUInt16LE(20, 4); central.writeUInt16LE(20, 6); central.writeUInt32LE(sum, 16); central.writeUInt32LE(d.length, 20); central.writeUInt32LE(d.length, 24); central.writeUInt16LE(n.length, 28);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(1, 8); end.writeUInt16LE(1, 10); end.writeUInt32LE(46 + n.length, 12); end.writeUInt32LE(30 + n.length + d.length, 16);
+  return Buffer.concat([local, n, d, central, n, end]).toString('base64');
+};
+
 /* ---------- Sample environment (runs inside the page, before the extension's own code) ---------- */
-function sample() {
+function sample(ribbonZip) {
   const url = 'https://contoso-dev.crm.dynamics.com';
   const g = (n) => `7c1e4a90-5b2d-4f36-9a10-${String(n).padStart(12, '0')}`;
   const F = '@OData.Community.Display.V1.FormattedValue';
@@ -150,6 +174,23 @@ function sample() {
     return undefined;
   };
   const nav = (table, column, target, name) => ({ SchemaName: name, ReferencedEntity: target, ReferencedAttribute: `${target}id`, ReferencingEntity: table, ReferencingAttribute: column, ReferencingEntityNavigationPropertyName: column });
+  // The record form that the side panel tools read: [column, label, section, visible, locked, unsaved, hidden or locked in the design].
+  const fields = [['name', 'Account Name', 'details', 1, 0, 1], ['accountnumber', 'Account Number', 'details', 1, 1, 0, 1], ['industrycode', 'Industry', 'details', 1, 0, 0], ['creditonhold', 'Credit Hold', 'billing', 1, 1, 0], ['revenue', 'Annual Revenue', 'billing', 1, 0, 1], ['description', 'Description', 'billing', 0, 0, 0], ['numberofemployees', 'Number of Employees', 'details', 0, 0, 0, 1]];
+  const sections = [['details', 'Account details'], ['billing', 'Billing']];
+  const openForm = {
+    map: {
+      entity: { name: 'account', id: g(1) }, form: { id: g(3900), name: 'Account', formType: 2 },
+      attributes: fields.map(([name, , , , , dirty]) => ({ name, isDirty: !!dirty, requiredLevel: name === 'name' ? 'required' : 'none' })),
+      controls: fields.map(([name, label, section, visible, locked]) => ({ name, label, visible: !!visible, disabled: !!locked, attribute: name, section, tab: 'summary' })),
+      tabs: [{ name: 'summary', label: 'Summary', visible: true, sections: sections.map(([name, label]) => ({ name, label, visible: true })) }],
+    },
+    xml: `<form><tabs><tab name="summary" id="{${g(1)}}" visible="true"><labels><label description="Summary" languagecode="1033" /></labels><columns><column width="100%"><sections>${sections.map(([name, label]) => `<section name="${name}" id="{${g(2)}}" visible="true"><labels><label description="${label}" languagecode="1033" /></labels><rows>${fields.filter((f) => f[2] === name).map(([n, l, , v, d, , design]) => `<row><cell id="{${g(3)}}"${design && !v ? ' visible="false"' : ''}><labels><label description="${l}" languagecode="1033" /></labels><control id="${n}" datafieldname="${n}"${design && d ? ' disabled="true"' : ''} /></cell></row>`).join('')}</rows></section>`).join('')}</sections></column></columns></tab></tabs></form>`,
+  };
+  const toggles = { hasForm: true, blur: false, highlight: true, collapse: false, logicalNames: false, godMode: false };
+  const onPage = (op) => ({
+    getFormMap: openForm.map, tweaks: toggles,
+    getCommandBar: { formType: 2, entityName: 'account', values: { statecode: 0, creditonhold: false }, buttons: ['Save', 'Deactivate'].map((n) => ({ id: `account|NoRelationship|Form|Mscrm.Form.account.${n}`, label: n, shown: true, disabled: false })) },
+  })[op];
   const answer = (request) => {
     const p = decodeURIComponent(request.url).split(/\/api\/data\/v[\d.]+\//)[1] ?? '';
     const cast = p.match(/Microsoft\.Dynamics\.CRM\.(\w+)/)?.[1];
@@ -174,12 +215,18 @@ function sample() {
       if (rows) return { value: rows };
       if (p.includes('/OneToManyRelationships')) return { value: [nav('contact', 'parentcustomerid', 'account', 'contact_customer_accounts'), nav('new_project', 'new_customer', 'account', 'new_account_project'), nav('new_permit', 'new_account', 'account', 'new_account_permit')] };
     }
+    if (p.startsWith('RetrieveEntityRibbon')) return { CompressedEntityXml: ribbonZip };
+    if (/^systemusers\([^)]*\)\/Microsoft\.Dynamics\.CRM\.RetrieveUserPrivileges/.test(p)) return { RolePrivileges: ['Read', 'Write', 'Create'].map((v, i) => ({ PrivilegeId: g(950 + i), PrivilegeName: `prv${v}Account`, Depth: 'Global', BusinessUnitId: g(600) })) };
+    if (p.startsWith('systemforms(')) return { formxml: openForm.xml };
+    const single = p.match(/^EntityDefinitions\([^)]*\)\/Attributes\(LogicalName='(\w+)'\)/)?.[1];
+    if (single) return { ...attributes.find((a) => a.LogicalName === single), Description: L('The business sector this customer works in.'), SourceType: 0, DefaultFormValue: -1, IsAuditEnabled: { Value: true }, IsSecured: false, IsCustomAttribute: false, IsManaged: true, IsCustomizable: { Value: true }, IsValidForAdvancedFind: { Value: true }, IntroducedVersion: '5.0.0.0' };
     if (p.startsWith('WhoAmI')) return { UserId: g(400), BusinessUnitId: g(600), OrganizationId: g(900) };
     if (p.startsWith('EntityDefinitions?')) return { value: entities };
     if (p.startsWith('EntityDefinitions(')) {
       if (cast) return { value: casts[cast] ?? [] };
       if (p.includes('/ManyToOneRelationships')) return { value: [nav('account', 'primarycontactid', 'contact', 'account_primary_contact'), nav('account', 'ownerid', 'systemuser', 'user_accounts'), nav('account', 'ownerid', 'team', 'team_accounts')] };
-      if (p.includes('/Attributes')) return { value: attributes };
+      const companion = (of, name) => ({ ...at(name, '', 'String'), AttributeOf: of });
+      if (p.includes('/Attributes')) return { value: toolId === 'column-metadata' ? [...attributes, companion('ownerid', 'owneridname'), companion('ownerid', 'owneridyominame'), companion('primarycontactid', 'primarycontactidname'), companion('industrycode', 'industrycodename')] : attributes };
       if (/Relationships/.test(p)) return { value: [] };
       return entities.find((e) => p.includes(`'${e.LogicalName}'`)) ?? entities[0];
     }
@@ -207,7 +254,7 @@ function sample() {
     async remove(k) { for (const x of [].concat(k)) delete data[x]; },
   });
   const event = { addListener() {}, removeListener() {} };
-  const context = { tabId: 1, url: `${url}/main.aspx`, origin: url, isCrmPage: true, hasXrm: true, pageType: 'entityrecord', entityName: 'account', recordId: g(1) };
+  const context = { tabId: 1, url: `${url}/main.aspx`, origin: url, isCrmPage: true, hasXrm: true, pageType: 'entityrecord', entityName: 'account', recordId: g(1), userId: g(400) };
   const ok = (data) => ({ ok: true, data });
   const api = {
     storage: { local: area({ 'ppsc.environments': twoEnvs ? [env, uat] : [env], 'ppsc.activeEnvironmentId': url }), session: area({}), onChanged: { addListener: (l) => listeners.push(l), removeListener() {} } },
@@ -218,6 +265,8 @@ function sample() {
       async sendMessage(m) {
         if (m.type === 'dv.fetch') return ok({ status: 200, statusText: 'OK', headers: { 'content-type': 'application/json' }, bodyText: JSON.stringify(answer(m.request)), durationMs: 84, via: 'tab-proxy' });
         if (m.type === 'page.context') return ok(context);
+        if (m.type === 'rail.state') return ok({ hasForm: true, userName: 'Alex Morgan', orgName: 'contoso', version: '9.2.26121', entityName: 'account', recordId: g(1), dirty: fields.filter((f) => f[5]).map(([name, label]) => ({ name, label, control: name })) });
+        if (m.type === 'page.exec' && onPage(m.op)) return ok(onPage(m.op));
         if (m.type === 'page.exec') return { ok: false, error: 'No form is open in this tab.' };
         return ok([]);
       },
@@ -273,7 +322,7 @@ const HELPERS = `
   window.$has = (t) => $vis('body *').some((e) => e.childElementCount === 0 && e.textContent.includes(t));
   window.$btn = (t) => $vis('button,[role=tab]').findLast((b) => (b.getAttribute('aria-label') ?? b.textContent.trim()).startsWith(t));
   window.$click = (t) => { const b = $btn(t); if (!b || b.disabled) throw new Error('No enabled button: ' + t); b.click(); };
-  window.$pick = (label, value) => { const e = $vis('select').find((x) => (x.getAttribute('aria-label') ?? x.closest('label')?.textContent ?? x.parentElement.textContent).startsWith(label)); const o = [...(e?.options ?? [])].find((x) => x.text.includes(value)); if (!o) throw new Error('No option ' + value + ' in ' + label); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(e, o.value); e.dispatchEvent(new Event('change', { bubbles: true })); };
+  window.$pick = (label, value) => { const e = $vis('select').find((x) => (x.getAttribute('aria-label') ?? x.labels?.[0]?.textContent ?? x.parentElement.textContent).startsWith(label)); const o = [...(e?.options ?? [])].find((x) => x.text.includes(value)); if (!o) throw new Error('No option ' + value + ' in ' + label); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(e, o.value); e.dispatchEvent(new Event('change', { bubbles: true })); };
   window.$row = (t) => $vis('tr').find((r) => r.innerText.includes(t));
   window.$box = (e) => { const r = [].concat(e).map((x) => { if (!x) throw new Error('Marker target missing'); return x.getBoundingClientRect(); }); const x = Math.min(...r.map((b) => b.left)), y = Math.min(...r.map((b) => b.top)); return { x, y, w: Math.max(...r.map((b) => b.right)) - x, h: Math.max(...r.map((b) => b.bottom)) - y }; };`;
 const has = (t) => until(`$has(${JSON.stringify(t)})`, t);
@@ -356,7 +405,7 @@ const scenes = [
   {
     file: '10-modern-theme', zoom: 0.88, title: 'Design a modern theme and preview it live',
     points: [
-      { t: 'Start from your colour', d: 'Set the base colour, font, logo and app header.', at: `$vis('input[type=color]')[0].parentElement.parentElement`, right: true },
+      { t: 'Start from your colour', d: 'Set the base colour, font, logo and app header.', at: `(() => { const c = $vis('input[type=color]')[0]; let e = c; while (e.getBoundingClientRect().width < 150) e = e.parentElement; return [e, c.labels?.[0] ?? c]; })()`, right: true },
       { t: 'Preview as you edit', d: 'See an approximate header, form and full colour palette.', at: `$vis('body *').find((e) => e.childElementCount === 0 && e.textContent.startsWith('Preview (approximate'))` },
       { t: 'Apply where you want', d: 'Use it for the whole environment or only one app.', at: `$vis('select').find((e) => e.innerText.includes('Whole environment'))` },
     ],
@@ -420,6 +469,37 @@ const scenes = [
     ],
     run: async () => { await tool('table-automation', { entity: 'account' }, 0.8); await click('Explore'); await has('Loaded sources:'); await click('Load all remaining'); await has('SendAccountToErp'); await sleep(500); },
   },
+  {
+    file: '16-explain-command-bar', zoom: 0.8, title: 'Find out why a button is missing',
+    points: [
+      { t: 'Compare with the page', d: 'See which buttons show on the open form and which do not.', at: `[...$vis('[role=tablist]').at(-1).querySelectorAll('[role=tab]')]` },
+      { t: 'Get the reason', d: 'Form state, privileges and column values are checked for you.', at: `$vis('button[aria-expanded]').find((b) => b.innerText.includes('Approve Credit'))` },
+      { t: 'Know where to look', d: 'Scripts are named with function and library, never guessed.', at: `$vis('button[aria-expanded]').find((b) => b.innerText.includes('Create Project'))` },
+    ],
+    run: async () => { await tool('command-bar', { entity: 'account' }, 0.8); await has('Approve Credit'); await js(`$vis('button[aria-expanded]').find((b) => b.innerText.includes('Approve Credit')).click()`); await sleep(200); },
+  },
+  {
+    file: '17-column-metadata', zoom: 0.8, title: 'Know everything about a column',
+    points: [
+      { t: 'Only what matters', d: 'Hide the companion columns that Dataverse adds by itself.', at: `[$vis('label').find((l) => l.textContent.includes('Logical columns only')), $vis('[role=status]').find((e) => e.textContent.includes('hidden'))]`, right: true },
+      { t: 'All facts in one place', d: 'Type, limits, security, auditing, origin and choices.', at: `['General', 'What it allows'].map((t) => $vis('section[aria-label="' + t + '"]')[0])` },
+      { t: 'Copy or export', d: 'One section, the whole column, or the full list as CSV.', at: `$btn('Copy all')`, right: true },
+    ],
+    run: async () => { await tool('column-metadata', { entity: 'account', column: 'industrycode' }, 0.8); await has('Consulting'); },
+  },
+  {
+    file: '18-compare-records', title: 'Compare two records side by side',
+    points: [
+      { t: 'Pick two records', d: 'Search by name or paste an ID. Users can be compared as well.', at: `$vis('label').filter((l) => /^Record [AB]/.test(l.textContent)).map((l) => l.parentElement)` },
+      { t: 'See only differences', d: 'Or show every column and search in names and values.', at: `$vis('label').find((l) => l.textContent.includes('Only differences'))` },
+      { t: 'Values side by side', d: 'Formatted values, with money and lookups in readable form.', at: `$row('revenue') ?? $row('Annual Revenue')`, right: true },
+    ],
+    run: async () => {
+      await tool('compare', { entity: 'account', id: RECORD }); await has('Record B');
+      await js(`(() => { const l = $vis('label').find((x) => x.textContent.startsWith('Record B')); const e = document.getElementById(l.htmlFor) ?? l.querySelector('input') ?? l.parentElement.querySelector('input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, ${JSON.stringify(`${RECORD.slice(0, -1)}2`)}); e.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+      await sleep(200); await js(`$vis('button').find((b) => b.textContent.trim() === 'Compare' && b.getAttribute('role') !== 'tab' && b.querySelector('svg') && !b.closest('nav,aside')).click()`); await has('different');
+    },
+  },
 ];
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -446,7 +526,7 @@ try {
   timer = setTimeout(() => { console.error('Timed out.'); proc.kill(); process.exit(1); }, 170000);
   mkdirSync(out, { recursive: true });
   await send('Page.enable');
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: `if (location.protocol === 'http:') (${sample})()` });
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `if (location.protocol === 'http:') (${sample})(${JSON.stringify(zipOf('RibbonXml.xml', ribbonXml))})` });
   const shots = {};
   for (const s of scenes.filter((x) => !only.length || only.some((o) => x.file.startsWith(o)))) {
     try {
@@ -468,22 +548,66 @@ try {
     } catch (e) { throw new Error(`${s.file}: ${e.message}`); }
   }
 
-  if (!only.length) {
-    // Toolbar popup: the main view next to one of its quick tools.
-    const P = { w: 400, h: 700 };
-    await open('popup.html?detached=1', P.w, P.h);
+  const want = (name) => !only.length || only.some((o) => name.startsWith(o));
+  const P = { w: 400, h: 700 };
+  const side = (title, points) => `<div style="position:absolute;left:40px;top:50px;width:350px;height:700px;display:flex;flex-direction:column">${BRAND}
+      <h1 style="font-size:38px;line-height:46px;margin:56px 0 36px">${esc(title)}</h1><div style="display:grid;gap:26px">${points.map(point).join('')}</div></div>`;
+  const pop = (img, left, w = P.w) => `<div class="shot" style="left:${left}px;top:50px;width:${w}px;height:${P.h}px;border-radius:10px"><img src="data:image/png;base64,${img}"></div>`;
+  if (want('13-panel')) {
+    // Side panel (the popup shows the same): the main view next to one of its quick tools.
+    await open('sidepanel.html', P.w, P.h);
     await has('Alex Morgan');
     const popup = await capture();
     await click('All IDs');
     await sleep(500);
     const panel = await capture();
-    const pop = (img, left) => `<div class="shot" style="left:${left}px;top:50px;width:${P.w}px;height:${P.h}px;border-radius:10px"><img src="data:image/png;base64,${img}"></div>`;
-    await page(1280, 800, `<div style="position:absolute;left:40px;top:50px;width:350px;height:700px;display:flex;flex-direction:column">${BRAND}
-      <h1 style="font-size:38px;line-height:46px;margin:56px 0 36px">Quick actions on the record you have open</h1><div style="display:grid;gap:26px">${[
+    await page(1280, 800, `${side('Quick actions on the record you have open', [
       { t: 'Context first', d: 'Environment, signed-in user and current record at a glance.' },
-      { t: 'Your favourites on top', d: 'Star the tools you use most. All others stay one scroll away.' },
-      { t: 'Copy what you need', d: 'Record ID, table names and URLs without leaving the page.' }].map(point).join('')}</div></div>${pop(popup, 420)}${pop(panel, 840)}`);
-    save('13-popup', await capture());
+      { t: 'The right tools first', d: 'Tools for this record, then your favourites. Or filter by name.' },
+      { t: 'Copy what you need', d: 'Record ID, table names and URLs without leaving the page.' }])}${pop(popup, 420)}${pop(panel, 840)}`);
+    save('13-panel', await capture());
+  }
+  if (want('14-rail')) {
+    // The real rail (content.js) on a neutral sample form.
+    const F = { w: 820, h: 700 };
+    await open('popup.html?detached=1', F.w, F.h);
+    const box = (label, value, unsaved) => `<div style="padding:9px 0"><div style="font-size:13px;color:#555;margin-bottom:5px">${label}</div><div style="height:34px;line-height:34px;padding:0 10px;border-radius:4px;background:${unsaved ? 'rgba(245,158,11,.14)' : '#f3f4f6'};${unsaved ? 'outline:2px solid #d97706;outline-offset:-1px' : ''}">${value}</div></div>`;
+    const card = (title, rows) => `<section style="background:#fff;border:1px solid #e1e4e8;border-radius:8px;padding:16px 18px"><h2 style="font-size:16px;font-weight:600;margin:0 0 6px">${title}</h2>${rows.join('')}</section>`;
+    const form = `<div style="height:700px;width:820px;background:#f7f8fa;color:#1b1f24;font:14px 'Segoe UI',system-ui,sans-serif;padding:26px 28px;box-sizing:border-box"><div style="font-size:13px;color:#555">Account</div><h1 style="font-size:24px;font-weight:600;margin:2px 0 20px">Fabrikam Construction</h1><div style="display:grid;grid-template-columns:350px;gap:16px">${card('Account details', [box('Account Name', 'Fabrikam Construction', true), box('Account Number', 'ACC-1041'), box('Industry', 'Construction')])}${card('Billing', [box('Annual Revenue', '$8,400,000.00', true), box('City', 'Seattle')])}</div></div>`;
+    await js(`(async () => {
+      document.documentElement.style.cssText = 'background:#f7f8fa;height:auto'; document.body.style.cssText = 'margin:0;background:#f7f8fa;width:820px'; document.body.innerHTML = ${JSON.stringify(form)};
+      const e = (await chrome.storage.local.get(['ppsc.environments']))['ppsc.environments'][0];
+      await chrome.storage.local.set({ 'ppsc.environments': [{ ...e, id: location.origin, url: location.origin }] });
+      const attach = Element.prototype.attachShadow; Element.prototype.attachShadow = function () { return attach.call(this, { mode: 'open' }); };
+      await new Promise((r) => { const s = document.createElement('script'); s.src = '/content.js'; s.onload = r; document.body.append(s); });
+    })()`);
+    await until(`!!document.getElementById('ppsc-rail')?.shadowRoot?.querySelector('.count')`, 'rail');
+    await js(`document.getElementById('ppsc-rail').shadowRoot.querySelector('[data-key=toggles]').click()`);
+    await sleep(500);
+    const rail = await capture();
+    await page(1280, 800, `${side('Your tools, right next to the form', [
+      { t: 'Always know where you are', d: 'The rail shows the environment type in its own colour.' },
+      { t: 'See what is not saved', d: 'It counts unsaved fields. Select one to jump to it.' },
+      { t: 'Switch things on and off', d: 'Blur values, highlight unsaved fields, show logical names and more.' }])}${pop(rail, 420, F.w)}`);
+    save('14-rail', await capture());
+  }
+  if (want('15-find-on-form')) {
+    await open('sidepanel.html', P.w, P.h);
+    await has('Alex Morgan');
+    await click('Find on Form');
+    await has('Credit Hold');
+    await sleep(600);
+    const all = await capture();
+    await click('Hidden');
+    await sleep(300);
+    const hidden = await capture();
+    await page(1280, 800, `${side('Learn why a field is hidden or locked', [
+      { t: 'Find any field', d: 'Search by label or column name and jump straight to it.' },
+      { t: 'Design or script?', d: 'PPSC compares the open form with its published design.' },
+      { t: 'Show it for a moment', d: 'Reveal a hidden field in this tab only. Nothing is saved.' }])}${pop(all, 420)}${pop(hidden, 840)}`);
+    save('15-find-on-form', await capture());
+  }
+  if (shots['01-console'] && want('promo')) {
 
     await page(440, 280, `<div style="height:280px;padding:36px 32px;display:flex;flex-direction:column;justify-content:space-between"><div style="width:76px">${LOGO}</div><div><h1 style="font-size:31px;line-height:36px">Power Platform<br>Super Console</h1><p style="font-size:17px;margin-top:8px;color:#36404f">The Dataverse toolkit for your browser</p></div></div>`);
     save('promo-small-440x280', await capture());

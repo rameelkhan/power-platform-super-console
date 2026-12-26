@@ -65,7 +65,6 @@ export interface CrmPageContext {
   languageId?: number;
   userRoles?: { id: string; name: string }[];
   isDirty?: boolean;
-  selectedRecords?: { grid: string; entityName: string; id: string; name?: string }[];
   error?: string;
 }
 

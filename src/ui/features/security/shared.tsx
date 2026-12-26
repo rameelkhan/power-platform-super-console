@@ -12,19 +12,19 @@ export function DepthCell({ depth }: { depth?: Depth }) {
   const d = depth ?? 'None';
   if (d === 'None') return <span className="text-muted-foreground/50" aria-label="No access">—</span>;
   const c = DEPTH_COLOR[d];
-  return <span title={DEPTH_LABEL[d]} aria-label={DEPTH_LABEL[d]} className="inline-flex min-w-[2.6rem] justify-center rounded-full border px-1.5 py-px text-[11px] font-medium leading-4" style={{ color: c, borderColor: `${c}88`, background: `${c}1f` }}>{DEPTH_SHORT[d]}</span>;
+  return <span title={DEPTH_LABEL[d]} aria-label={DEPTH_LABEL[d]} className="inline-flex min-w-[2.6rem] justify-center rounded-full border px-1.5 py-px text-[12px] font-medium leading-4" style={{ color: c, borderColor: `${c}88`, background: `${c}1f` }}>{DEPTH_SHORT[d]}</span>;
 }
 
 export function DepthLegend() {
   return (
-    <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
       {(['Basic', 'Local', 'Deep', 'Global'] as Depth[]).map((d) => <span key={d} className="inline-flex items-center gap-1"><DepthCell depth={d} /> {DEPTH_LABEL[d]}</span>)}
       <span className="inline-flex items-center gap-1"><DepthCell depth="None" /> no access</span>
     </div>
   );
 }
 
-export const VerbHeaders = () => <>{PRIV_VERBS.map((v) => <th key={v} className="px-2 py-1.5 text-center font-medium">{VERB_LABEL[v]}</th>)}</>;
+export const VerbHeaders = () => <>{PRIV_VERBS.map((v) => <th scope="col" key={v} className="px-2 py-1.5 text-center font-medium">{VERB_LABEL[v]}</th>)}</>;
 export const VerbCells = ({ perms }: { perms: TablePermission }) => <>{PRIV_VERBS.map((v) => <td key={v} className="px-2 py-1 text-center"><DepthCell depth={perms[v]} /></td>)}</>;
 
 export function useDebounced<T>(value: T, ms = 300): T {

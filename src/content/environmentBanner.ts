@@ -54,8 +54,8 @@ function draw(envs: DataverseEnvironment[], banner: BannerSettings) {
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
   shadow.innerHTML = `
     <style>
-      .bar{box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;height:${line ? 4 : BAR_H}px;background:${model.color};color:${model.textColor};font:600 11px/20px "Segoe UI",system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;position:relative;user-select:none;box-shadow:0 1px 3px rgba(0,0,0,.25)}
-      .chip{position:absolute;${banner.position === 'top' ? 'top:4px' : 'bottom:4px'};left:50%;transform:translateX(-50%);background:${model.color};color:${model.textColor};padding:1px 10px;border-radius:${banner.position === 'top' ? '0 0 6px 6px' : '6px 6px 0 0'};font:600 11px/16px "Segoe UI",system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;box-shadow:0 1px 3px rgba(0,0,0,.3);white-space:nowrap}
+      .bar{box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;height:${line ? 4 : BAR_H}px;background:${model.color};color:${model.textColor};font:600 12px/20px "Segoe UI",system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;position:relative;user-select:none;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+      .chip{position:absolute;${banner.position === 'top' ? 'top:4px' : 'bottom:4px'};left:50%;transform:translateX(-50%);background:${model.color};color:${model.textColor};padding:1px 10px;border-radius:${banner.position === 'top' ? '0 0 6px 6px' : '6px 6px 0 0'};font:600 12px/16px "Segoe UI",system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;box-shadow:0 1px 3px rgba(0,0,0,.3);white-space:nowrap}
       @media print{:host,.bar,.chip{display:none}}
     </style>
     <div class="bar" role="status" aria-label="Environment: ${esc(model.text)}">${line ? '' : esc(model.text)}</div>

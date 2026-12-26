@@ -14,15 +14,21 @@ import { cn } from '../../lib/cn';
 
 const QUERY_TYPES: Record<number, string> = { 0: 'Public', 1: 'Advanced Find', 2: 'Associated', 4: 'Quick Find', 64: 'Lookup' };
 
-export default function OpenList({ compact }: FeatureProps) {
+export default function OpenList({ compact, params }: FeatureProps) {
   const env = useActiveEnv();
   const client = useClient();
   const ctx = useAppStore((s) => s.pageContext);
   const notifyError = useAppStore((s) => s.notifyError);
-  const [q, setQ] = React.useState('');
+  const [q, setQ] = React.useState(params?.entity ?? '');
   const [selected, setSelected] = React.useState<EntityMetadataSummary | null>(null);
   const tables = useAsync(client ? () => MetadataService.listEntities(client) : null, [client]);
   const views = useAsync(client && selected ? () => MetadataService.getViews(client, selected.LogicalName) : null, [client, selected?.LogicalName]);
+
+  // Opened for one table (Ctrl+K, page tools): show its views straight away.
+  const asked = params?.entity;
+  React.useEffect(() => {
+    if (asked) setSelected((cur) => cur ?? tables.data?.find((t) => t.LogicalName === asked) ?? null);
+  }, [asked, tables.data]);
 
   const filtered = React.useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -51,7 +57,7 @@ export default function OpenList({ compact }: FeatureProps) {
             <div key={e.LogicalName} className={cn('flex items-center gap-2 border-b border-border/50 px-3 py-1.5 hover:bg-secondary/50', selected?.LogicalName === e.LogicalName && 'bg-primary/10')}>
               <button className="min-w-0 flex-1 text-left" onClick={() => setSelected(e)}>
                 <div className="truncate text-[13px]">{labelText(e.DisplayCollectionName) || labelText(e.DisplayName) || e.LogicalName}</div>
-                <code className="font-mono text-[11px] text-violet">{e.LogicalName}</code>
+                <code className="font-mono text-[12px] text-violet">{e.LogicalName}</code>
               </button>
               <Button size="xs" variant="outline" onClick={() => void open(e.LogicalName)} title="Open default view">
                 <ExternalLink /> Open
@@ -76,7 +82,7 @@ export default function OpenList({ compact }: FeatureProps) {
                   <span className="min-w-0 flex-1 truncate">{v.name}</span>
                   <Badge variant="secondary">{QUERY_TYPES[v.querytype] ?? v.querytype}</Badge>
                   {v.isdefault && <Badge variant="success">default</Badge>}
-                  <Button size="xs" variant="ghost" onClick={() => void open(selected.LogicalName, v.savedqueryid)}><ExternalLink /></Button>
+                  <Button size="xs" variant="ghost" aria-label={`Open view ${v.name}`} onClick={() => void open(selected.LogicalName, v.savedqueryid)}><ExternalLink /></Button>
                 </div>
               ))}
             </div>

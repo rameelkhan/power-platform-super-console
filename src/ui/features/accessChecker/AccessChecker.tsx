@@ -45,9 +45,9 @@ function UserPicker({ value, onChange }: { value: DataverseUser | null; onChange
       <button type="button" onClick={() => setOpen(!open)} className="flex h-9 w-full items-center gap-2 rounded-lg border border-input bg-background px-2 text-left hover:border-primary/60" aria-label="Choose user">
         {value ? (
           <>
-            <span className="flex size-6 items-center justify-center rounded-full border border-border bg-secondary text-[11px] font-medium text-foreground">{initials(value.fullname)}</span>
+            <span className="flex size-6 items-center justify-center rounded-full border border-border bg-secondary text-[12px] font-medium text-foreground">{initials(value.fullname)}</span>
             <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{value.fullname}</span>
-            <span className="hidden truncate text-[11px] text-muted-foreground sm:inline">{value.internalemailaddress}</span>
+            <span className="hidden truncate text-[12px] text-muted-foreground sm:inline">{value.internalemailaddress}</span>
           </>
         ) : (
           <span className="flex-1 text-[13px] text-muted-foreground">Choose a user…</span>
@@ -61,10 +61,10 @@ function UserPicker({ value, onChange }: { value: DataverseUser | null; onChange
             {busy && <div className="flex items-center gap-1 p-2 text-xs text-muted-foreground"><Loader2 className="size-3 animate-spin" /> Searching…</div>}
             {list.map((u) => (
               <button key={u.systemuserid} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-secondary" onClick={() => { onChange(u); setOpen(false); }}>
-                <span className="flex size-6 items-center justify-center rounded-full bg-primary/20 text-[10px] font-bold text-primary">{initials(u.fullname)}</span>
+                <span className="flex size-6 items-center justify-center rounded-full bg-primary/20 text-[12px] font-bold text-primary">{initials(u.fullname)}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[13px]">{u.fullname}</span>
-                  <span className="block truncate text-[11px] text-muted-foreground">{u.internalemailaddress ?? u.domainname} · {u.businessUnitName}</span>
+                  <span className="block truncate text-[12px] text-muted-foreground">{u.internalemailaddress ?? u.domainname} · {u.businessUnitName}</span>
                 </span>
               </button>
             ))}
@@ -100,7 +100,7 @@ function AppPicker({ apps, selected, onChange, all, onAll, currentId }: { apps: 
           <div className="max-h-44 space-y-0.5 overflow-auto">
             {list.map((a) => (
               <Checkbox key={a.appmoduleid} checked={selected.has(key(a))} onChange={(v) => { const n = new Set(selected); if (v) n.add(key(a)); else n.delete(key(a)); onChange(n); }}
-                label={<span className="text-[13px]">{a.name}{a.uniquename && <span className="ml-1 font-mono text-[11px] text-muted-foreground">{a.uniquename}</span>}{key(a) === (currentId ?? '').toLowerCase() && <Badge variant="cyan" className="ml-1">current</Badge>}</span>} />
+                label={<span className="text-[13px]">{a.name}{a.uniquename && <span className="ml-1 font-mono text-[12px] text-muted-foreground">{a.uniquename}</span>}{key(a) === (currentId ?? '').toLowerCase() && <Badge variant="cyan" className="ml-1">current</Badge>}</span>} />
             ))}
             {!list.length && <div className="p-1 text-xs text-muted-foreground">No apps match.</div>}
           </div>
@@ -115,12 +115,12 @@ function RightTile({ label, description, granted }: { label: string; description
     <div className={cn('relative overflow-hidden rounded-xl border p-3 transition-colors', granted ? 'border-success/40 bg-success/[0.07]' : 'border-destructive/30 bg-destructive/[0.05]')}>
       <div className={cn('absolute inset-x-0 top-0 h-0.5', granted ? 'bg-success' : 'bg-destructive/60')} />
       <div className="flex items-center gap-2">
-        <span className={cn('flex size-7 items-center justify-center rounded-full', granted ? 'bg-success text-white' : 'bg-destructive/20 text-destructive')}>
+        <span className={cn('flex size-7 items-center justify-center rounded-full', granted ? 'bg-success text-background' : 'bg-destructive/20 text-destructive')}>
           {granted ? <Check className="size-4" /> : <X className="size-4" />}
         </span>
         <div>
           <div className="text-[13px] font-semibold">{label}</div>
-          <div className="text-[11px] text-muted-foreground">{description}</div>
+          <div className="text-[12px] text-muted-foreground">{description}</div>
         </div>
       </div>
     </div>
@@ -218,7 +218,7 @@ export default function AccessChecker({ compact, params }: FeatureProps) {
         </div>
         {result.hasRecord && <div className="text-right">
           <div className={cn('text-2xl font-bold', granted === ACCESS_RIGHTS.length ? 'text-success' : granted === 0 ? 'text-destructive' : 'text-warning')}>{granted}/{ACCESS_RIGHTS.length}</div>
-          <div className="text-[11px] text-muted-foreground">record privileges</div>
+          <div className="text-[12px] text-muted-foreground">record privileges</div>
         </div>}
       </Card>
 
@@ -237,7 +237,7 @@ export default function AccessChecker({ compact, params }: FeatureProps) {
             {result.apps.filter((a) => appFilter === 'all' || (appFilter === 'yes') === a.hasAccess).map((a) => (
               <tr key={a.appId} className="border-t border-border/50 align-top">
                 <td className="w-6 py-1">{a.hasAccess ? <Check className="size-4 text-success" /> : <X className="size-4 text-destructive" />}</td>
-                <td className="py-1 pr-2"><div className="font-medium">{a.appName}{a.appId === (ctx?.appId ?? '').toLowerCase() && <Badge variant="cyan" className="ml-1">current</Badge>}</div><div className="font-mono text-[10px] text-muted-foreground">{a.uniqueName}</div></td>
+                <td className="py-1 pr-2"><div className="font-medium">{a.appName}{a.appId === (ctx?.appId ?? '').toLowerCase() && <Badge variant="cyan" className="ml-1">current</Badge>}</div><div className="font-mono text-[12px] text-muted-foreground">{a.uniqueName}</div></td>
                 <td className="py-1 text-muted-foreground">{a.reason}{a.matchedRoles.length > 0 && <div className="mt-0.5 flex flex-wrap gap-1">{a.matchedRoles.map((r) => <Badge key={r.roleid + r.via} variant="success">{r.name}{r.via === 'team' ? ` · ${r.teamName}` : ''}</Badge>)}</div>}</td>
               </tr>
             ))}
@@ -268,7 +268,7 @@ export default function AccessChecker({ compact, params }: FeatureProps) {
           </>
         )}
       </Card>
-      <div className="text-[11px] text-muted-foreground">Checked {new Date(result.checkedAt).toLocaleString()} with RetrievePrincipalAccess (same source as the built-in Check Access) as {identity && !('error' in identity) ? identity.fullName : 'the authenticated user'}. Requires permission to read the user and the record's security information.</div>
+      <div className="text-[12px] text-muted-foreground">Checked {new Date(result.checkedAt).toLocaleString()} with RetrievePrincipalAccess (same source as the built-in Check Access) as {identity && !('error' in identity) ? identity.fullName : 'the authenticated user'}. Requires permission to read the user and the record's security information.</div>
     </div>
   );
 

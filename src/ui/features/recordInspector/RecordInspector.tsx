@@ -15,7 +15,7 @@ import { PageService } from '../../../shared/services/PageService';
 import { NavigationService } from '../../../shared/services/NavigationService';
 import { ExportService } from '../../../shared/services/ExportService';
 import { isGuid } from '../../../shared/utils/guid';
-import { Badge, Button, Card, Select, Tabs } from '../../components/ui/primitives';
+import { Badge, Button, Card, Select, Tabs, tabPanel } from '../../components/ui/primitives';
 import { matchesQuery } from '../../../shared/utils/search';
 import { EmptyState, ErrorState, LoadingState, LogicalNameBadge, Notice, PanelHeader, SearchInput } from '../../components/common';
 import { RecordTargetPicker } from '../../components/EnvironmentWidgets';
@@ -60,7 +60,7 @@ function ValueCell({ attr, rec }: { attr: EditorAttribute; rec: Record<string, a
   return (
     <div>
       <span>{v.formatted ?? rawText(v.raw)}</span>
-      {v.derived && <div className="text-[10px] text-muted-foreground">derived from {v.derived}</div>}
+      {v.derived && <div className="text-[12px] text-muted-foreground">derived from {v.derived}</div>}
     </div>
   );
 }
@@ -102,7 +102,11 @@ function CompactInspector({ openTool }: FeatureProps) {
 }
 
 export default function RecordInspector(props: FeatureProps) {
-  const { params, compact } = props;
+  return props.compact ? <CompactInspector {...props} /> : <FullInspector {...props} />;
+}
+
+function FullInspector(props: FeatureProps) {
+  const { params } = props;
   const env = useActiveEnv();
   const client = useClient();
   const impersonation = useActiveImpersonation();
@@ -154,8 +158,8 @@ export default function RecordInspector(props: FeatureProps) {
         setImages({});
         // Mark which attributes are loaded on the open form (do not confuse with all table attributes).
         if (ctx?.isCrmPage && ctx.origin === client.env.id && ctx.entityName === e && ctx.recordId === r.id) {
-          const f = await PageService.exec<{ fields?: { name: string }[] }>('getFormFields', [], { tabId: ctx.tabId }).catch(() => null);
-          setFormAttrs(f?.fields ? new Set(f.fields.map((x) => x.name)) : null);
+          const f = await PageService.exec<{ attributes?: { name: string }[] }>('getFormMap', [true], { tabId: ctx.tabId }).catch(() => null);
+          setFormAttrs(f?.attributes ? new Set(f.attributes.map((x) => x.name)) : null);
         } else setFormAttrs(null);
         for (const a of r.attributes.filter((x) => x.valueKind === 'image' && r.record[x.logicalName] !== undefined)) {
           void RecordEditorService.imagePreview(client, r, a.logicalName).then((src) => setImages((m) => ({ ...m, [a.logicalName]: src })));
@@ -180,14 +184,13 @@ export default function RecordInspector(props: FeatureProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params?.entity, params?.id, client]);
 
-  if (compact) return <CompactInspector {...props} />;
   if (!env || !client) return <EmptyState title="No environment selected" />;
   if (view === 'filler') {
     return (
       <div className="flex h-full min-h-0 flex-col">
         <PanelHeader icon={<Database className="size-5" />} title="Record Workbench — Inspector & Editor" subtitle="Test data for the form open in the CRM tab." />
-        <div className="border-b border-border px-4 py-1"><Tabs<View> value={view} onChange={setView} className="border-0" items={VIEW_ITEMS} /></div>
-        <div className="min-h-0 flex-1 overflow-auto"><React.Suspense fallback={<LoadingState label="Loading…" />}><FormDataFiller {...props} compact={false} /></React.Suspense></div>
+        <div className="border-b border-border px-4 py-1"><Tabs<View> panelId="record-view" value={view} onChange={setView} className="border-0" items={VIEW_ITEMS} /></div>
+        <div className="min-h-0 flex-1 overflow-auto" {...tabPanel('record-view', view)}><React.Suspense fallback={<LoadingState label="Loading…" />}><FormDataFiller {...props} compact={false} /></React.Suspense></div>
       </div>
     );
   }
@@ -302,9 +305,9 @@ export default function RecordInspector(props: FeatureProps) {
           <div className="flex flex-wrap items-center gap-2 border-b border-border bg-panel/50 px-4 py-2">
             <div className="mr-2 min-w-0">
               <div className="truncate font-medium">{inspected.primaryName || '(no primary name)'}</div>
-              <div className="font-mono text-[11px] text-muted-foreground">{inspected.entity} · {inspected.id} · {attrs.length} attributes{formAttrs ? ` · ${formAttrs.size} on form` : ''}</div>
+              <div className="font-mono text-[12px] text-muted-foreground">{inspected.entity} · {inspected.id} · {attrs.length} attributes{formAttrs ? ` · ${formAttrs.size} on form` : ''}</div>
             </div>
-            <Tabs<Filter>
+            <Tabs<Filter> panelId="record-filter"
               value={filter}
               onChange={setFilter}
               className="border-0"
@@ -343,7 +346,7 @@ export default function RecordInspector(props: FeatureProps) {
             </div>
           )}
 
-          <div className="min-h-0 flex-1 overflow-auto">
+          <div className="min-h-0 flex-1 overflow-auto" {...tabPanel('record-filter', filter)}>
             {view === 'form' ? (
               <FormView
                 forms={forms.data ?? []} formId={activeFormId} onFormId={setFormId} loading={forms.loading || layoutState.loading} error={forms.error ?? layoutState.error}
@@ -361,7 +364,7 @@ export default function RecordInspector(props: FeatureProps) {
                         <Badge variant="outline">{a.typeName}</Badge>
                         {ce && <Button size="iconSm" variant="ghost" title="Reset" className="ml-auto" onClick={() => setChanges((cs) => resetAttribute(cs, a.logicalName))}><Undo2 /></Button>}
                       </div>
-                      {!logicalFirst && <code className="font-mono text-[11px] text-violet">{a.logicalName}</code>}
+                      {!logicalFirst && <code className="font-mono text-[12px] text-violet">{a.logicalName}</code>}
                       <AttributeEditor attr={a} value={currentOf(a)} onChange={(v) => change(a, v)} client={client} record={recordForEditor} invalid={!!ce?.validation.error} imagePreview={images[a.logicalName]} />
                       {ce?.validation.error && <div className="text-xs text-destructive">{ce.validation.error}</div>}
                       {ce?.validation.warning && !ce.validation.error && <div className="text-xs text-warning">{ce.validation.warning}</div>}
@@ -375,12 +378,12 @@ export default function RecordInspector(props: FeatureProps) {
               <table className="w-full text-[13px]">
                 <thead className="sticky top-0 z-10 bg-panel text-left text-xs text-muted-foreground">
                   <tr className="border-b border-border">
-                    <th className="px-3 py-1.5">{logicalFirst ? 'Logical name' : 'Display name'}</th>
-                    <th className="px-2 py-1.5">Type</th>
-                    <th className="px-2 py-1.5">{mode === 'inline' ? 'Value (editable)' : 'Value'}</th>
-                    <th className="px-2 py-1.5">Raw value</th>
-                    <th className="px-2 py-1.5">Status</th>
-                    <th className="w-16 px-2 py-1.5" />
+                    <th scope="col" className="px-3 py-1.5">{logicalFirst ? 'Logical name' : 'Display name'}</th>
+                    <th scope="col" className="px-2 py-1.5">Type</th>
+                    <th scope="col" className="px-2 py-1.5">{mode === 'inline' ? 'Value (editable)' : 'Value'}</th>
+                    <th scope="col" className="px-2 py-1.5">Raw value</th>
+                    <th scope="col" className="px-2 py-1.5">Status</th>
+                    <th scope="col" className="w-16 px-2 py-1.5" />
                   </tr>
                 </thead>
                 <tbody>
@@ -400,9 +403,9 @@ export default function RecordInspector(props: FeatureProps) {
                         </td>
                         <td className="px-2 py-1.5">
                           <Badge variant="outline">{a.typeName}</Badge>
-                          {a.dateTimeBehavior && <div className="mt-0.5 text-[10px] text-muted-foreground">{a.dateTimeBehavior}</div>}
-                          {a.sourceType === 1 && <div className="text-[10px] text-muted-foreground">Calculated</div>}
-                          {a.sourceType === 2 && <div className="text-[10px] text-muted-foreground">Rollup</div>}
+                          {a.dateTimeBehavior && <div className="mt-0.5 text-[12px] text-muted-foreground">{a.dateTimeBehavior}</div>}
+                          {a.sourceType === 1 && <div className="text-[12px] text-muted-foreground">Calculated</div>}
+                          {a.sourceType === 2 && <div className="text-[12px] text-muted-foreground">Rollup</div>}
                         </td>
                         <td className="min-w-[260px] px-2 py-1.5">
                           {mode === 'inline' && a.editable ? (
@@ -428,8 +431,8 @@ export default function RecordInspector(props: FeatureProps) {
                           )}
                         </td>
                         <td className="max-w-[280px] px-2 py-1.5">
-                          <code className="break-all font-mono text-[11px] text-muted-foreground">{rawText(raw)}</code>
-                          {lookupEntity && <div className="text-[10px] text-cyan">→ {lookupEntity}</div>}
+                          <code className="break-all font-mono text-[12px] text-muted-foreground">{rawText(raw)}</code>
+                          {lookupEntity && <div className="text-[12px] text-cyan">→ {lookupEntity}</div>}
                         </td>
                         <td className="px-2 py-1.5">{statusBadges(a)}</td>
                         <td className="px-2 py-1.5">
@@ -552,7 +555,7 @@ function FormView(p: FormViewProps) {
               {(ce?.validation.error || p.blockingErrors[a.logicalName]) && <div className="text-xs text-destructive">{ce?.validation.error ?? p.blockingErrors[a.logicalName]}</div>}
               {ce?.validation.warning && !ce.validation.error && <div className="text-xs text-warning">{ce.validation.warning}</div>}
             </>
-          ) : <div className="text-[13px]"><ValueCell attr={a} rec={p.rec} /><div className="text-[11px] text-muted-foreground">Not writable: {a.readOnlyReason ?? 'read-only column'}</div></div>
+          ) : <div className="text-[13px]"><ValueCell attr={a} rec={p.rec} /><div className="text-[12px] text-muted-foreground">Not writable: {a.readOnlyReason ?? 'read-only column'}</div></div>
         ) : c.attribute ? <div className="text-xs text-muted-foreground">Column “{c.attribute}” was not found in the table metadata.</div> : null}
       </div>
     );

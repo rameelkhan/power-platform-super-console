@@ -27,7 +27,7 @@ export function LookupPicker({ options, value, onChange, required }: { options: 
         {required && !value && <option value="">— choose —</option>}
         {shown.slice(0, 500).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
       </Select>
-      {shown.length > 500 && <div className="text-[11px] text-muted-foreground">Showing 500 of {shown.length}. Filter to narrow.</div>}
+      {shown.length > 500 && <div className="text-[12px] text-muted-foreground">Showing 500 of {shown.length}. Filter to narrow.</div>}
     </div>
   );
 }

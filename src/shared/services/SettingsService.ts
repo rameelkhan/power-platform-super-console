@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { StorageKeys, StorageService } from '../storage/StorageService';
 import { migrateBannerStyle } from '../utils/banner';
-import { DEFAULT_SETTINGS, LATER_DEFAULT_FAVORITES, type PpscSettings } from '../types/settings';
+import { DEFAULT_SETTINGS, LATER_DEFAULT_FAVORITES, MAX_RAIL_TOOLS, type PpscSettings } from '../types/settings';
 
 const SettingsSchema = z
   .object({
@@ -27,7 +27,10 @@ const SettingsSchema = z
     popupFavoritesSeen: z.array(z.string()).max(100).optional(),
     bannerStyleMigrated: z.boolean().optional(),
     banner: z.object({ enabled: z.boolean(), position: z.enum(['top', 'bottom']), style: z.enum(['bar', 'line']) }),
-    popup: z.object({ mode: z.enum(['auto', 'custom', 'window']), width: z.number().int().min(320).max(800), height: z.number().int().min(300).max(600) }),
+    popup: z.object({ mode: z.enum(['dock', 'auto', 'custom', 'window']), width: z.number().int().min(320).max(800), height: z.number().int().min(300).max(600) }),
+    dockMigrated: z.boolean().optional(),
+    display: z.object({ textSize: z.enum(['normal', 'large', 'xlarge']), density: z.enum(['comfortable', 'compact']) }).partial(),
+    rail: z.object({ enabled: z.boolean(), side: z.enum(['left', 'right']), collapsed: z.boolean(), pinned: z.array(z.string()).max(MAX_RAIL_TOOLS) }).partial(),
   })
   .partial();
 
@@ -45,13 +48,19 @@ export function mergeSettings(raw: unknown): PpscSettings {
       seen = [...(seen ?? []), ...fresh];
     }
   }
+  const popup = { ...DEFAULT_SETTINGS.popup, ...(value.popup ?? {}) };
+  // 'auto' was the default before the side panel existed. Someone who picks the popup again afterwards keeps it.
+  if (!value.dockMigrated && popup.mode === 'auto') popup.mode = 'dock';
   return {
     ...DEFAULT_SETTINGS,
     ...value,
     ...(favorites ? { popupFavorites: favorites } : {}),
     ...(seen ? { popupFavoritesSeen: seen } : {}),
     impersonation: { ...DEFAULT_SETTINGS.impersonation, ...(value.impersonation ?? {}) },
-    popup: { ...DEFAULT_SETTINGS.popup, ...(value.popup ?? {}) },
+    popup,
+    dockMigrated: true,
+    display: { ...DEFAULT_SETTINGS.display, ...(value.display ?? {}) },
+    rail: { ...DEFAULT_SETTINGS.rail, ...(value.rail ?? {}) },
     banner: migrateBannerStyle({ ...DEFAULT_SETTINGS.banner, ...(value.banner ?? {}) }, value.bannerStyleMigrated),
     bannerStyleMigrated: true,
     shortcuts,
@@ -64,7 +73,7 @@ export const SettingsService = {
   },
   async update(patch: Partial<PpscSettings>): Promise<PpscSettings> {
     const current = await SettingsService.get();
-    const next = mergeSettings({ ...current, ...patch, impersonation: { ...current.impersonation, ...(patch.impersonation ?? {}) }, popup: { ...current.popup, ...(patch.popup ?? {}) }, banner: { ...current.banner, ...(patch.banner ?? {}) } });
+    const next = mergeSettings({ ...current, ...patch, impersonation: { ...current.impersonation, ...(patch.impersonation ?? {}) }, popup: { ...current.popup, ...(patch.popup ?? {}) }, banner: { ...current.banner, ...(patch.banner ?? {}) }, display: { ...current.display, ...(patch.display ?? {}) }, rail: { ...current.rail, ...(patch.rail ?? {}) } });
     await StorageService.set(StorageKeys.settings, next);
     return next;
   },

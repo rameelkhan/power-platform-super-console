@@ -4,7 +4,7 @@ import type { FeatureProps } from '../types';
 import { useActiveEnv, useClient } from '../../hooks/useEnv';
 import { PortalSecurityService, describeLogic, permissionsForRoles, type PagesContact } from '../../../shared/services/portal/PortalSecurityService';
 import { ExportService } from '../../../shared/services/ExportService';
-import { Badge, Button, Select, Tabs } from '../../components/ui/primitives';
+import { Badge, Button, Select, Tabs, tabPanel } from '../../components/ui/primitives';
 import { EmptyState, ErrorState, LoadingState, PanelHeader, SearchInput } from '../../components/common';
 import { PageVerbCells, PageVerbHeaders, ScopeBadge, permissionRecord, usePagesSecurity } from './shared';
 
@@ -49,7 +49,7 @@ export default function PagesRolePermissions({ params, openTool, compact }: Feat
           {role?.anonymous && <Badge variant="secondary" title="Every anonymous visitor gets this role">anonymous users</Badge>}
           {role && (
             <>
-              <Tabs value={view} onChange={(v) => { setView(v); setQ(''); }} className="border-0" items={[{ value: 'permissions', label: 'Table permissions', count: perms.length }, { value: 'contacts', label: 'Contacts', count: contacts?.length }]} />
+              <Tabs panelId="pages-roles" value={view} onChange={(v) => { setView(v); setQ(''); }} className="border-0" items={[{ value: 'permissions', label: 'Table permissions', count: perms.length }, { value: 'contacts', label: 'Contacts', count: contacts?.length }]} />
               <SearchInput value={q} onChange={setQ} placeholder={view === 'permissions' ? 'Filter by permission or table' : 'Filter contacts'} className="w-56" />
               {view === 'permissions' && (
                 <span className="ml-auto flex items-center gap-1">
@@ -62,12 +62,12 @@ export default function PagesRolePermissions({ params, openTool, compact }: Feat
           )}
         </div>
       )}
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div className="min-h-0 flex-1 overflow-auto" {...tabPanel('pages-roles', view)}>
         {busy ? <LoadingState label={busy} /> : error ? <div className="p-3"><ErrorState error={error} onRetry={reload} /></div> : !sec ? null : !role ? (
           <EmptyState title="Choose a web role" message="See every table it has permissions on — with scope, privileges and logic — and the contacts that hold it." icon={<KeyRound className="size-8" />} />
         ) : view === 'permissions' ? (
           <table className="w-full text-[12px]">
-            <thead className="sticky top-0 z-10 bg-panel text-muted-foreground"><tr className="border-b border-border"><th className="px-3 py-1.5 text-left font-medium">Table</th><th className="px-2 py-1.5 text-left font-medium">Table permission</th><th className="px-2 py-1.5 text-left font-medium">Scope &amp; logic</th><PageVerbHeaders /></tr></thead>
+            <thead className="sticky top-0 z-10 bg-panel text-muted-foreground"><tr className="border-b border-border"><th scope="col" className="px-3 py-1.5 text-left font-medium">Table</th><th scope="col" className="px-2 py-1.5 text-left font-medium">Table permission</th><th scope="col" className="px-2 py-1.5 text-left font-medium">Scope &amp; logic</th><PageVerbHeaders /></tr></thead>
             <tbody>
               {shown.map(({ permission: p }) => (
                 <tr key={p.id} className="border-b border-border/50 align-top hover:bg-muted/30">
@@ -82,7 +82,7 @@ export default function PagesRolePermissions({ params, openTool, compact }: Feat
           </table>
         ) : cBusy ? <LoadingState label="Reading contacts…" /> : cError ? <div className="p-3"><ErrorState error={cError} /></div> : (
           <table className="w-full text-[12px]">
-            <thead className="sticky top-0 bg-panel text-left text-muted-foreground"><tr className="border-b border-border"><th className="px-3 py-1.5 font-medium">Contact</th><th className="px-2 py-1.5 font-medium">E-mail</th></tr></thead>
+            <thead className="sticky top-0 bg-panel text-left text-muted-foreground"><tr className="border-b border-border"><th scope="col" className="px-3 py-1.5 font-medium">Contact</th><th scope="col" className="px-2 py-1.5 font-medium">E-mail</th></tr></thead>
             <tbody>
               {shownContacts.map((c) => <tr key={c.id} className="border-b border-border/50 hover:bg-muted/30"><td className="px-3 py-1"><button className="font-medium text-primary hover:underline" title="Show this contact’s web roles and access" onClick={() => openTool?.('pp-contact-access', { contactId: c.id, site: siteKey })}>{c.name}</button></td><td className="px-2 py-1 text-muted-foreground">{c.email ?? '—'}</td></tr>)}
               {!shownContacts.length && <tr><td colSpan={2} className="p-6 text-center text-muted-foreground">{role.authenticated || role.anonymous ? 'This role is given automatically, not assigned to contacts.' : 'No contact holds this role directly (contacts of an account that holds it are not listed).'}</td></tr>}

@@ -43,12 +43,23 @@ export interface PpscSettings {
   /** Set once the banner default (thin line + label) has been applied to settings saved before it became the default. */
   bannerStyleMigrated?: boolean;
   popup: {
-    /** auto = sized from screen resolution; custom = fixed size; window = always open as resizable window. */
-    mode: 'auto' | 'custom' | 'window';
+    /** dock = browser side panel; auto = popup sized from screen resolution; custom = popup of fixed size; window = resizable window. */
+    mode: 'dock' | 'auto' | 'custom' | 'window';
     width: number;
     height: number;
   };
+  /** Set once the side panel became the default for settings saved before it existed. */
+  dockMigrated?: boolean;
+  display: { textSize: 'normal' | 'large' | 'xlarge'; density: 'comfortable' | 'compact' };
+  /** The strip on the edge of Dynamics 365 pages. */
+  rail: { enabled: boolean; side: 'left' | 'right'; collapsed: boolean; pinned: string[] };
 }
+
+export const TEXT_SCALE = { normal: 1, large: 1.12, xlarge: 1.25 } as const;
+
+/** Tools offered on the rail until the user chooses others. */
+export const DEFAULT_RAIL_TOOLS = ['find-on-form', 'all-attributes', 'debug-switches'] as const;
+export const MAX_RAIL_TOOLS = 6;
 
 export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
   { id: 'global-search', label: 'Global search', keys: 'mod+k' },
@@ -97,7 +108,10 @@ export const DEFAULT_SETTINGS: PpscSettings = {
   },
   operationLogLimit: 500,
   shortcuts: DEFAULT_SHORTCUTS,
-  popup: { mode: 'auto', width: 520, height: 600 },
+  popup: { mode: 'dock', width: 520, height: 600 },
+  dockMigrated: true,
+  display: { textSize: 'normal', density: 'comfortable' },
+  rail: { enabled: true, side: 'right', collapsed: false, pinned: [...DEFAULT_RAIL_TOOLS] },
   popupFavorites: [...DEFAULT_POPUP_FAVORITES],
 };
 

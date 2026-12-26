@@ -4,7 +4,7 @@ import type { FeatureProps } from '../types';
 import { useActiveEnv, useClient } from '../../hooks/useEnv';
 import { PortalSecurityService, describeLogic, implicitRoleIds, permissionsForRoles, type PagesContact, type WebRole } from '../../../shared/services/portal/PortalSecurityService';
 import { ExportService } from '../../../shared/services/ExportService';
-import { Badge, Button, Select, Tabs } from '../../components/ui/primitives';
+import { Badge, Button, Select, Tabs, tabPanel } from '../../components/ui/primitives';
 import { EmptyState, ErrorState, LoadingState, PanelHeader, SearchInput } from '../../components/common';
 import { PageVerbCells, PageVerbHeaders, ScopeBadge, permissionRecord, usePagesSecurity } from './shared';
 
@@ -70,7 +70,8 @@ export default function PagesContactAccess({ params, openTool, compact }: Featur
       {gate}
       {sec && (
         <>
-          <Tabs value={view} onChange={setView} className="px-3" items={[{ value: 'one', label: 'One contact' }, { value: 'all', label: 'All contacts with web roles', count: all?.length }]} />
+          <Tabs panelId="pages-contacts" value={view} onChange={setView} className="px-3" items={[{ value: 'one', label: 'One contact' }, { value: 'all', label: 'All contacts with web roles', count: all?.length }]} />
+          <div className="contents" {...tabPanel('pages-contacts', view)}>
           {view === 'one' ? (
             <>
               <div className="space-y-1 border-b border-border px-4 py-2">
@@ -99,7 +100,7 @@ export default function PagesContactAccess({ params, openTool, compact }: Featur
                         {implicit.map((r) => <Badge key={r.id} variant="outline" title="Every signed-in visitor gets this role">{r.name} · automatic</Badge>)}
                         {!roleIds.length && <span className="text-xs text-muted-foreground">No web role.</span>}
                       </div>
-                      <div className="pt-1 text-[11px] text-muted-foreground">
+                      <div className="pt-1 text-[12px] text-muted-foreground">
                         Read from the web role flags: <b>Authenticated Users</b> role → {implicit.length ? implicit.map((r) => r.name).join(', ') : 'none flagged'} · <b>Anonymous Users</b> role → {anonymous.length ? anonymous.map((r) => r.name).join(', ') : 'none flagged'}.
                       </div>
                     </div>
@@ -112,7 +113,7 @@ export default function PagesContactAccess({ params, openTool, compact }: Featur
                       </span>
                     </div>
                     <table className="w-full text-[12px]">
-                      <thead className="sticky top-0 z-10 bg-panel text-muted-foreground"><tr className="border-b border-border"><th className="px-3 py-1.5 text-left font-medium">Table</th><th className="px-2 py-1.5 text-left font-medium">Table permission</th><th className="px-2 py-1.5 text-left font-medium">Through</th><th className="px-2 py-1.5 text-left font-medium">Scope &amp; logic</th><PageVerbHeaders /></tr></thead>
+                      <thead className="sticky top-0 z-10 bg-panel text-muted-foreground"><tr className="border-b border-border"><th scope="col" className="px-3 py-1.5 text-left font-medium">Table</th><th scope="col" className="px-2 py-1.5 text-left font-medium">Table permission</th><th scope="col" className="px-2 py-1.5 text-left font-medium">Through</th><th scope="col" className="px-2 py-1.5 text-left font-medium">Scope &amp; logic</th><PageVerbHeaders /></tr></thead>
                       <tbody>
                         {perms.map(({ permission: p, via }) => (
                           <tr key={p.id} className="border-b border-border/50 align-top hover:bg-muted/30">
@@ -151,11 +152,11 @@ export default function PagesContactAccess({ params, openTool, compact }: Featur
                   <EmptyState title="Every contact with a web role" message="Reads the contacts of each web role of the site. Roles given through an account, and the automatic authenticated / anonymous roles, are not listed." icon={<UserCog className="size-8" />} />
                 ) : (
                   <table className="w-full text-[12px]">
-                    <thead className="sticky top-0 bg-panel text-left text-muted-foreground"><tr className="border-b border-border"><th className="px-3 py-1.5 font-medium">Contact</th><th className="px-2 py-1.5 font-medium">Web roles</th></tr></thead>
+                    <thead className="sticky top-0 bg-panel text-left text-muted-foreground"><tr className="border-b border-border"><th scope="col" className="px-3 py-1.5 font-medium">Contact</th><th scope="col" className="px-2 py-1.5 font-medium">Web roles</th></tr></thead>
                     <tbody>
                       {people.slice(0, 1500).map((e) => (
                         <tr key={e.contact.id} className="border-b border-border/50 align-top hover:bg-muted/30">
-                          <td className="px-3 py-1"><button className="font-medium text-primary hover:underline" title="Show this contact’s table permissions" onClick={() => { setView('one'); void pick(e.contact); }}>{e.contact.name}</button><div className="text-[11px] text-muted-foreground">{e.contact.email}</div></td>
+                          <td className="px-3 py-1"><button className="font-medium text-primary hover:underline" title="Show this contact’s table permissions" onClick={() => { setView('one'); void pick(e.contact); }}>{e.contact.name}</button><div className="text-[12px] text-muted-foreground">{e.contact.email}</div></td>
                           <td className="px-2 py-1"><div className="flex flex-wrap gap-1">{e.roles.map((r) => <Badge key={r.id} variant="secondary">{r.name}</Badge>)}</div></td>
                         </tr>
                       ))}
@@ -166,6 +167,7 @@ export default function PagesContactAccess({ params, openTool, compact }: Featur
               </div>
             </>
           )}
+          </div>
         </>
       )}
     </div>

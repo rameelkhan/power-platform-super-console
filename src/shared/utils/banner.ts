@@ -31,6 +31,16 @@ export function readableTextColor(hex: string): string {
   return L > 0.4 ? '#111827' : '#ffffff';
 }
 
+/** Black or white, always the one with the higher contrast (badges and the rail, where the text is small). */
+export function contrastText(hex: string): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return '#ffffff';
+  const n = parseInt(m[1], 16);
+  const lin = (c: number) => { const s = c / 255; return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
+  const L = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  return 1.05 / (L + 0.05) >= (L + 0.05) / 0.05 ? '#ffffff' : '#000000';
+}
+
 /**
  * What to show for an org origin. A saved environment wins (name / type /
  * colour the user may have changed); otherwise name, type and colour are

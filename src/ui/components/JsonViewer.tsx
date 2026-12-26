@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import { CopyButton } from './common';
+import { Capped, CopyButton } from './common';
 import { cn } from '../lib/cn';
 
 function Value({ v }: { v: unknown }) {
@@ -38,9 +38,9 @@ function Node({ name, value, depth, defaultOpen }: { name?: string; value: unkno
       </div>
       {isObj && open && (
         <div className="ml-4 border-l border-border/60 pl-2">
-          {entries.map(([k, v]) => (
-            <Node key={k} name={isArr ? k : k} value={v} depth={depth + 1} defaultOpen={defaultOpen} />
-          ))}
+          <Capped items={entries}>{([k, v]) => (
+            <Node key={k} name={k} value={v} depth={depth + 1} defaultOpen={defaultOpen} />
+          )}</Capped>
         </div>
       )}
     </div>

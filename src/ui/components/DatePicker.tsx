@@ -82,7 +82,7 @@ export function DatePicker({ value, onChange, withTime = false, placeholder, cla
         <CalendarDays className="size-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate">{value ? formatDisplay(value, withTime) : placeholder ?? (withTime ? 'Pick date and time' : 'Pick a date')}</span>
         {value && !disabled && (
-          <span role="button" tabIndex={-1} aria-label="Clear date" className="rounded p-0.5 text-muted-foreground hover:bg-secondary hover:text-foreground" onClick={(e) => { e.stopPropagation(); onChange(''); }}><X className="size-3.5" /></span>
+          <span aria-hidden className="rounded p-0.5 text-muted-foreground hover:bg-secondary hover:text-foreground" onClick={(e) => { e.stopPropagation(); onChange(''); }}><X className="size-3.5" /></span>
         )}
       </button>
       {open && (
@@ -95,7 +95,7 @@ export function DatePicker({ value, onChange, withTime = false, placeholder, cla
             <input aria-label="Year" type="number" value={view.y} onChange={(e) => { const y = Number(e.target.value); if (y > 1000 && y < 9999) setView({ ...view, y }); }} className="h-7 w-16 rounded-md border border-input bg-background px-1 text-[13px]" />
             <Button size="iconSm" variant="ghost" aria-label="Next month" onClick={() => shift(1)}><ChevronRight /></Button>
           </div>
-          <div className="grid grid-cols-7 gap-0.5 text-center text-[11px] text-muted-foreground">{DAYS.map((d) => <div key={d} className="py-1">{d}</div>)}</div>
+          <div className="grid grid-cols-7 gap-0.5 text-center text-[12px] text-muted-foreground">{DAYS.map((d) => <div key={d} className="py-1">{d}</div>)}</div>
           <div className="grid grid-cols-7 gap-0.5">
             {cells.map((d, i) => d === null ? <div key={`b${i}`} /> : (
               <button

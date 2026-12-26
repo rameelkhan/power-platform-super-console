@@ -87,8 +87,33 @@
 ## God Mode
 - Operations run against the selected table/record. The log stores operation, target and result text only, never record values.
 
+## Rail, side panel and quick toggles
+- The side panel needs Chrome or Edge 116 or later; other browsers get the popup. The browser decides which side it opens on.
+- The rail refreshes after clicks, typing and navigation, so a field changed only by a script can appear a moment later.
+- *Blur* covers the values PPSC recognises on forms, lists and timelines. Custom controls, the browser tab title and notifications are not covered, and values can show briefly while a page loads. It is an aid for demos, not a protection.
+- *Collapse the form*: the current Unified Interface shows one tab at a time, so PPSC folds its sections. This depends on Microsoft's page markup.
+
+## Find on Form, Debug Switches and Compare
+- Find on Form reads the form definition, metadata and live state. It tells that a script or business rule changed a field, not which one; for a form customised by role or by an unpublished change the answer can be off.
+- Debug Switches use Microsoft's URL parameters; Microsoft can change them.
+- Compare: records of the same table only; files and images are not compared; records shared with a user are not part of a user comparison.
+
+## Long lists
+- Lists are drawn in parts: use **Show more** for the next part. Search, sorting and export use everything. The browser's own Ctrl+F finds only what is drawn.
+- JSON longer than 200,000 characters is shown without colours in the automation tools.
+
+## Explain Command Bar Buttons and Column Metadata
+- JavaScript enable rules, Power Fx visibility and classic rules attached to modern commands are named, not evaluated. Microsoft's Command Checker (Debug Switches) evaluates them.
+- "Shown" is read from the page's markup, for which Microsoft has no public interface; it can stop matching after an update. Buttons inside a closed menu count as *not seen*.
+- Privilege checks use the signed-in user, also while you impersonate someone.
+- Application-wide ribbon buttons (global header, dashboards) are not listed.
+
+## Bulk Update from FetchXML
+- Up to 5,000 records per run, no aggregates, one value for all records, no file or image columns. Not transactional; use SQL Query with *One transaction* for up to 1,000 records.
+
 ## Audit
-- Historical audit values cannot be modified (no supported API). PPSC offers export, review, analysis and `DeleteRecordChangeHistory` only.
+- Historical audit values cannot be modified (no supported API). PPSC offers export, review, analysis, restoring old values through a normal update, and `DeleteRecordChangeHistory`.
+- Restore works from record history, for updates only. Long texts are cut by Dataverse in the audit log (about 5,000 characters) and are blocked; a value deleted with its record cannot be restored.
 - Table-level history parses `changedata`. Formatted values are only available in record history.
 - Date/table/type log deletion must be done in the Power Platform admin center.
 
@@ -116,7 +141,7 @@ Polymorphic lookups: only *Remove link* / *Restrict* delete behaviour is offered
 ## Other
 - Chrome toolbar popups are limited to 800×600 and cannot be drag-resized; PPSC sizes them from the screen resolution and offers a detached, freely resizable window instead.
 - The Monaco bundle is about 3.3 MB (lazy-loaded; not used by the popup).
-- Chrome limits default shortcuts to 4; GOD Mode and Form Inspector have no default keys.
+- Chrome limits default shortcuts to 4; the side panel, GOD Mode and Form Inspector have no default keys.
 
 
 ## Second round (search, banner, field dependencies, graph)

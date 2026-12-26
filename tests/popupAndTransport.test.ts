@@ -16,7 +16,10 @@ describe('Popup sizing', () => {
     expect(computePopupSize({ mode: 'custom', width: 500, height: 550 }, { availWidth: 1920, availHeight: 1080 })).toEqual({ width: 500, height: 550 });
   });
   it('settings default to auto and validate popup options', () => {
-    expect(DEFAULT_SETTINGS.popup.mode).toBe('auto');
+    expect(DEFAULT_SETTINGS.popup.mode).toBe('dock');
+    // Saved before the side panel existed: moved once. Chosen again afterwards: kept.
+    expect(mergeSettings({ popup: { mode: 'auto', width: 520, height: 600 } }).popup.mode).toBe('dock');
+    expect(mergeSettings({ dockMigrated: true, popup: { mode: 'auto', width: 520, height: 600 } }).popup.mode).toBe('auto');
     expect(mergeSettings({ popup: { mode: 'window', width: 520, height: 600 } }).popup.mode).toBe('window');
     expect(mergeSettings({ popup: { mode: 'giant', width: 1, height: 1 } }).popup).toEqual(DEFAULT_SETTINGS.popup);
   });

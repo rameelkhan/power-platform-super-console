@@ -81,14 +81,14 @@ describe('Injected page functions (mocked Xrm, serialised like chrome.scripting)
     expect(ctx.userRoles).toEqual([{ id: 'r', name: 'System Administrator' }]);
   });
 
-  it('returns hasXrm=false outside model-driven pages', () => {
+  it('returns hasXrm=false outside model-driven pages', async () => {
     expect(isolated(page.pageGetContext)().hasXrm).toBe(false);
-    expect(isolated(page.pageGetFormSnapshot)().error).toMatch(/No model-driven form/);
+    expect((await isolated(page.pageGetFormSnapshot)()).error).toMatch(/No model-driven form/);
   });
 
-  it('GOD Mode snapshot lists attributes, controls, tabs and required levels (read-only)', () => {
+  it('GOD Mode snapshot lists attributes, controls, tabs and required levels (read-only)', async () => {
     const m = mockXrm();
-    const snap = isolated(page.pageGetFormSnapshot)();
+    const snap = await isolated(page.pageGetFormSnapshot)();
     expect(snap.attributes.map((a: any) => a.name)).toEqual(['name', 'telephone1', 'ownerid']);
     expect(snap.attributes[0]).toMatchObject({ requiredLevel: 'required', value: 'Contoso' });
     expect(snap.controls.find((c: any) => c.name === 'header_ownerid').disabled).toBe(true);
@@ -97,18 +97,18 @@ describe('Injected page functions (mocked Xrm, serialised like chrome.scripting)
     expect(m.values.name).toBe('Contoso'); // nothing modified
   });
 
-  it('toggles logical names via setLabel and restores the original labels', () => {
+  it('toggles logical names via setLabel and restores the original labels', async () => {
     const m = mockXrm();
     document.body.innerHTML = '<div role="columnheader" col-id="emailaddress1">Email</div>';
     const toggle = isolated(page.pageToggleLogicalNames);
-    const on = toggle(true);
+    const on = await toggle(true);
     expect(on.counts).toMatchObject({ controls: 3, tabs: 1, sections: 1, gridColumns: 1 });
     expect(m.labels.name).toBe('Account Name ⟨name⟩');
     expect(m.labels.header_ownerid).toBe('Owner ⟨ownerid⟩');
     expect(m.tabLabel.general).toBe('General ⟨general⟩');
     expect(document.querySelector('.ppsc-ln-badge')?.textContent).toBe('emailaddress1');
     expect(isolated(page.pageGetLogicalNameState)().enabled).toBe(true);
-    toggle(false);
+    await toggle(false);
     expect(m.labels).toMatchObject({ name: 'Account Name', telephone1: 'Phone', header_ownerid: 'Owner' });
     expect(m.tabLabel.general).toBe('General');
     expect(m.secLabel.s1).toBe('Summary');
@@ -116,20 +116,20 @@ describe('Injected page functions (mocked Xrm, serialised like chrome.scripting)
     expect(isolated(page.pageGetLogicalNameState)().enabled).toBe(false);
   });
 
-  it('form filler: detects fields, sets values, respects field privileges, clears', () => {
+  it('form filler: detects fields, sets values, respects field privileges, clears', async () => {
     const m = mockXrm();
-    const info = isolated(page.pageGetFormFields)();
+    const info = await isolated(page.pageGetFormFields)();
     expect(info.fields.find((f: any) => f.name === 'telephone1')).toMatchObject({ format: 'phone', hasControl: true, canUpdate: true });
-    const r = isolated(page.pageSetFieldValues)([{ name: 'telephone1', type: 'string', value: '+1-555' }, { name: 'ownerid', type: 'lookup', value: [] }, { name: 'missing', type: 'string', value: 'x' }]);
+    const r = await isolated(page.pageSetFieldValues)([{ name: 'telephone1', type: 'string', value: '+1-555' }, { name: 'ownerid', type: 'lookup', value: [] }, { name: 'missing', type: 'string', value: 'x' }]);
     expect(r.results).toEqual([{ name: 'telephone1', ok: true }, { name: 'ownerid', ok: false, error: 'Field-level security: no update privilege' }, { name: 'missing', ok: false, error: 'Attribute not on form' }]);
     expect(m.values.telephone1).toBe('+1-555');
-    isolated(page.pageClearFields)(['telephone1']);
+    await isolated(page.pageClearFields)(['telephone1']);
     expect(m.values.telephone1).toBeNull();
   });
 
-  it('form structure exposes tabs, sections, controls and header controls', () => {
+  it('form structure exposes tabs, sections, controls and header controls', async () => {
     mockXrm();
-    const s = isolated(page.pageGetFormStructure)();
+    const s = await isolated(page.pageGetFormStructure)();
     expect(s.items.map((i: any) => `${i.kind}:${i.name}`)).toEqual(['tab:general', 'section:s1', 'control:name', 'control:telephone1', 'header:header_ownerid']);
   });
 

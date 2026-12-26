@@ -3,6 +3,7 @@ import { Fingerprint, RefreshCw } from 'lucide-react';
 import type { FeatureProps } from '../types';
 import { useAppStore } from '../../state/appStore';
 import { useActiveEnv, useAsync, useClient } from '../../hooks/useEnv';
+import { PageService } from '../../../shared/services/PageService';
 import { MetadataService } from '../../../shared/services/MetadataService';
 import { Button, Card } from '../../components/ui/primitives';
 import { CopyButton, EmptyState, Notice, PanelHeader } from '../../components/common';
@@ -32,6 +33,8 @@ export default function CopyIds({ compact }: FeatureProps) {
     if (env) void loadIdentity(env.id);
   }, [env, loadIdentity]);
   const entityMeta = useAsync(client && ctx?.entityName ? () => MetadataService.getEntity(client, ctx.entityName!) : null, [client, ctx?.entityName]);
+  const onCrm = !!(ctx?.isCrmPage && ctx.recordId);
+  const selected = useAsync(onCrm ? () => PageService.exec<{ grid: string; entityName: string; id: string; name?: string }[]>('getSelectedRows', [], { tabId: ctx!.tabId }) : null, [onCrm, ctx?.tabId, ctx?.recordId]);
   const id = identity && !('error' in identity) ? identity : null;
 
   const body = (
@@ -52,10 +55,10 @@ export default function CopyIds({ compact }: FeatureProps) {
         <IdRow label="App ID" value={ctx?.appId ?? env?.lastAppId} />
         <IdRow label="Form ID" value={ctx?.formId} />
       </Card>
-      {!!ctx?.selectedRecords?.length && (
+      {onCrm && Array.isArray(selected.data) && !!selected.data.length && (
         <Card className="px-3 py-1">
           <div className="py-1 text-xs font-semibold text-muted-foreground">Selected sub-grid records</div>
-          {ctx.selectedRecords.map((r) => <IdRow key={r.id} label={`${r.entityName} · ${r.name ?? ''}`} value={r.id} />)}
+          {selected.data.map((r) => <IdRow key={r.id} label={`${r.entityName} · ${r.name ?? ''}`} value={r.id} />)}
         </Card>
       )}
     </div>

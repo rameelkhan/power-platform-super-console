@@ -93,11 +93,11 @@ export function AdvancedUpdateOptions({ value, onChange, defaultOpen = false, hi
             <div className="mb-1.5 text-xs font-semibold text-muted-foreground">Concurrency</div>
             <Checkbox checked={value.concurrencyBehavior === 'if-match'} onChange={(v) => set({ concurrency: v })} label="Optimistic concurrency — fail with 412 if the record changed since it was loaded (If-Match: ETag)" />
           </div>}
-          <div className="rounded-md bg-muted px-2 py-1.5 font-mono text-[11px]" data-testid="effective-headers">
+          <div className="rounded-md bg-muted px-2 py-1.5 font-mono text-[12px]" data-testid="effective-headers">
             {Object.keys(headers).length ? Object.entries(headers).filter(([k]) => k !== 'If-Match').map(([k, v]) => <div key={k}>{k}: {v}</div>) : <span className="text-muted-foreground">No suppression headers will be sent.</span>}
           </div>
           {showPresets && (
-            <table className="w-full text-[11px]" data-testid="coverage-table">
+            <table className="w-full text-[12px]" data-testid="coverage-table">
               <tbody>
                 {BusinessLogicControlService.summarize(value).coverage.map((c) => (
                   <tr key={c.target} className="border-b border-border/50">
@@ -213,7 +213,7 @@ export function UpdatePreviewDialog({
           <div className="max-h-64 overflow-auto rounded-md border border-border">
             <table className="w-full text-xs">
               <thead className="sticky top-0 bg-panel text-left text-muted-foreground">
-                <tr><th className="px-2 py-1">Logical name</th><th className="px-2 py-1">Original</th><th className="px-2 py-1">Proposed</th><th className="px-2 py-1">Validation</th></tr>
+                <tr><th scope="col" className="px-2 py-1">Logical name</th><th scope="col" className="px-2 py-1">Original</th><th scope="col" className="px-2 py-1">Proposed</th><th scope="col" className="px-2 py-1">Validation</th></tr>
               </thead>
               <tbody>
                 {changes.map((c) => {

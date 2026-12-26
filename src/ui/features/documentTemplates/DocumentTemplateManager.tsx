@@ -10,7 +10,7 @@ import { ExportService } from '../../../shared/services/ExportService';
 import { createZip } from '../../../shared/services/codegen/zip';
 import { downloadBlob, timestampForFile } from '../../../shared/utils/browser';
 import { RequestAbortedError } from '../../../shared/dataverse/errors';
-import { Badge, Button, Checkbox, Field, Input, Select, Tabs } from '../../components/ui/primitives';
+import { Badge, Button, Checkbox, Field, Input, Select, Tabs, tabPanel } from '../../components/ui/primitives';
 import { EmptyState, ErrorState, LoadingState, Notice, PanelHeader, SearchInput } from '../../components/common';
 import { DataTable, type Column } from '../../components/DataTable';
 import { Dialog, useConfirm } from '../../components/Dialog';
@@ -103,7 +103,7 @@ function Manager({ env, client }: { env: DataverseEnvironment; client: Dataverse
           {zip.busy ? <Button size="sm" variant="outline" onClick={() => abort.current?.abort()}>Cancel</Button> : <Button size="sm" variant="outline" disabled={!chosen.length || busy} onClick={() => void zip.run()}><Download /> Download ZIP</Button>}
           <Button size="sm" disabled={!chosen.length || busy} onClick={() => setCopying(true)}><ArrowRightLeft /> Copy to environment ({chosen.length})</Button>
         </>} />
-      <Tabs className="px-4" value={scope} onChange={(s) => { setScope(s); setSelected(new Set()); setTable(''); }} items={[{ value: 'organization', label: 'Organization templates' }, { value: 'personal', label: 'Personal templates' }]} />
+      <Tabs panelId="doc-templates" className="px-4" value={scope} onChange={(s) => { setScope(s); setSelected(new Set()); setTable(''); }} items={[{ value: 'organization', label: 'Organization templates' }, { value: 'personal', label: 'Personal templates' }]} />
       <div className="flex flex-wrap items-center gap-2 border-b border-border bg-panel/50 px-4 py-2 text-xs">
         <SearchInput value={search} onChange={setSearch} placeholder="Search templates…" className="w-64" />
         <Select className="w-32" aria-label="Type" value={type} onChange={(e) => setType(e.target.value)}><option value="">All types</option><option value="2">Word</option><option value="1">Excel</option></Select>
@@ -116,7 +116,7 @@ function Manager({ env, client }: { env: DataverseEnvironment; client: Dataverse
         </div>
       </div>
       {!!problems.length && <Notice tone="warning" className="mx-4 mt-2" title={`${problems.length} template(s) are not in the ZIP`}>{problems.map((p, i) => <div key={i}>{p.name}: {p.message}</div>)}</Notice>}
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div className="min-h-0 flex-1 overflow-auto" {...tabPanel('doc-templates', scope)}>
         {loaded.error ? <ErrorState error={loaded.error} onRetry={loaded.reload} /> : !all ? <LoadingState label="Reading templates…" /> : <DataTable rows={rows} columns={columns} rowKey={(t) => t.id} selectable selected={selected} onSelectedChange={select} className="h-full" empty={<EmptyState title="No templates" message={all.length ? 'Nothing matches the search and filters.' : 'There are no templates here that you can read.'} />} />}
       </div>
       {uploading && <UploadDialog client={client} scope={scope} onClose={(done) => { setUploading(false); if (done) loaded.reload(); }} />}

@@ -53,7 +53,7 @@ function DataSection({ headers, rows, search, empty, csvName, csvRows }: { heade
       </div>
       {view === 'json' ? <div className="px-2 pb-2"><JsonView value={shown.map((r) => r.detail)} /></div> : (
       <table ref={tableRef} className="w-full text-[12px]">
-        <thead className="bg-panel text-left text-muted-foreground"><tr><th className="w-6" />{headers.map((h) => <th key={h} className="px-2 py-1 font-medium">{h}</th>)}<th className="px-2 py-1 font-medium">Open in</th></tr></thead>
+        <thead className="bg-panel text-left text-muted-foreground"><tr><th scope="col" className="w-6" />{headers.map((h) => <th scope="col" key={h} className="px-2 py-1 font-medium">{h}</th>)}<th scope="col" className="px-2 py-1 font-medium">Open in</th></tr></thead>
         <tbody>
           {shown.map((r) => {
             const isOpen = open.has(r.key);
@@ -64,7 +64,7 @@ function DataSection({ headers, rows, search, empty, csvName, csvRows }: { heade
                   {r.cells.map((c, i) => <td key={i} className="px-2 py-1">{c}</td>)}
                   <td className="px-2 py-1"><LinkButtons links={r.links ?? []} /></td>
                 </tr>
-                {isOpen && <tr className="bg-muted/20"><td /><td colSpan={headers.length + 1} className="px-2 py-1"><pre className="max-h-64 overflow-auto font-mono text-[11px]">{JSON.stringify(r.detail ?? {}, (k, v) => (k === 'text' ? undefined : v), 2)}</pre></td></tr>}
+                {isOpen && <tr className="bg-muted/20"><td /><td colSpan={headers.length + 1} className="px-2 py-1"><pre className="max-h-64 overflow-auto font-mono text-[12px]">{JSON.stringify(r.detail ?? {}, (k, v) => (k === 'text' ? undefined : v), 2)}</pre></td></tr>}
               </React.Fragment>
             );
           })}
@@ -84,7 +84,7 @@ function TreeRow({ t, depth, filter, graph, openTool, linkCtx }: { t: TreeNode; 
     <div>
       <div className="flex items-center gap-1.5 py-0.5 text-[12px]" style={{ paddingLeft: depth * 16 }}>
         <button className="w-4" aria-label={open ? 'Collapse node' : 'Expand node'} onClick={() => setOpen(!open)} disabled={!kids.length}>{kids.length ? (open ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />) : null}</button>
-        {e && <span className="text-[11px] text-muted-foreground">{e.relation} →</span>}
+        {e && <span className="text-[12px] text-muted-foreground">{e.relation} →</span>}
         <KindChip kind={t.node.type} />
         <span className={cn('font-medium', e?.confidence === 'inferred' && 'italic text-warning')}>{t.node.label}</span>
         {t.node.type === 'table' || t.node.type === 'webresource' ? <LogicalNameBadge name={t.node.label} copy /> : null}
@@ -92,7 +92,7 @@ function TreeRow({ t, depth, filter, graph, openTool, linkCtx }: { t: TreeNode; 
         {e && <ToneChip value={e.confidence} />}
         {e && <Badge variant="secondary">{e.direct ? 'direct' : 'indirect'}</Badge>}
                 {linkCtx && t.node.type !== 'component' && <LinkButtons links={componentLinks(linkCtx, refFromNode(t.node))} />}
-        {e && !e.direct && <span className="hidden text-[11px] text-muted-foreground lg:inline" title="Relationship chain">{chainTo(graph, t.node.id).join(' → ')}</span>}
+        {e && !e.direct && <span className="hidden text-[12px] text-muted-foreground lg:inline" title="Relationship chain">{chainTo(graph, t.node.id).join(' → ')}</span>}
       </div>
       {open && kids.map((c, i) => <TreeRow key={c.node.id + i} t={c} depth={depth + 1} filter={filter} graph={graph} openTool={openTool} linkCtx={linkCtx} />)}
     </div>
@@ -225,7 +225,7 @@ export default function TableAutomationExplorer({ params, compact, openTool }: F
           rows={d.processes.items.map((p) => ({ key: p.id, text: JSON.stringify(p), detail: p, cells: [<span key="n" className="font-medium">{p.name}</span>, p.category, p.mode, <Badge key="s" variant={p.state === 'Activated' ? 'success' : 'secondary'}>{p.state}</Badge>, p.scope, p.triggers.join(', ') || '—', p.owner ?? '—'], links: L({ kind: 'process', id: p.id, category: p.categoryCode }) }))} />{actions.length > 0 && <div className="px-2 text-xs text-muted-foreground">{actions.length} custom action(s) bound to this table are included above (category Action).</div>}</>);
       }
       case 'flows': return (<><SourceNotice s={d.flows} /><Notice tone="info" className="m-2">{d.coverageNotes[1]}</Notice><DataSection search={search} csvName={`${d.entity}-flows`} csvRows={d.flows.items.map((f) => ({ ...f, filteringAttributes: f.filteringAttributes.join(';'), conditions: f.conditions.join(';'), actionEntities: f.actionEntities.join(';'), connectionReferences: f.connectionReferences.join(';') }))} empty="No solution-aware cloud flows reference this table." headers={['Flow', 'Relation', 'Trigger', 'State', 'Connection references', 'Modified']}
-        rows={d.flows.items.map((f) => ({ key: f.id, text: JSON.stringify(f), detail: f, cells: [<span key="n" className="font-medium">{f.name}<div className="font-mono text-[10px] text-muted-foreground">{f.id}</div></span>, <span key="r"><Badge variant={f.confidence === 'confirmed' ? 'success' : 'warning'}>{f.confidence}</Badge> {f.relation}<div className="text-muted-foreground">{f.why}</div></span>, f.relation === 'trigger' ? `${f.triggerMessage}${f.filteringAttributes.length ? ` · ${f.filteringAttributes.join(', ')}` : ''}${f.conditions.length ? ` · ${f.conditions.length} condition(s)` : ''}` : '—', f.state, f.connectionReferences.join(', ') || '—', f.modifiedOn?.slice(0, 10) ?? '—'], links: L({ kind: 'flow', id: f.id }) }))} /></>);
+        rows={d.flows.items.map((f) => ({ key: f.id, text: JSON.stringify(f), detail: f, cells: [<span key="n" className="font-medium">{f.name}<div className="font-mono text-[12px] text-muted-foreground">{f.id}</div></span>, <span key="r"><Badge variant={f.confidence === 'confirmed' ? 'success' : 'warning'}>{f.confidence}</Badge> {f.relation}<div className="text-muted-foreground">{f.why}</div></span>, f.relation === 'trigger' ? `${f.triggerMessage}${f.filteringAttributes.length ? ` · ${f.filteringAttributes.join(', ')}` : ''}${f.conditions.length ? ` · ${f.conditions.length} condition(s)` : ''}` : '—', f.state, f.connectionReferences.join(', ') || '—', f.modifiedOn?.slice(0, 10) ?? '—'], links: L({ kind: 'flow', id: f.id }) }))} /></>);
       case 'js': return (<><SourceNotice s={d.formHandlers} /><div className="px-2 pt-1 text-xs font-semibold text-muted-foreground">Libraries ({d.formLibraries.items.length})</div><DataSection search={search} csvName={`${d.entity}-form-libraries`} empty="No JavaScript libraries are registered on forms of this table." headers={['Form', 'Library (web resource)', 'Display name']}
         rows={d.formLibraries.items.map((l, i) => ({ key: `${l.formId}${l.name}${i}`, text: `${l.form} ${l.name} ${l.displayName ?? ''}`, detail: l, cells: [l.form, <span key="n" className="inline-flex items-center gap-1"><LogicalNameBadge name={l.name} /></span>, l.displayName ?? '—'], links: L({ kind: 'webresource', id: l.webResourceId, name: l.name }) }))} />
         <div className="px-2 pt-2 text-xs font-semibold text-muted-foreground">Event handlers ({d.formHandlers.items.length})</div><DataSection search={search} csvName={`${d.entity}-form-handlers`} csvRows={d.formHandlers.items.map((h) => ({ ...h }))} empty="No event handlers." headers={['Form', 'Event', 'Handler', 'Library', 'Order', 'Enabled', 'Pass context']}
@@ -290,7 +290,7 @@ export default function TableAutomationExplorer({ params, compact, openTool }: F
           </div>
           {['all', 'graph', 'dependencies', 'fields'].includes(section) && sourceBar}
           <div className="min-h-0 flex-1 overflow-auto" data-testid="explorer-body">{content()}</div>
-          <div className="border-t border-border px-3 py-1 text-[11px] text-muted-foreground">{d.coverageNotes.join(' ')}</div>
+          <div className="border-t border-border px-3 py-1 text-[12px] text-muted-foreground">{d.coverageNotes.join(' ')}</div>
         </>
       )}
     </div>

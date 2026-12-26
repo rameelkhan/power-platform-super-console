@@ -17,7 +17,7 @@ export function ActivityBar({ compact }: { compact?: boolean }) {
   if (!snap.count || !visible) return null;
   return (
     <div role="status" aria-live="polite" data-testid="activity-bar" className="pointer-events-none fixed inset-x-0 top-0 z-[60]">
-      <div className="h-0.5 w-full overflow-hidden bg-primary/15"><div className="h-full w-1/3 animate-[ppsc-slide_1.1s_ease-in-out_infinite] rounded-full bg-primary" /></div>
+      <div className="h-0.5 w-full overflow-hidden bg-primary/15"><div className="ppsc-progress h-full w-1/3 animate-[ppsc-slide_1.1s_ease-in-out_infinite] rounded-full bg-primary" /></div>
       {!compact && (
         <div className="absolute right-3 top-2 flex max-w-[60vw] items-center gap-2 rounded-full border border-border bg-panel/95 px-3 py-1 text-xs text-muted-foreground shadow">
           <Loader2 className="size-3.5 animate-spin" />

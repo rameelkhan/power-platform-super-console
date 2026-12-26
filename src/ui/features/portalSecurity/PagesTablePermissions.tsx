@@ -68,10 +68,10 @@ export default function PagesTablePermissions({ params, openTool, compact }: Fea
                 <button key={s.table} role="option" aria-selected={s.table === t} onClick={() => { setTable(s.table); setQ(''); }}
                   className={cn('flex w-full flex-col gap-1 rounded-md border px-2.5 py-2 text-left transition-colors', s.table === t ? 'border-primary/50 bg-secondary' : 'border-transparent hover:bg-secondary/60')}>
                   <div className="flex items-center gap-2"><Table2 className={cn('size-3.5 shrink-0', s.table === t ? 'text-primary' : 'text-muted-foreground')} /><span className="truncate text-[13px] font-medium">{s.display}</span></div>
-                  <div className="truncate pl-5 font-mono text-[11px] text-muted-foreground">{s.table}</div>
-                  <div className="flex flex-wrap items-center gap-1 pl-5 text-[11px] text-muted-foreground">
+                  <div className="truncate pl-5 font-mono text-[12px] text-muted-foreground">{s.table}</div>
+                  <div className="flex flex-wrap items-center gap-1 pl-5 text-[12px] text-muted-foreground">
                     <span>{s.permissions} permission{s.permissions === 1 ? '' : 's'}</span><span aria-hidden>·</span><span>{s.roles} role{s.roles === 1 ? '' : 's'}</span>
-                    {s.scopes.map((x) => <Badge key={x} variant="outline" className="px-1 py-0 text-[10px]">{x}</Badge>)}
+                    {s.scopes.map((x) => <Badge key={x} variant="outline" className="px-1 py-0 text-[12px]">{x}</Badge>)}
                   </div>
                 </button>
               ))}
@@ -88,7 +88,7 @@ export default function PagesTablePermissions({ params, openTool, compact }: Fea
                 <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">
                   <div className="min-w-0">
                     <div className="flex items-center gap-1 text-[14px] font-medium">{display.get(t) ?? t}<CopyButton value={t} label="logical name" /></div>
-                    <div className="font-mono text-[11px] text-muted-foreground">{t}{current ? ` · ${current.permissions} permission(s) · ${current.roles} web role(s)` : ''}</div>
+                    <div className="font-mono text-[12px] text-muted-foreground">{t}{current ? ` · ${current.permissions} permission(s) · ${current.roles} web role(s)` : ''}</div>
                   </div>
                   <SearchInput value={q} onChange={setQ} placeholder="Filter by permission or role" className="ml-4 w-56" />
                   <span className="ml-auto flex items-center gap-1">
@@ -99,7 +99,7 @@ export default function PagesTablePermissions({ params, openTool, compact }: Fea
                 </div>
                 <div className="min-h-0 flex-1 overflow-auto">
                   <table className="w-full text-[12px]">
-                    <thead className="sticky top-0 z-10 bg-panel text-muted-foreground"><tr className="border-b border-border"><th className="px-3 py-1.5 text-left font-medium">Table permission</th><th className="px-2 py-1.5 text-left font-medium">Web roles</th><th className="px-2 py-1.5 text-left font-medium">Scope &amp; logic</th><PageVerbHeaders /></tr></thead>
+                    <thead className="sticky top-0 z-10 bg-panel text-muted-foreground"><tr className="border-b border-border"><th scope="col" className="px-3 py-1.5 text-left font-medium">Table permission</th><th scope="col" className="px-2 py-1.5 text-left font-medium">Web roles</th><th scope="col" className="px-2 py-1.5 text-left font-medium">Scope &amp; logic</th><PageVerbHeaders /></tr></thead>
                     <tbody>
                       {shown.map(({ permission: p, roles }) => (
                         <tr key={p.id} className="border-b border-border/50 align-top hover:bg-muted/30">
@@ -113,7 +113,7 @@ export default function PagesTablePermissions({ params, openTool, compact }: Fea
                     </tbody>
                   </table>
                 </div>
-                <div className="border-t border-border px-4 py-1.5 text-[11px] text-muted-foreground">A visitor gets the union of the permissions of all their web roles. Scope: Global = all records · Contact / Account = records related to the signed-in contact or its account · Parent = child records of a parent permission · Self = the contact’s own record.</div>
+                <div className="border-t border-border px-4 py-1.5 text-[12px] text-muted-foreground">A visitor gets the union of the permissions of all their web roles. Scope: Global = all records · Contact / Account = records related to the signed-in contact or its account · Parent = child records of a parent permission · Self = the contact’s own record.</div>
               </>
             )}
           </section>

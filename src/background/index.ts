@@ -14,7 +14,8 @@ import { TempAuth } from './tempAuth';
 import * as page from '../injected/pageFunctions';
 import { EnvironmentService } from '../shared/services/EnvironmentService';
 import { StorageKeys, StorageService } from '../shared/storage/StorageService';
-import type { BackgroundMessage, ContentMessage, CrmTabInfo, MessageResult, PageOperation } from '../shared/types/messages';
+import { SettingsService } from '../shared/services/SettingsService';
+import type { BackgroundMessage, ContentMessage, CrmTabInfo, MessageResult, PageOperation, PanelRequest, RailState } from '../shared/types/messages';
 import type { CrmPageContext } from '../shared/types/environment';
 import type { TransportRequest, TransportResponse } from '../shared/types/dataverse';
 import { isDataverseUrl, normalizeOrigin, parseCrmUrl, recordUrl } from '../shared/utils/url';
@@ -27,6 +28,9 @@ const PAGE_FUNCS: Record<PageOperation, (...args: any[]) => any> = {
   getContext: page.pageGetContext,
   getFormSnapshot: page.pageGetFormSnapshot,
   getFormFields: page.pageGetFormFields,
+  getFormMap: page.pageGetFormMap,
+  getSelectedRows: page.pageGetSelectedRows,
+  getCommandBar: page.pageGetCommandBar,
   setFieldValues: page.pageSetFieldValues,
   clearFields: page.pageClearFields,
   toggleLogicalNames: page.pageToggleLogicalNames,
@@ -34,6 +38,9 @@ const PAGE_FUNCS: Record<PageOperation, (...args: any[]) => any> = {
   getFormStructure: page.pageGetFormStructure,
   godMode: page.pageGodMode,
   godModeState: page.pageGodModeState,
+  tweaks: page.pageTweaks,
+  jumpToField: page.pageJumpToField,
+  railState: page.pageRailState,
 };
 
 // ---------------------------------------------------------------- tabs
@@ -341,39 +348,74 @@ async function dvAbort(requestId: string): Promise<void> {
 
 // ---------------------------------------------------------------- page ops
 
-/** Read-only page operations: safe to retry once, and allowed more time (large forms). */
-const READ_ONLY_OPS = new Set<PageOperation>(['getContext', 'getFormSnapshot', 'getFormFields', 'getLogicalNameState', 'getFormStructure', 'godModeState']);
-const HEAVY_OPS = new Set<PageOperation>(['getFormSnapshot', 'getFormFields', 'getFormStructure', 'godMode', 'toggleLogicalNames']);
+/** Operations that go through the whole form and may take longer. */
+const HEAVY_OPS = new Set<PageOperation>(['getFormMap', 'getSelectedRows', 'getFormSnapshot', 'getFormFields', 'getFormStructure', 'godMode', 'toggleLogicalNames', 'setFieldValues', 'clearFields']);
+/** These change the form in slices: one after the other per tab, and with more time, because they always run to the end. */
+const FORM_WRITES = new Set<PageOperation>(['godMode', 'toggleLogicalNames', 'setFieldValues', 'clearFields']);
+const formWrites = new Map<number, Promise<unknown>>();
+/** Reads that several surfaces ask for at the same moment: they share one run instead of queueing work in the page. */
+const SHARED_READS = new Set<PageOperation>(['getContext', 'getFormMap', 'getSelectedRows', 'getFormSnapshot', 'getFormFields', 'getFormStructure', 'railState']);
+const running = new Map<string, Promise<unknown>>();
+/** Form reads the side panel is waiting for, per tab: stopped in the page when the panel closes. */
+const panelReads = new Map<number, number>();
+chrome.runtime.onConnect?.addListener((port) => {
+  if (port.name !== 'ppsc-panel') return;
+  port.onDisconnect.addListener(() => {
+    for (const tabId of panelReads.keys()) void chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: () => { (window as any).__ppscStopReads = performance.now(); }, injectImmediately: true }).catch(() => undefined);
+  });
+});
+async function panelRead<T>(tabId: number, work: Promise<T>): Promise<T> {
+  panelReads.set(tabId, (panelReads.get(tabId) ?? 0) + 1);
+  try { return await work; } finally {
+    const left = (panelReads.get(tabId) ?? 1) - 1;
+    if (left > 0) panelReads.set(tabId, left); else panelReads.delete(tabId);
+  }
+}
+
+async function execInPage<T>(tabId: number, op: PageOperation, args: unknown[] = []): Promise<T> {
+  if (FORM_WRITES.has(op)) {
+    const work = (formWrites.get(tabId) ?? Promise.resolve()).catch(() => undefined).then(() => runInPage<T>(tabId, op, args));
+    formWrites.set(tabId, work);
+    try { return await work; } finally { if (formWrites.get(tabId) === work) formWrites.delete(tabId); }
+  }
+  if (!SHARED_READS.has(op)) return runInPage<T>(tabId, op, args);
+  const key = `${tabId}|${op}|${JSON.stringify(args)}`;
+  const same = running.get(key) as Promise<T> | undefined;
+  if (same) return same;
+  const work = runInPage<T>(tabId, op, args).finally(() => running.delete(key));
+  running.set(key, work);
+  return work;
+}
 
 /**
  * Run a Client API function in the page's MAIN world.
  * injectImmediately: do NOT wait for "document_idle" — heavy Unified Interface
  * pages can take many seconds to reach it, which made operations time out.
  */
-async function execInPage<T>(tabId: number, op: PageOperation, args: unknown[] = []): Promise<T> {
+async function runInPage<T>(tabId: number, op: PageOperation, args: unknown[] = []): Promise<T> {
   const fn = PAGE_FUNCS[op];
   if (!fn) throw new Error(`Unknown page operation ${op}`);
-  const limit = HEAVY_OPS.has(op) ? 25_000 : 12_000;
-  const attempts = READ_ONLY_OPS.has(op) ? 2 : 1;
+  const limit = FORM_WRITES.has(op) ? 120_000 : HEAVY_OPS.has(op) ? 25_000 : 12_000;
   const started = performance.now();
-  for (let i = 1; ; i++) {
-    try {
-      const [res] = await withTimeout(chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: fn, args: args as any[], injectImmediately: true }), limit);
-      if (i > 1) console.info(`[PPSC] page op ${op} succeeded on retry after ${Math.round(performance.now() - started)} ms`);
-      return res?.result as T;
-    } catch (e) {
-      const timedOut = (e as Error).message === 'PPSC_ATTEMPT_TIMEOUT';
-      if (timedOut && i < attempts) continue;
-      if (!timedOut) throw e;
-      // Tell the user precisely what happened: is the tab responsive at all?
-      const alive = await withTimeout(chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: () => document.readyState, injectImmediately: true }), 3000).then((r) => r[0]?.result as string, () => null);
-      const secs = Math.round((performance.now() - started) / 1000);
-      throw new Error(
-        alive
-          ? `The CRM page is responsive (readyState: ${alive}) but "${op}" did not finish within ${secs} s. The form may still be initialising — wait for it to finish loading and retry.`
-          : `The CRM tab did not respond for ${secs} s (it may be frozen by the browser’s tab sleeping / memory saver or still loading). Click the tab once and retry.`,
-      );
-    }
+  const secs = () => Math.round((performance.now() - started) / 1000);
+  // A page that is busy or asleep is not given more work to queue up: it gets a moment to answer first.
+  if (HEAVY_OPS.has(op)) {
+    const awake = await withTimeout(chrome.scripting.executeScript({ target: { tabId }, world: 'ISOLATED', func: () => 1, injectImmediately: true }), 6000).then(() => true, (e: Error) => { if (e.message !== 'PPSC_ATTEMPT_TIMEOUT') throw e; return false; });
+    if (!awake) throw new Error('The Dynamics 365 page is busy or asleep. Click its tab, wait until it has finished loading, then try again.');
+  }
+  try {
+    const [res] = await withTimeout(chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: fn, args: args as any[], injectImmediately: true }), limit);
+    return res?.result as T;
+  } catch (e) {
+    // Never run it again by itself: the first run may still be working in the page.
+    if ((e as Error).message !== 'PPSC_ATTEMPT_TIMEOUT') throw e;
+    // Tell the user precisely what happened: is the tab responsive at all?
+    const alive = await withTimeout(chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: () => document.readyState, injectImmediately: true }), 3000).then((r) => r[0]?.result as string, () => null);
+    throw new Error(
+      alive
+        ? `The CRM page is responsive (readyState: ${alive}) but "${op}" did not finish within ${secs()} s. The form may still be initialising — wait for it to finish loading and retry.`
+        : `The Dynamics 365 page did not answer for ${secs()} s. It is busy, still loading or put to sleep by the browser. Click its tab, wait a moment and try again.`,
+    );
   }
 }
 
@@ -452,6 +494,30 @@ async function openDetached(tabId?: number) {
   return true;
 }
 
+// ---------------------------------------------------------------- side panel
+
+/** What the toolbar button opens. Kept in memory so a click can be answered at once: Chrome opens the panel only during the click. */
+let launchMode: 'dock' | 'popup' = 'dock';
+
+async function applyLaunchMode() {
+  const { popup } = await SettingsService.get();
+  launchMode = popup.mode === 'dock' && chrome.sidePanel ? 'dock' : 'popup';
+  await chrome.action.setPopup({ popup: launchMode === 'dock' ? '' : 'popup.html' });
+  await chrome.sidePanel?.setPanelBehavior({ openPanelOnActionClick: launchMode === 'dock' });
+}
+
+/**
+ * Open the side panel of a window, optionally on a tool. Must run before any await: Chrome accepts sidePanel.open()
+ * only while it is still handling the user's click.
+ */
+function openPanel(windowId: number | undefined, tool?: string, tabId?: number): Promise<unknown> {
+  if (!chrome.sidePanel?.open || windowId === undefined) return tool ? openConsole(tool) : openDetached(tabId);
+  const opened = chrome.sidePanel.open({ windowId });
+  const request: PanelRequest | null = tool ? { tool, tabId, windowId, at: Date.now() } : null;
+  const stored = request ? StorageService.set(StorageKeys.panelRequest, request, 'session') : Promise.resolve();
+  return Promise.all([opened, stored]).then(() => true);
+}
+
 /**
  * Remove site data for Dataverse org origins only (chrome.browsingData with an
  * origins filter). The HTTP cache cannot be filtered by origin in Chrome, so it
@@ -495,6 +561,13 @@ async function copyInTab(tabId: number, text: string, label: string) {
 
 // ---------------------------------------------------------------- badge
 
+/** The user PPSC acts as in an environment, whichever storage holds it. */
+async function impersonationOf(origin: string): Promise<{ target?: { fullname?: string } } | undefined> {
+  const active = await StorageService.get<Record<string, { target?: { fullname?: string } }>>(StorageKeys.impersonationActive, {}, 'session');
+  const persisted = await StorageService.get<Record<string, { target?: { fullname?: string } }>>(StorageKeys.impersonationPersisted, {});
+  return active[origin] ?? persisted[origin];
+}
+
 async function updateBadge(tabId: number, url?: string) {
   if (!url || !isDataverseUrl(url)) {
     await chrome.action.setBadgeText({ tabId, text: '' }).catch(() => undefined);
@@ -502,9 +575,7 @@ async function updateBadge(tabId: number, url?: string) {
   }
   const envs = await EnvironmentService.list();
   const env = envs.find((e) => e.id === normalizeOrigin(url));
-  const active = await StorageService.get<Record<string, unknown>>(StorageKeys.impersonationActive, {}, 'session');
-  const persisted = await StorageService.get<Record<string, unknown>>(StorageKeys.impersonationPersisted, {});
-  const impersonating = !!(env && (active[env.id] || persisted[env.id]));
+  const impersonating = !!(env && (await impersonationOf(env.id)));
   await chrome.action.setBadgeText({ tabId, text: impersonating ? 'IMP' : env ? env.type.slice(0, 4) : 'D365' }).catch(() => undefined);
   await chrome.action.setBadgeBackgroundColor({ tabId, color: impersonating ? '#d946ef' : env?.color ?? '#6366f1' }).catch(() => undefined);
 }
@@ -516,7 +587,8 @@ async function refreshAllBadges() {
 
 // ---------------------------------------------------------------- commands
 
-async function runCommand(command: string) {
+async function runCommand(command: string, from?: chrome.tabs.Tab) {
+  if (command === 'open-side-panel') return openPanel(from?.windowId, undefined, from?.id);
   const tab = await activeTab();
   const tabId = tab?.id;
   switch (command) {
@@ -552,7 +624,7 @@ async function runCommand(command: string) {
   }
 }
 
-chrome.commands.onCommand.addListener((c) => void runCommand(c));
+chrome.commands.onCommand.addListener((c, tab) => void runCommand(c, tab));
 
 // ---------------------------------------------------------------- context menu
 
@@ -561,6 +633,7 @@ const CRM_PATTERNS = ['https://*.dynamics.com/*', 'https://*.dynamics.cn/*', 'ht
 function createMenus() {
   chrome.contextMenus.removeAll(() => {
     const items: [string, string][] = [
+      ['ppsc-panel', 'Open the PPSC side panel'],
       ['ppsc-copy-id', 'Copy record ID'],
       ['ppsc-copy-entity', 'Copy table logical name'],
       ['ppsc-copy-url', 'Copy record URL'],
@@ -576,6 +649,7 @@ function createMenus() {
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (!tab?.id) return;
+  if (info.menuItemId === 'ppsc-panel') return void openPanel(tab.windowId, undefined, tab.id);
   const tabId = tab.id;
   if (info.menuItemId === 'ppsc-toggle-ln') return runCommand('toggle-logical-names');
   if (info.menuItemId === 'ppsc-all-attrs') return openConsole('all-attributes', { tabId: String(tabId) });
@@ -623,6 +697,13 @@ chrome.storage.onChanged.addListener((changes) => {
   if (StorageKeys.impersonationActive in changes || StorageKeys.impersonationPersisted in changes || StorageKeys.environments in changes) void refreshAllBadges();
 });
 
+// Only reached when neither a popup nor the panel behaviour is set (e.g. the first click before settings were read).
+chrome.action.onClicked.addListener((tab) => void (launchMode === 'dock' ? openPanel(tab.windowId, undefined, tab.id) : openDetached(tab.id)));
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && StorageKeys.settings in changes) void applyLaunchMode().catch(() => undefined);
+});
+void applyLaunchMode().catch((e) => console.warn('[PPSC] toolbar button', e));
+
 // ---------------------------------------------------------------- router
 
 async function handle(msg: BackgroundMessage, sender: chrome.runtime.MessageSender): Promise<unknown> {
@@ -651,9 +732,19 @@ async function handle(msg: BackgroundMessage, sender: chrome.runtime.MessageSend
     case 'page.context':
       return pageContext(msg.tabId);
     case 'page.exec': {
-      const tab = await resolveTab(msg.tabId, msg.envUrl);
+      // The rail acts on the page it is drawn on, never on whichever tab is active.
+      const own = sender.tab?.id !== undefined && sender.url && !sender.url.startsWith(chrome.runtime.getURL('')) ? sender.tab.id : undefined;
+      const tab = await resolveTab(own ?? msg.tabId, msg.envUrl);
       if (!tab?.id || !tab.url || !isDataverseUrl(tab.url)) throw new Error('No Dataverse page is open. Open a model-driven app tab for this environment.');
-      return execInPage(tab.id, msg.op, msg.args ?? []);
+      const work = execInPage(tab.id, msg.op, msg.args ?? []);
+      return HEAVY_OPS.has(msg.op) && sender.url?.startsWith(chrome.runtime.getURL('sidepanel.html')) ? panelRead(tab.id, work) : work;
+    }
+    case 'rail.open':
+      return openPanel(sender.tab?.windowId, msg.tool, sender.tab?.id);
+    case 'rail.state': {
+      if (sender.tab?.id === undefined || !sender.url) throw new Error('Only the rail can ask for this.');
+      const [state, imp] = await Promise.all([execInPage<RailState>(sender.tab.id, 'railState'), impersonationOf(normalizeOrigin(sender.url))]);
+      return { ...state, impersonating: imp ? imp.target?.fullname ?? 'another user' : undefined } satisfies RailState;
     }
     case 'tabs.findCrm':
       return (await findCrmTabs(msg.origin)).map<CrmTabInfo>((t) => ({ tabId: t.id!, url: t.url!, title: t.title, active: !!t.active }));

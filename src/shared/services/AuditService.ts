@@ -14,6 +14,9 @@ export interface AuditChange {
   oldFormatted?: string;
   newFormatted?: string;
   lookupEntity?: string;
+  /** Table of each side: a customer or owner lookup can change table. */
+  oldLookupEntity?: string;
+  newLookupEntity?: string;
 }
 
 export interface AuditEntry {
@@ -57,6 +60,8 @@ export function diffAuditValues(oldV: Record<string, any> | null | undefined, ne
       oldFormatted: o[`${k}${FORMATTED}`],
       newFormatted: n[`${k}${FORMATTED}`],
       lookupEntity: n[`${k}${LOOKUP_LOGICAL}`] ?? o[`${k}${LOOKUP_LOGICAL}`],
+      oldLookupEntity: o[`${k}${LOOKUP_LOGICAL}`],
+      newLookupEntity: n[`${k}${LOOKUP_LOGICAL}`],
     }))
     .sort((a, b) => a.attribute.localeCompare(b.attribute));
 }

@@ -83,7 +83,7 @@ describe('Modern Theme Designer screen', () => {
   it('creates a theme and applies it to the environment after confirmation', async () => {
     const w = world(); show(w);
     await screen.findByText('new_/themes/old.xml', { selector: 'b' });
-    fireEvent.change(screen.getByLabelText('Base colour'), { target: { value: '#12783F' } });
+    fireEvent.change(screen.getByLabelText('Base colour', { selector: 'input:not([type=color])' }), { target: { value: '#12783F' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save and apply' }));
     const go = await screen.findByRole('button', { name: 'Apply' });
     expect(screen.getByText(/including those of other people/)).toBeInTheDocument();
@@ -101,8 +101,8 @@ describe('Modern Theme Designer screen', () => {
     await new Promise((r) => setTimeout(r, 0));
     fireEvent.click(open);
     expect(await screen.findByText(/Editing/)).toBeInTheDocument();
-    expect(screen.getByLabelText('Base colour')).toHaveValue('#00FF00');
-    fireEvent.change(screen.getByLabelText('Base colour'), { target: { value: '#0000FF' } });
+    expect(screen.getByLabelText('Base colour', { selector: 'input:not([type=color])' })).toHaveValue('#00FF00');
+    fireEvent.change(screen.getByLabelText('Base colour', { selector: 'input:not([type=color])' }), { target: { value: '#0000FF' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('Update the theme?');
     fireEvent.click(screen.getAllByRole('button', { name: 'Save' }).at(-1)!);

@@ -74,6 +74,8 @@ export interface UpdatePlan {
   /** Columns shown in the preview of matching records. */
   previewColumns: OutputColumn[];
   warnings: string[];
+  /** Where the change comes from, for the request log. Default SQL. */
+  source?: string;
 }
 
 export interface DeletePlan {
@@ -85,6 +87,7 @@ export interface DeletePlan {
   hasWhere: boolean;
   previewColumns: OutputColumn[];
   warnings: string[];
+  source?: string;
 }
 
 export type SqlPlan = SelectPlan | MetadataPlan | InsertPlan | UpdatePlan | DeletePlan;

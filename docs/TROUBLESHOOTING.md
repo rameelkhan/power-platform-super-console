@@ -3,6 +3,13 @@
 | Symptom | Cause / fix |
 |---|---|
 | Requests slow / WhoAmI never returns | Open **Connection Diagnostics** (stethoscope icon in the popup, or System → Connection Diagnostics). It tests the content-script, injected and direct paths separately with timings. Typical fixes: reload the CRM tab once after installing/updating PPSC; click a frozen background tab (or exclude `*.dynamics.com` from Chrome Memory Saver); sign in again on a 401. Timeouts are no longer retried, and each attempt has its own time limit. |
+| The toolbar button still opens the old popup, or the rail is missing | Reload the Dynamics 365 tab after an update. Check **Settings**: *Toolbar button opens* and *Rail*. The rail only shows on Dynamics 365 pages of a saved environment. |
+| "The Dynamics 365 page is busy or asleep" | The page did not answer for 6 seconds, so PPSC did not add more work to it. Click the tab, let it finish loading, and try again. |
+| Find on Form says it stopped before it had read every field | The form is very slow. Try Debug Switches → *Form scripts* in a new tab: scripts that react to every read are a common cause. |
+| The side panel shows another record | It follows the active tab except while a tool is open. Select **Use this page**, or the refresh button. |
+| Values are blurred and stay blurred | *Blur field values* is on for this tab. Rail → Quick toggles → **Turn all off**. |
+| Debug Switches seem to have no effect | They work when the page loads: use **Reload this page**. If the form still has the problem, that part is not the cause. |
+| Audit restore: "Someone changed the record" | The record was saved after you opened the window. Select **Read it again** and check the values. |
 | Popup too small / want to resize | Popup size follows your screen resolution (Chrome caps popups at 800×600). Use the **Pop out** button for a freely resizable window (size and position remembered), or Settings → Popup size → *Custom* / *Resizable window*. |
 | "No environment selected" | Open a Dynamics 365 / model-driven app tab (it is detected automatically), or add the org in **Environments**. |
 | HTTP 401 / "session expired" | Refresh the CRM tab and sign in again. For Entra environments, sign in again in Environments. |

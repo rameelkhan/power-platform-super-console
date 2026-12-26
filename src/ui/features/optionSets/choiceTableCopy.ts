@@ -52,6 +52,22 @@ export function choiceToText(c: ChoiceSet, lang: number | ''): string {
 export async function copyChoices(sets: ChoiceSet[], lang: number | ''): Promise<void> {
   const html = sets.map((c) => choiceToHtml(c, lang)).join('<p></p>');
   const text = sets.map((c) => choiceToText(c, lang)).join('\r\n\r\n');
+  await copyRich(html, text);
+}
+
+/** Named values as a two-column table, for example one section of a column's metadata. */
+export function factsToHtml(title: string, facts: { label: string; value: string }[]): string {
+  const td = 'border:1px solid #999;padding:3px 8px;vertical-align:top;';
+  const rows = facts.map((f) => `<tr><th style="${td}background:#eee;text-align:left">${esc(f.label)}</th><td style="${td}white-space:pre-wrap">${esc(f.value)}</td></tr>`).join('');
+  return `<p><b>${esc(title)}</b></p><table style="border-collapse:collapse;font-family:Segoe UI,Arial,sans-serif;font-size:10pt"><tbody>${rows}</tbody></table>`;
+}
+
+export function factsToText(title: string, facts: { label: string; value: string }[]): string {
+  return [title, ...facts.map((f) => `${f.label}\t${f.value.replace(/[\t\r\n]+/g, ' ')}`)].join('\r\n');
+}
+
+/** Formatted for Excel, Word, Outlook and Teams, with plain text for everything else. */
+export async function copyRich(html: string, text: string): Promise<void> {
   try {
     await navigator.clipboard.write([
       new ClipboardItem({

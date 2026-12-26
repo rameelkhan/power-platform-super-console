@@ -2,12 +2,14 @@
  * - Reports the page to the service worker (environment detection / badge)
  * - Watches SPA URL changes in the Unified Interface
  * - Shows small toasts and performs clipboard writes requested by commands
- * It never reads form data or tokens; Client API work is done on demand by the
+ * - Draws the environment banner and the PPSC rail
+ * It never reads field values or tokens; Client API work is done on demand by the
  * service worker via chrome.scripting in the MAIN world.
  */
 import type { ContentMessage } from '../shared/types/messages';
 import { proxyFetch } from '../background/proxyFetch';
 import { startEnvironmentBanner } from './environmentBanner';
+import { startRail } from './rail';
 
 import { isPortalHost } from '../shared/utils/banner';
 
@@ -91,9 +93,15 @@ chrome.runtime.onMessage.addListener((msg: ContentMessage, sender, sendResponse)
 
 report();
 startEnvironmentBanner(isCurrent);
+const rail = window.top === window ? startRail(isCurrent) : null;
+// Blur stays on across a reload of this tab, so a demo does not show values again by surprise.
+try {
+  if (sessionStorage.getItem('ppsc.blur')) void chrome.runtime.sendMessage({ type: 'page.exec', op: 'tweaks', args: ['set', 'blur', true] }).catch(() => undefined);
+} catch { /* storage blocked */ }
 const timer = setInterval(() => {
   if (!isCurrent()) return clearInterval(timer);
   try {
+    if (location.href !== lastUrl) rail?.refresh();
     report();
   } catch {
     clearInterval(timer); // extension context invalidated (PPSC was updated)

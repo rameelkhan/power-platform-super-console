@@ -39,6 +39,10 @@ export const StorageKeys = {
   updateHistory: 'ppsc.updateHistory',
   /** Last size/position of the detached (resizable) popup window. */
   popupWindowBounds: 'ppsc.popupWindowBounds',
+  /** Ids of the tools opened last (never tables, records or environments). */
+  recentTools: 'ppsc.recentTools',
+  /** session area: a tool the in-page rail asked the side panel to open. */
+  panelRequest: 'ppsc.panelRequest',
   /** Data Migrator draft plan (configuration only — never records or tokens). */
   migrationDraft: 'ppsc.migration.draft',
 } as const;

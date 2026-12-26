@@ -64,7 +64,7 @@ describe('Solution Import Status screen', () => {
     expect(screen.getByText('Failed', { selector: 'span' })).toBeInTheDocument();
     expect(screen.getByText('Pending', { selector: 'span' })).toBeInTheDocument();
     expect(transport.calls.some((c) => decodeURIComponent(c.url).includes('$select=data'))).toBe(false);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Expand' })[2]);
+    fireEvent.click(screen.getAllByRole('button', { name: /^Expand/ })[2]);
     expect(await screen.findByText('Missing dependency')).toBeInTheDocument();
     await waitFor(() => expect(transport.calls.filter((c) => decodeURIComponent(c.url).includes('$select=data'))).toHaveLength(1));
     expect(transport.calls.every((c) => c.method === 'GET')).toBe(true);

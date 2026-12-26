@@ -77,7 +77,7 @@ export default function ClearSiteData({ compact }: FeatureProps) {
               <Checkbox checked={selected.has(e.id)} onChange={(v) => setSelected(toggle(selected, e.id, v))} />
               <EnvTypeBadge type={e.type} color={e.color} />
               <span className="text-[13px]">{e.name}</span>
-              <span className="truncate font-mono text-[11px] text-muted-foreground">{e.url.replace('https://', '')}</span>
+              <span className="truncate font-mono text-[12px] text-muted-foreground">{e.url.replace('https://', '')}</span>
               {e.id === active?.id && <Badge variant="cyan">active</Badge>}
             </label>
           ))}
@@ -91,7 +91,7 @@ export default function ClearSiteData({ compact }: FeatureProps) {
               <Checkbox checked={types.has(t.key)} onChange={(v) => setTypes(toggle(types, t.key, v))} />
               <span>
                 <span className="block text-[13px] font-medium">{t.label}</span>
-                <span className="block text-[11px] text-muted-foreground">{t.description}</span>
+                <span className="block text-[12px] text-muted-foreground">{t.description}</span>
               </span>
             </label>
           ))}

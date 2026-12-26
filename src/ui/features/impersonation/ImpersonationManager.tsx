@@ -6,7 +6,7 @@ import { useActiveEnv, useActiveImpersonation, useAsync, useClient } from '../..
 import { UserService } from '../../../shared/services/UserService';
 import { ImpersonationActivationError, ImpersonationService, validateTarget } from '../../../shared/services/ImpersonationService';
 import type { DataverseUser, ImpersonationFailure, ImpersonationHistoryEntry } from '../../../shared/types/impersonation';
-import { Badge, Button, Card, Select, Switch, Tabs } from '../../components/ui/primitives';
+import { Badge, Button, Card, Select, Switch, Tabs, tabPanel } from '../../components/ui/primitives';
 import { EmptyState, ErrorState, GuidText, KeyValueGrid, LoadingState, Notice, PanelHeader, SearchInput } from '../../components/common';
 import { cn } from '../../lib/cn';
 import { sameGuid } from '../../../shared/utils/guid';
@@ -25,7 +25,7 @@ function UserRow({ u, selected, onSelect, compact }: { u: DataverseUser; selecte
           {u.accessmode === 4 && <Badge variant="secondary">App/Non-interactive</Badge>}
         </div>
         <div className="truncate text-xs text-muted-foreground">{u.internalemailaddress || u.domainname || u.systemuserid}</div>
-        {!compact && <div className="truncate text-[11px] text-muted-foreground">{u.businessUnitName}</div>}
+        {!compact && <div className="truncate text-[12px] text-muted-foreground">{u.businessUnitName}</div>}
       </div>
     </button>
   );
@@ -326,7 +326,7 @@ export default function ImpersonationManager({ compact }: FeatureProps) {
           </Card>
         )}
         {!compact && (
-          <Tabs
+          <Tabs panelId="impersonation"
             value={tab}
             onChange={setTab}
             items={[
@@ -335,6 +335,7 @@ export default function ImpersonationManager({ compact }: FeatureProps) {
             ]}
           />
         )}
+        <div className="contents" {...tabPanel('impersonation', tab)}>
         {tab === 'select' || compact ? (
           selector
         ) : (
@@ -361,6 +362,7 @@ export default function ImpersonationManager({ compact }: FeatureProps) {
             )}
           </Card>
         )}
+        </div>
         {!compact && (
           <Notice tone="info" title="What impersonation does — and does not — do">
             PPSC adds the caller header only to Dataverse Web API requests that PPSC itself sends (Playground, record operations, cloning, env vars, metadata…).

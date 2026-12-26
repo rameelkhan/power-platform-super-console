@@ -6,6 +6,27 @@ import { copyToClipboard } from '../../shared/utils/browser';
 import { describeError } from '../../shared/dataverse/errors';
 import { useAppStore } from '../state/appStore';
 
+/**
+ * Draws a long list in parts, because thousands of rows at once freeze the page. Exports and "select all" keep using the full list.
+ * Inside a table body, `colSpan` puts the button in a row of its own.
+ */
+export function Capped<T>({ items, size = 200, colSpan, children }: { items: T[]; size?: number; colSpan?: number; children: (item: T, index: number) => React.ReactNode }) {
+  const [limit, setLimit] = React.useState(size);
+  React.useEffect(() => setLimit(size), [items.length, size]);
+  const more = items.length > limit && (
+    <div className="flex items-center justify-center gap-2 p-2 font-sans text-xs text-muted-foreground">
+      Showing {limit} of {items.length}
+      <Button size="xs" variant="outline" onClick={() => setLimit((l) => l + size)}>Show more</Button>
+    </div>
+  );
+  return (
+    <>
+      {items.slice(0, limit).map(children)}
+      {more && (colSpan ? <tr><td colSpan={colSpan}>{more}</td></tr> : more)}
+    </>
+  );
+}
+
 export function CopyButton({ value, label, className, size = 'iconSm', showText }: { value: string | null | undefined; label?: string; className?: string; size?: 'iconSm' | 'icon' | 'xs' | 'sm'; showText?: boolean }) {
   const [done, setDone] = React.useState(false);
   const notify = useAppStore((s) => s.notify);

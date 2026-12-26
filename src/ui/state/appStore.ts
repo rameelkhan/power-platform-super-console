@@ -5,6 +5,7 @@ import { ImpersonationService } from '../../shared/services/ImpersonationService
 import { SettingsService, mergeSettings } from '../../shared/services/SettingsService';
 import { PageService } from '../../shared/services/PageService';
 import { AuthenticationService } from '../../shared/services/AuthenticationService';
+import { RecentToolsService, withRecent } from '../../shared/services/RecentToolsService';
 import { createClient } from '../../shared/services/clientFactory';
 import type { AuthenticatedIdentity, CrmPageContext, DataverseEnvironment } from '../../shared/types/environment';
 import type { ImpersonationContext } from '../../shared/types/impersonation';
@@ -21,9 +22,12 @@ export interface Notification {
   sticky?: boolean;
 }
 
+export type Surface = 'popup' | 'console' | 'panel';
+
 export interface AppState {
   ready: boolean;
-  surface: 'popup' | 'console';
+  /** panel = browser side panel: it stays open while the user changes tabs, so its environment is its own. */
+  surface: Surface;
   settings: PpscSettings;
   environments: DataverseEnvironment[];
   activeEnvId: string | null;
@@ -35,10 +39,14 @@ export interface AppState {
   history: Notification[];
   preferTabId?: number;
 
-  init: (surface: 'popup' | 'console', opts?: { tabId?: number }) => Promise<void>;
+  /** Ids of the tools opened last, newest first. */
+  recentTools: string[];
+
+  init: (surface: Surface, opts?: { tabId?: number }) => Promise<void>;
   refreshContext: (tabId?: number) => Promise<CrmPageContext | null>;
   setActiveEnv: (id: string | null) => Promise<void>;
   loadIdentity: (envId: string, force?: boolean) => Promise<AuthenticatedIdentity | null>;
+  toolOpened: (id: string) => void;
   updateSettings: (patch: Partial<PpscSettings>) => Promise<void>;
   notify: (n: Omit<Notification, 'id' | 'at'>) => void;
   notifyError: (title: string, e: unknown) => void;
@@ -63,15 +71,17 @@ export const useAppStore = create<AppState>((set, get) => ({
   identities: {},
   notifications: [],
   history: [],
+  recentTools: [],
 
   async init(surface, opts = {}) {
-    const [settings, environments, activeEnvId, impersonation] = await Promise.all([
+    const [settings, environments, activeEnvId, impersonation, recentTools] = await Promise.all([
       SettingsService.get(),
       EnvironmentService.list(),
       EnvironmentService.getActiveId(),
       reloadImpersonation(),
+      RecentToolsService.list(),
     ]);
-    set({ surface, settings, environments, activeEnvId, impersonation, ready: true, preferTabId: opts.tabId });
+    set({ surface, settings, environments, activeEnvId, impersonation, recentTools, ready: true, preferTabId: opts.tabId });
 
     // Single source of truth: chrome.storage. Every change made by any surface
     // (popup, console, service worker) is reflected here immediately.
@@ -79,13 +89,14 @@ export const useAppStore = create<AppState>((set, get) => ({
     unsubscribe = StorageService.subscribe(async (changes) => {
       if (StorageKeys.settings in changes) set({ settings: mergeSettings(changes[StorageKeys.settings].newValue) });
       if (StorageKeys.environments in changes) set({ environments: (changes[StorageKeys.environments].newValue as DataverseEnvironment[]) ?? [] });
-      if (StorageKeys.activeEnvironmentId in changes) set({ activeEnvId: (changes[StorageKeys.activeEnvironmentId].newValue as string) ?? null });
+      if (StorageKeys.recentTools in changes) set({ recentTools: (changes[StorageKeys.recentTools].newValue as string[]) ?? [] });
+      if (StorageKeys.activeEnvironmentId in changes && surface !== 'panel') set({ activeEnvId: (changes[StorageKeys.activeEnvironmentId].newValue as string) ?? null });
       if (StorageKeys.impersonationActive in changes || StorageKeys.impersonationPersisted in changes) set({ impersonation: await reloadImpersonation() });
     });
 
     const ctx = await get().refreshContext(opts.tabId);
     // Auto-select the environment of the CRM tab the popup was opened on.
-    if (surface === 'popup' && ctx?.isCrmPage && ctx.origin && ctx.origin !== get().activeEnvId) {
+    if (surface !== 'console' && ctx?.isCrmPage && ctx.origin && ctx.origin !== get().activeEnvId) {
       await get().setActiveEnv(ctx.origin);
     } else if (!get().activeEnvId && ctx?.isCrmPage && ctx.origin) {
       await get().setActiveEnv(ctx.origin);
@@ -97,7 +108,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     try {
       const ctx = await PageService.context(tabId ?? get().preferTabId);
       set({ pageContext: ctx, environments: await EnvironmentService.list() });
-      if (ctx.isCrmPage && ctx.tabId > 0 && get().surface === 'popup') set({ preferTabId: ctx.tabId });
+      if (ctx.isCrmPage && ctx.tabId > 0 && get().surface !== 'console') set({ preferTabId: ctx.tabId });
       return ctx;
     } catch {
       set({ pageContext: null });
@@ -108,7 +119,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   async setActiveEnv(id) {
-    await EnvironmentService.setActive(id);
+    // The console may be working in another environment: the panel never switches it.
+    if (get().surface !== 'panel') await EnvironmentService.setActive(id);
     set({ activeEnvId: id });
   },
 
@@ -126,6 +138,11 @@ export const useAppStore = create<AppState>((set, get) => ({
       set({ identities: { ...get().identities, [envId]: { error: describeError(e).message } } });
       return null;
     }
+  },
+
+  toolOpened(id) {
+    set({ recentTools: withRecent(get().recentTools, id) });
+    void RecentToolsService.add(id);
   },
 
   async updateSettings(patch) {

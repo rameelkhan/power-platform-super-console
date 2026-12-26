@@ -18,7 +18,7 @@ import { createPortalIntel } from '../../../shared/services/portal/PortalIntelSo
 import { StorageKeys, StorageService } from '../../../shared/storage/StorageService';
 import { NavigationService } from '../../../shared/services/NavigationService';
 import { Badge, Button, Checkbox, Input, Select, Tabs } from '../../components/ui/primitives';
-import { EmptyState, ErrorState, LoadingState, Notice, PanelHeader, SearchInput } from '../../components/common';
+import { Capped, EmptyState, ErrorState, LoadingState, Notice, PanelHeader, SearchInput } from '../../components/common';
 import { CodeEditor } from '../../components/editors';
 import { cn } from '../../lib/cn';
 
@@ -346,7 +346,7 @@ export default function PortalCodeEditor({ compact }: FeatureProps) {
         <div className="px-4 pt-2">
           <Notice tone={purgeMsg.ok ? 'success' : 'warning'} title={purgeMsg.ok ? 'Cache purge sent' : 'Cache not purged'}>
             {purgeMsg.text}
-            {purgeMsg.steps.length > 0 && <div className="mt-1 font-mono text-[11px] text-muted-foreground">{purgeMsg.steps.join(' → ')}</div>}
+            {purgeMsg.steps.length > 0 && <div className="mt-1 font-mono text-[12px] text-muted-foreground">{purgeMsg.steps.join(' → ')}</div>}
             {purgeMsg.manual && portalUrl && <div className="mt-1"><Button size="xs" variant="outline" onClick={() => { try { void NavigationService.open(aboutUrl(portalOrigin(portalUrl))); } catch { /* invalid url */ } }}>Open portal admin page</Button></div>}
           </Notice>
         </div>
@@ -365,15 +365,15 @@ export default function PortalCodeEditor({ compact }: FeatureProps) {
             <Button size="sm" variant="outline" onClick={() => void loadList()} disabled={listBusy}>{listBusy ? <Loader2 className="animate-spin" /> : 'Go'}</Button>
           </div>
           <div className="min-h-0 flex-1 overflow-auto">
-            {listBusy && !list ? <LoadingState /> : (list ?? []).map((r) => (
+            {listBusy && !list ? <LoadingState /> : <Capped items={list ?? []}>{(r) => (
               <button key={r.id} onClick={() => void open(r)} className={cn('block w-full border-b border-border/50 px-3 py-1.5 text-left text-[13px] hover:bg-secondary', rec?.id === r.id && 'bg-secondary')}>
                 <div className="truncate font-medium">{r.name}</div>
-                {r.extra.length > 0 && <div className="truncate text-[11px] text-muted-foreground">{r.extra.map((e) => `${e.label}: ${e.value}`).join(' · ')}</div>}
+                {r.extra.length > 0 && <div className="truncate text-[12px] text-muted-foreground">{r.extra.map((e) => `${e.label}: ${e.value}`).join(' · ')}</div>}
               </button>
-            ))}
+            )}</Capped>}
             {list && !list.length && <div className="p-4 text-center text-xs text-muted-foreground">Nothing found.</div>}
           </div>
-          {comp && <div className="border-t border-border p-2 text-[11px] text-muted-foreground">{comp.description}</div>}
+          {comp && <div className="border-t border-border p-2 text-[12px] text-muted-foreground">{comp.description}</div>}
         </div>
 
         <div className="flex min-h-0 min-w-0 flex-col">
@@ -438,7 +438,7 @@ export default function PortalCodeEditor({ compact }: FeatureProps) {
       {comp && !isForm && <CreateDialog open={createOpen} onOpenChange={setCreateOpen} client={client} model={model} comp={comp} websiteId={websiteId} onCreated={(id) => void afterCreate(id)} />}
       {comp && <CloneDialog open={cloneOpen} onOpenChange={setCloneOpen} client={client} model={model as PortalModel} comp={comp} source={rec} onCloned={(id) => { notify({ tone: 'success', title: 'Copy created' }); void afterCreate(id); }} />}
       {comp && <TranslateSnippetDialog open={translateOpen} onOpenChange={setTranslateOpen} client={client} model={model as PortalModel} comp={comp} websiteId={websiteId} source={rec} sourceValue={orig.value ?? ''} onSaved={(id) => { notify({ tone: 'success', title: 'Translation saved' }); void afterCreate(id); }} />}
-      <div className="border-t border-border px-4 py-1 text-[11px] text-muted-foreground">
+      <div className="border-t border-border px-4 py-1 text-[12px] text-muted-foreground">
         Changes are stored in Dataverse and the portal picks them up after its cache refreshes. Ctrl+S saves.
       </div>
     </div>

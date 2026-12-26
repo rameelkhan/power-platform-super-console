@@ -85,7 +85,7 @@ export default function TableRolePermissions({ params, openTool, compact }: Feat
         ) : (
           <table className="w-full text-[12px]">
             <thead className="sticky top-0 z-10 bg-panel text-muted-foreground">
-              <tr className="border-b border-border"><th className="px-3 py-1.5 text-left font-medium">Security role</th><th className="px-2 py-1.5 text-left font-medium">Business unit</th><VerbHeaders /></tr>
+              <tr className="border-b border-border"><th scope="col" className="px-3 py-1.5 text-left font-medium">Security role</th><th scope="col" className="px-2 py-1.5 text-left font-medium">Business unit</th><VerbHeaders /></tr>
             </thead>
             <tbody>
               {shown.map((r) => (
@@ -106,7 +106,7 @@ export default function TableRolePermissions({ params, openTool, compact }: Feat
       {rows && (
         <div className="space-y-1 border-t border-border px-4 py-1.5">
           <DepthLegend />
-          <div className="text-[11px] text-muted-foreground">
+          <div className="text-[12px] text-muted-foreground">
             Roles are listed per business unit (each business unit has its own copy). {method === 'per-role-scan' ? 'This environment does not expose role privileges for a direct query, so every role was scanned individually.' : ''} Privileges on the table are read from the role privilege assignments; roles granted through a team are the same roles shown here.
           </div>
         </div>

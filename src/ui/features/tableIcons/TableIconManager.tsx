@@ -146,7 +146,7 @@ function IconPicker({ client, solution, prefix, suggestion, busy, onClose, onPic
   const file = useAction(async (f?: File) => { setSvg(''); setPicked(''); if (f) use(await readFileAsText(f), f.name.replace(/\.svg$/i, '')); }, 'The file cannot be used');
   const change = (s: Source) => { setSource(s); setSvg(''); setPicked(''); setExisting(null); setSearch(''); };
   const ready = source === 'existing' ? !!existing : !!svg && validResourceName(name);
-  const tile = (on: boolean) => cn('flex flex-col items-center gap-1 rounded-md border p-2 text-[11px] hover:bg-secondary', on ? 'border-primary bg-primary/10' : 'border-border');
+  const tile = (on: boolean) => cn('flex flex-col items-center gap-1 rounded-md border p-2 text-[12px] hover:bg-secondary', on ? 'border-primary bg-primary/10' : 'border-border');
 
   return (
     <Dialog open wide onOpenChange={(v) => { if (!v && !busy) onClose(); }} title="Choose an icon" footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={!ready || busy} onClick={() => (source === 'existing' ? onPick(async () => existing!, existing!.name) : onPick(() => TableIconService.createResource(client, { name, displayName: `Icon ${picked}`, svg, solution: solution || undefined }), name))}>Assign</Button></>}>
