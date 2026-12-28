@@ -48,6 +48,7 @@ Status legend
 | PS | Power Pages security: Table Permissions by Table, Web Role Permissions, Contact Web Roles & Access | Tested (mocked) | powerPagesAndSecurityTools.test | Pending |
 | PT | Site Transfer: fills empty target records, check before the move, problems grouped by cause | Tested (mocked) | portalMoveProblems.test | Pending |
 | PG | Site Transfer: web pages parents first, matching by id only, repair of wrongly stored Home pages | Tested (mocked); page writes checked on a real environment | portalPageMove.test | Pending |
+| PC | Site Transfer, classic (`adx_`) sites: pages parents first without duplicate language pages, attachments in their original order | Tested (mocked); Dataverse behaviour checked on a real environment | portalClassicMove.test | Pending |
 | PA | Portal User Access Checker (table, record, page) | Tested (mocked) | portalAccess.test | Pending |
 | PR | Plugin Registration Manager (DLL reader, assemblies, classes, steps, images) | Tested (mocked); DLL reader compared with .NET | pluginTools.test | Pending |
 | PB | Plugin Assembly Backup (DLL / ZIP with steps) | Tested (mocked) | pluginTools.test | Pending |

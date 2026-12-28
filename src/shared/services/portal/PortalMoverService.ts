@@ -8,6 +8,7 @@ import { MigrationMetadata } from '../migration/MigrationMetadata';
 import { MigrationEngine, RunController, sourceRecords, type RecordSource, type RunOptions } from '../migration/MigrationEngine';
 import { createTableConfig, newPlan, resequence } from '../migration/MigrationPlanService';
 import type { LookupRule, MigrationPlan, MigrationReport, RecordLog, TableConfig } from '../migration/types';
+import { PortalClassicMover } from './PortalClassicMover';
 import { PortalPageMover, type PageRepair } from './PortalPageMover';
 import { componentsByIds, PortalShellRepair } from './PortalShellRepair';
 import { WebFileService, type WebFileStorage } from './PortalAuthoring';
@@ -398,6 +399,12 @@ export const PortalMover = {
     };
     const engine = (onlyTables?: string[]) => new MigrationEngine({ plan: o.plan, source, target, controller, records, events: o.events, onlyTables, ...PortalMover.engineOptions(source, target, model, o.defs, o.options, controller.signal) }).run();
     const names = [...o.plan.tables].sort((a, b) => a.sequence - b.sequence).map((t) => t.logicalName);
+    if (model === 'adx' && names.includes('adx_webpage')) {
+      return PortalClassicMover.move({
+        source, target, websiteId: o.websiteId, controller, records,
+        run: (to, from) => new MigrationEngine({ plan: o.plan, source, target: to, controller, records: from, events: o.events, ...PortalMover.engineOptions(source, target, model, o.defs, o.options, controller.signal) }).run(),
+      });
+    }
     const at = names.indexOf('mspp_webpage');
     if (model !== 'mspp' || at < 0) return engine();
 
@@ -484,6 +491,15 @@ export const PortalMover = {
       await controller.checkpoint();
       onProgress(done, ids.length, name);
       try {
+        if (model === 'adx') {
+          const r = await PortalClassicMover.copyNotes(source, target, id, controller.signal);
+          copied += r.copied;
+          if (!r.copied && !controller.cancelled) failed.push({ ...failure('adx_webfile', 'file', id, name, new Error('No content was found for this web file in the source.')), errorCode: 'NoFileContent' });
+          if (r.warning) failed.push({ ...failure('adx_webfile', 'file', id, name, new Error(r.warning)), errorCode: 'AttachmentOrder' });
+          done++;
+          await new Promise((x) => setTimeout(x, 0));
+          continue;
+        }
         let items = column ? (await WebFileService.items(source, 'enhanced', id)).items : [];
         if (!items.length) items = (await WebFileService.items(source, model, id)).items;
         if (!items.length) failed.push({ ...failure(prefixed(model, 'webfile'), 'file', id, name, new Error('No content was found for this web file in the source.')), errorCode: 'NoFileContent' });

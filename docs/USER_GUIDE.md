@@ -992,10 +992,10 @@ Notes:
 - The website record itself is never date-filtered.
 - A footer shows *N tables, about M records* and the **Options** menu:
   - update records that already exist (or leave them alone);
-  - move web file contents;
+  - move web file contents (on `adx_` sites every attachment, with its date, so the newest one stays the newest);
   - re-create links between records (web roles ↔ table permissions ↔ page access rules); links are added, and a role that was removed in the source is not removed in the target;
   - keep inactive records inactive;
-  - bypass custom plug-ins and flows (needs the privilege);
+  - bypass custom plug-ins and flows (needs the privilege; new web pages of `adx_` sites are always created with the bypass, so Power Pages does not add duplicate language pages);
   - fill empty records left by an earlier import (`mspp_` only, on by default, see below);
   - end temporary connections when finished.
 

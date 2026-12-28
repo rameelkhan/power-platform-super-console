@@ -80,7 +80,7 @@ export class FakeDataverse {
       const m = c.match(/^(\w+) eq (.+)$/);
       if (!m) throw new Error(`fake: unsupported filter ${c}`);
       const raw = m[2];
-      const v = raw.startsWith("'") ? raw.slice(1, -1).replace(/''/g, "'") : raw === 'null' ? null : /^[0-9a-f-]{36}$/i.test(raw) ? raw : Number(raw);
+      const v = raw.startsWith("'") ? raw.slice(1, -1).replace(/''/g, "'") : raw === 'null' ? null : raw === 'true' ? true : raw === 'false' ? false : /^[0-9a-f-]{36}$/i.test(raw) ? raw : Number(raw);
       const actual = row[m[1]] ?? row[`_${m[1]}_value`] ?? null;
       return actual === v || String(actual).toLowerCase() === String(v).toLowerCase();
     });
