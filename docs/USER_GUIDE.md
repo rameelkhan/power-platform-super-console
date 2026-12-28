@@ -993,16 +993,22 @@ Notes:
 - A footer shows *N tables, about M records* and the **Options** menu:
   - update records that already exist (or leave them alone);
   - move web file contents;
-  - re-create links between records (web roles ↔ table permissions ↔ page access rules);
+  - re-create links between records (web roles ↔ table permissions ↔ page access rules); links are added, and a role that was removed in the source is not removed in the target;
   - keep inactive records inactive;
   - bypass custom plug-ins and flows (needs the privilege);
   - fill empty records left by an earlier import (`mspp_` only, on by default, see below);
   - end temporary connections when finished.
 
 ### Step 3: Move and results
-Pressing **Move** first checks for problems that can be known in advance: names longer than the target allows, and empty records in the target. A confirmation then shows them with the source, target and size of the move (typing the environment name is required for PROD). Records **keep their IDs**, existing records are updated (or skipped), and **nothing is deleted from the target**. The results table shows read, created, updated, skipped and failed per table, with a CSV log. Fix the cause of any failure and run again: records that already moved are updated, not duplicated.
+Pressing **Move** first checks for problems that can be known in advance: names longer than the target allows, and empty records in the target. A confirmation then shows them with the source, target and size of the move (typing the environment name is required for PROD). Records **keep their IDs**, existing records are updated (or skipped), and **nothing is deleted from the target**, except generated pages you approve in a repair (see below). The results table shows read, created, updated, skipped and failed per table, with a CSV log. Fix the cause of any failure and run again: records that already moved are updated, not duplicated.
 
 **Reading the problems.** Records that did not move are grouped by cause, each with what to do. *Not moved because the record they belong to is not in the target* is only a consequence: fix the parent and these move too. Links between records (for example web role ↔ table permission) and web file contents that failed are listed by name with the reason, and a table that stopped completely shows why. The CSV lists problems first, with the record name, the cause, what to do, and Dataverse's own message.
+
+**Matching is by ID, never by name.** Pages, files, templates, forms, lists, roles and all other portal records find each other by ID, so two sites or several pages called *Home* cannot be mixed up. Web links, form steps and form metadata are moved only when their parent belongs to the chosen site. If a required record is missing in the target, the record that needs it is not moved and the message names the missing ID. If an optional one is missing, the record moves and the empty link is listed. Users, teams and currencies are the exception, because their IDs differ between environments: sign-in name, team name and currency code are used when the ID is not found.
+
+**Web pages** move parents first, each with its parent page and root page. If the target has a different page with the same address, or a second page in the same language, PPSC reports it and leaves it alone.
+
+**Repairing pages from an earlier move (`mspp_`).** Older versions could store a language page of *Home* as if it were the root page, which blocks the real one. PPSC detects this before the move and shows what it will do: restore the link to the root page, and delete the extra page Power Pages had generated under it. The deletion is permanent. It is offered only for pages that are not in the source and that no other page, web file, web link, site marker or page access rule refers to. Without your approval nothing is moved.
 
 **Empty records in the target.** An interrupted or partial site import can leave rows in `powerpagecomponent` with an id but no name, type, website or content. The `mspp_` tables do not show them, yet the id is taken, so the real record cannot be created. PPSC fills such a row with the source record's name, type, content, website and language. It only writes to rows that are completely empty; a row holding anything is reported and left alone. Turn this off in **Options** if you do not want it.
 
@@ -1012,10 +1018,19 @@ Both **Site Transfer** and **Data Migrator** can connect with a connection strin
 
 ### Formats
 
+**Recommended: user name only.** You sign in with a code, which works with MFA:
+
 ```
-AuthType=ClientSecret;Url=https://contoso.crm.dynamics.com;ClientId=<app id>;ClientSecret=<secret>
-AuthType=OAuth;Url=https://contoso.crm.dynamics.com;Username=user@contoso.com;Password=<password>
 AuthType=OAuth;Url=https://contoso.crm.dynamics.com;Username=user@contoso.com
+```
+
+Source and target can be in different tenants with different accounts: use one string for each, and open each code in its own private window.
+
+Also accepted, but Microsoft may refuse them from a browser extension (AADSTS9002326):
+
+```
+AuthType=OAuth;Url=https://contoso.crm.dynamics.com;Username=user@contoso.com;Password=<password>
+AuthType=ClientSecret;Url=https://contoso.crm.dynamics.com;ClientId=<app id>;ClientSecret=<secret>
 ```
 
 Optional parts: `TenantId=<guid or domain>` (otherwise found automatically), `AppId=<guid>` to use your own app registration for user sign-in. Values containing `;` or spaces can be wrapped in quotes. You can also use the **Fields** tab instead of typing a string.
@@ -1025,7 +1040,7 @@ Optional parts: `TenantId=<guid or domain>` (otherwise found automatically), `Ap
 | You give | PPSC does |
 |---|---|
 | Client ID + secret | Signs in as the application (it needs an *application user* with a role that can write the data in the target) |
-| User name + password | Tries a direct sign-in. If MFA, conditional access or federation blocks it, it switches to a **code sign-in** automatically |
+| User name + password | Tries a direct sign-in. If MFA, conditional access or federation blocks it, or Microsoft refuses a password from an extension, it switches to a **code sign-in** automatically |
 | User name only, or **Connect with MFA / code sign-in** | Shows a **code** and a Microsoft address: open it in a **private window**, enter the code, sign in and approve MFA. PPSC continues by itself |
 
 ### Isolation and lifetime
@@ -1066,6 +1081,8 @@ Optional parts: `TenantId=<guid or domain>` (otherwise found automatically), `Ap
 | Site Transfer: a table is greyed out | It does not exist in the target, or PPSC cannot tell which website it belongs to; the reason is shown on hover |
 | Site Transfer: "The target holds an empty record with the same id" | Turn on **Fill empty records left by an earlier import** in Options and move again |
 | Site Transfer: "Not moved because the record they belong to is not in the target" | Fix the parent's problem, or tick its table, and move again |
+| Site Transfer: "Another page already takes this place in the target" | The target has its own page with the same address or language. Check it, remove it there if it is not needed, and move again |
+| Connection string: "AADSTS9002326: Cross-origin token redemption" | Use the user name only, without password or client secret, and sign in with the code |
 | Connection string: "AADSTS50076" or similar | MFA is required: use **Connect with MFA / code sign-in** |
 | Connection string: sign-in rejected for the client secret | The app needs an application user in the target environment with a suitable role |
 | Shortcut does nothing | Check for conflicts at `edge://extensions/shortcuts` (Chrome: `chrome://extensions/shortcuts`) |

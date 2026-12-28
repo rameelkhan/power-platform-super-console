@@ -122,16 +122,16 @@ describe('site transfer: links, files and whole tables in the problem list', () 
     const handler = (r: { url: string; method: string }) => {
       const u = decodeURIComponent(r.url);
       if (r.method === 'POST') return dvError(400, 'Link refused', '0x80040265');
-      if (u.includes('ManyToManyRelationships')) return json({ value: [{ SchemaName: 'perm_role', Entity1LogicalName: 'mspp_entitypermission', Entity2LogicalName: 'mspp_webrole', IntersectEntityName: 'perm_role', Entity1NavigationPropertyName: 'perm_role' }] });
+      if (u.includes('ManyToManyRelationships')) return json({ value: [{ SchemaName: 'perm_role', Entity1LogicalName: 'adx_entitypermission', Entity2LogicalName: 'adx_webrole', IntersectEntityName: 'perm_role', Entity1NavigationPropertyName: 'perm_role' }] });
       if (u.includes('/Attributes') || u.includes('ManyToOneRelationships')) return json({ value: [] });
-      if (u.includes('EntityDefinitions')) return json({ value: ['mspp_entitypermission', 'mspp_webrole', 'perm_role'].map((n) => ({ LogicalName: n, EntitySetName: `${n}s`, PrimaryIdAttribute: `${n}id`, PrimaryNameAttribute: 'mspp_name' })) });
-      if (u.includes('/perm_roles')) return json({ value: [{ mspp_entitypermissionid: PERM, mspp_webroleid: ROLE }] });
-      if (u.includes('/mspp_webroles')) return json({ value: [{ mspp_webroleid: ROLE, mspp_name: 'Lawyers' }] });
-      return json({ value: [{ mspp_entitypermissionid: PERM, mspp_name: 'Read cases' }] });
+      if (u.includes('EntityDefinitions')) return json({ value: ['adx_entitypermission', 'adx_webrole', 'perm_role'].map((n) => ({ LogicalName: n, EntitySetName: `${n}s`, PrimaryIdAttribute: `${n}id`, PrimaryNameAttribute: 'adx_name' })) });
+      if (u.includes('/perm_roles')) return json({ value: [{ adx_entitypermissionid: PERM, adx_webroleid: ROLE }] });
+      if (u.includes('/adx_webroles')) return json({ value: [{ adx_webroleid: ROLE, adx_name: 'Lawyers' }] });
+      return json({ value: [{ adx_entitypermissionid: PERM, adx_name: 'Read cases' }] });
     };
     const c = makeClient(makeEnv(), new MockTransport(handler as any));
     const defs = MOVER_TABLES.filter((d) => ['webrole', 'entitypermission'].includes(d.suffix));
-    const r = await PortalMover.copyAssociations(c, c, 'mspp', SITE, defs, new RunController(), () => undefined);
+    const r = await PortalMover.copyAssociations(c, c, 'adx', SITE, defs, new RunController(), () => undefined);
     expect(r.failed).toMatchObject([{ name: 'Read cases ↔ Lawyers', operation: 'link', errorCode: '0x80040265', errorMessage: 'Link refused' }]);
   });
 });

@@ -104,6 +104,14 @@ describe('temporary connection auth (service worker)', () => {
     expect(needsInteractive({ aadsts: '50158' })).toBe(true);
   });
 
+  it('switches to the code sign-in when Microsoft refuses the password from an extension, and explains a refused secret', async () => {
+    const refuse = { status: 400, json: { error: 'invalid_request', error_description: "AADSTS9002326: Cross-origin token redemption is permitted only for the 'Single-Page Application' client-type." } };
+    const { f } = mockFetch({ token: () => refuse });
+    expect(await TempAuth.start(`AuthType=OAuth;Url=${ORG};Username=a@contoso.com;Password=pw`, {}, f)).toMatchObject({ status: 'pending', deviceCode: { userCode: 'ABCD-EFGH' } });
+    await expect(TempAuth.start(`AuthType=ClientSecret;Url=${ORG};ClientId=${APP};ClientSecret=topsecret`, {}, f)).rejects.toThrow(/user name only.*AADSTS9002326/);
+    await expect(TempAuth.start(`AuthType=ClientSecret;Url=${ORG};ClientId=${APP};ClientSecret=topsecret`, {}, f)).rejects.not.toThrow(/topsecret/);
+  });
+
   it('a user name without a password goes straight to the device-code sign-in', async () => {
     const { f, calls } = mockFetch({ token: () => ({ json: {} }) });
     const s = await TempAuth.start(`AuthType=OAuth;Url=${ORG};Username=a@contoso.com`, {}, f);

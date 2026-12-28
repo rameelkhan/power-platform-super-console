@@ -66,9 +66,14 @@
 - Source and target must use the same data model (adx_ or mspp_). Moving between models is not supported.
 - Only the tables listed in the tool are moved (not blogs, forums, ideas or polls). Many-to-many links are re-created only between moved tables.
 - Password sign-in uses the public Microsoft client id unless `AppId=` is given; the tenant must allow it. Accounts with MFA use the code sign-in (open the page in a private window). Sovereign clouds other than Dynamics US/China hosts are untested.
+- Microsoft can refuse a password or client secret sent from a browser extension (AADSTS9002326). User name only, with the code sign-in, is the recommended way; a client secret has no such alternative.
 - Client id + secret needs an application user in the target environment with a security role that can write the portal tables.
 - A temporary connection cannot be reused after the tool tab is closed or the extension reloads: connect again.
 - Empty target records are filled only for the records being moved: with a date filter or unticked tables, the others stay empty. The website must have the same id in both environments. Filling needs write access to `powerpagecomponent` and has been tested with mocked responses only.
+- Links between records are only added: a web role taken off a table permission in the source stays on it in the target, so check permissions after a repeated move.
+- A site that was created separately in the target has other ids and is not treated as the same site; its pages are reported as conflicts, not merged.
+- Web pages of `mspp_` sites are written to `powerpagecomponent`, so the user needs create, write and (for the page repair) delete access to that table. Creating, linking and deleting pages this way was checked on a real environment; the repair of a wrongly stored Home page has been tested with mocked responses only.
+- Web pages of classic (`adx_`) sites are still written first and linked to their parent afterwards. A site that refuses pages without a parent, or that generates language pages, can report errors or get duplicates; this has not been tested on a classic site.
 - The mover handles the `adx_` and `mspp_` models; the enhanced (`powerpagecomponent`) model is not moved yet.
 - The enhanced model is supported in the code studio for web files only (list, edit css/js/txt, upload, replace, download). Creating an enhanced web file writes `partialurl`, parent page and publishing state into the component content; check the result in the design studio.
 - File column uploads use a single request, so a file larger than the column's maximum size fails and is reported.

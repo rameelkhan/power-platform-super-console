@@ -22,7 +22,7 @@ type Row = Record<string, any>;
 const blank = (v: unknown) => v === null || v === undefined || v === '';
 export const isEmptyComponent = (r: Row): boolean => blank(r.name) && blank(r.content) && blank(r.powerpagecomponenttype) && blank(r._powerpagesiteid_value);
 
-async function byIds(client: DataverseClient, ids: string[], signal?: AbortSignal): Promise<Map<string, Row>> {
+export async function componentsByIds(client: DataverseClient, ids: string[], signal?: AbortSignal): Promise<Map<string, Row>> {
   const out = new Map<string, Row>();
   for (let i = 0; i < ids.length; i += CHUNK) {
     const values = ids.slice(i, i + CHUNK).map((x) => `'${normalizeGuid(x)}'`).join(',');
@@ -43,7 +43,7 @@ export const PortalShellRepair = {
   /** For records the `mspp_` table does not show in the target: which ids are taken, and fill the empty ones. */
   async adopt(source: DataverseClient, target: DataverseClient, missing: string[], opts: { repair: boolean; applyState: boolean; signal?: AbortSignal }): Promise<Map<string, HiddenRecord>> {
     const out = new Map<string, HiddenRecord>();
-    const hidden = await byIds(target, missing, opts.signal);
+    const hidden = await componentsByIds(target, missing, opts.signal);
     if (!hidden.size) return out;
     const empty: string[] = [];
     for (const [id, r] of hidden) {
@@ -55,7 +55,7 @@ export const PortalShellRepair = {
       for (const id of empty) out.set(id, { status: 'blocked', code: 'EmptyRecord', message: 'The target holds an empty record with this id, and filling empty records is switched off.' });
       return out;
     }
-    const [originals, rels] = await Promise.all([byIds(source, empty, opts.signal), MetadataService.getManyToOne(target, 'powerpagecomponent')]);
+    const [originals, rels] = await Promise.all([componentsByIds(source, empty, opts.signal), MetadataService.getManyToOne(target, 'powerpagecomponent')]);
     for (const id of empty) {
       if (opts.signal?.aborted) break;
       const from = originals.get(id);

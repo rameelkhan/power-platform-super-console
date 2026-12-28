@@ -76,10 +76,11 @@ export class FakeDataverse {
       f = f.replace(/ and \(teamtype eq 0 or teamtype eq 2\)/, '');
     }
     return f.split(' and ').every((c) => {
+      if (c.startsWith('(') && c.includes(' or ')) return c.slice(1, -1).split(' or ').some((x) => this.matches(_e, row, x));
       const m = c.match(/^(\w+) eq (.+)$/);
       if (!m) throw new Error(`fake: unsupported filter ${c}`);
       const raw = m[2];
-      const v = raw.startsWith("'") ? raw.slice(1, -1).replace(/''/g, "'") : raw === 'null' ? null : Number(raw);
+      const v = raw.startsWith("'") ? raw.slice(1, -1).replace(/''/g, "'") : raw === 'null' ? null : /^[0-9a-f-]{36}$/i.test(raw) ? raw : Number(raw);
       const actual = row[m[1]] ?? row[`_${m[1]}_value`] ?? null;
       return actual === v || String(actual).toLowerCase() === String(v).toLowerCase();
     });
@@ -158,6 +159,9 @@ export class FakeDataverse {
       return row;
     };
     const header = (n: string) => Object.entries(r.headers).find(([k]) => k.toLowerCase() === n)?.[1];
+    if (r.method === 'DELETE' && byId) {
+      return store.delete(byId[2].toLowerCase()) ? { status: 204, headers: {} } : dvError(404, 'Does not exist');
+    }
     if (r.method === 'POST') {
       const id = guid();
       store.set(id, apply({ [e.pk]: id }));

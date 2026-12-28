@@ -9,7 +9,10 @@ import { DEFAULT_PUBLIC_CLIENT_ID, parseConnectionString, type ConnectionKind } 
  *   - user name + password → password grant when the account allows it; when it does not (MFA, conditional access,
  *                            federation, consent) it falls back to the device-code flow, which supports any
  *                            sign-in policy the account has, including MFA
- *   - user name only       → device-code flow
+ *   - user name only       → device-code flow (the recommended way)
+ *
+ * Microsoft can refuse the first two for a request that comes from a browser extension (AADSTS9002326). The password sign-in
+ * then continues with the device code; the client secret has no user to sign in, so its error says what to use instead.
  *
  * Isolation guarantees:
  *   - No cookie is read or written: the browser's own Dataverse / Microsoft sessions are never used or changed.
@@ -102,7 +105,7 @@ async function tokenRequest(authority: string, tenant: string, params: Record<st
 
 /** Password-grant failures that mean "this account must sign in interactively", not "wrong password". */
 export function needsInteractive(e: { code?: string; aadsts?: string }): boolean {
-  const interactive = ['50076', '50079', '50158', '53003', '65001', '50072', '50074', '53000', '53001', '53002', '70044', '50097', '50131', '7000218', '50011', '90010'];
+  const interactive = ['50076', '50079', '50158', '53003', '65001', '50072', '50074', '53000', '53001', '53002', '70044', '50097', '50131', '7000218', '50011', '90010', '9002326'];
   if (e.aadsts && interactive.includes(e.aadsts)) return true;
   return e.code === 'interaction_required' || e.code === 'consent_required' || e.code === 'unauthorized_client';
 }
@@ -159,7 +162,12 @@ export const TempAuth = {
     const r: Record_ = { id: newId(), url: c.url, kind: c.kind, authority: disc.authority, tenant, clientId: c.clientId!, ownerTabId: opts.ownerTabId, account: c.username };
 
     if (c.kind === 'client-secret') {
-      applyToken(r, await tokenRequest(r.authority, tenant, { grant_type: 'client_credentials', client_id: c.clientId!, client_secret: c.clientSecret!, scope: `${c.url}/.default` }, f));
+      try {
+        applyToken(r, await tokenRequest(r.authority, tenant, { grant_type: 'client_credentials', client_id: c.clientId!, client_secret: c.clientSecret!, scope: `${c.url}/.default` }, f));
+      } catch (e) {
+        if ((e as { aadsts?: string }).aadsts !== '9002326') throw e;
+        throw new Error(`Microsoft does not accept a client secret from this copy of the extension. Sign in with a user name only instead: AuthType=OAuth;Url=${c.url};Username=user@contoso.com (${(e as Error).message})`);
+      }
       r.clientSecret = c.clientSecret;
       r.account = `application ${c.clientId}`;
     } else if (c.kind === 'user-password' && !opts.interactive) {

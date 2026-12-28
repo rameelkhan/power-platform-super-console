@@ -25,7 +25,7 @@ type Mode = 'string' | 'fields';
 export function TempConnectionPanel({ label, onConnected, onDisconnected, connected }: { label: string; onConnected: (h: TempConnectionHandle) => void; onDisconnected?: () => void; connected: TempConnectionHandle | null }) {
   const [mode, setMode] = React.useState<Mode>('string');
   const [text, setText] = React.useState('');
-  const [kind, setKind] = React.useState<ConnectionKind>('client-secret');
+  const [kind, setKind] = React.useState<ConnectionKind>('interactive');
   const [f, setF] = React.useState({ url: '', username: '', password: '', clientId: '', clientSecret: '', tenantId: '' });
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
@@ -130,16 +130,16 @@ export function TempConnectionPanel({ label, onConnected, onDisconnected, connec
           <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> Waiting for sign-in… <Button size="xs" variant="outline" onClick={cancel}>Cancel</Button></div>
         </Notice>
       ) : mode === 'string' ? (
-        <Field label="Connection string" hint="e.g. AuthType=ClientSecret;Url=https://org.crm.dynamics.com;ClientId=…;ClientSecret=…  or  AuthType=OAuth;Url=https://org.crm.dynamics.com;Username=user@contoso.com;Password=…">
-          <Textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} autoComplete="off" className="font-mono text-xs" placeholder="AuthType=ClientSecret;Url=https://contoso.crm.dynamics.com;ClientId=…;ClientSecret=…" />
+        <Field label="Connection string" hint="Recommended: user name only, as in the example. You then sign in with a code, which supports MFA. A Password=… or AuthType=ClientSecret;ClientId=…;ClientSecret=… is also read, but Microsoft may refuse those from an extension.">
+          <Textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} autoComplete="off" className="font-mono text-xs" placeholder="AuthType=OAuth;Url=https://contoso.crm.dynamics.com;Username=user@contoso.com" />
         </Field>
       ) : (
         <div className="grid gap-2 sm:grid-cols-2">
           <Field label="Sign in with">
             <Select value={kind} onChange={(e) => setKind(e.target.value as ConnectionKind)}>
-              <option value="client-secret">Client ID + secret</option>
+              <option value="interactive">User name only, with a code (recommended, supports MFA)</option>
               <option value="user-password">User name + password</option>
-              <option value="interactive">User name only (MFA / interactive)</option>
+              <option value="client-secret">Client ID + secret</option>
             </Select>
           </Field>
           <Field label="Environment URL"><Input value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="https://contoso.crm.dynamics.com" className="font-mono" /></Field>

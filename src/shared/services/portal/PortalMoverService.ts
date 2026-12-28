@@ -4,10 +4,12 @@ import { normalizeGuid } from '../../utils/guid';
 import { MetadataService } from '../MetadataService';
 import { RecordService } from '../RecordService';
 import { FetchXmlService, escapeXml, withPaging } from '../migration/FetchXmlService';
-import { RunController, type RunOptions } from '../migration/MigrationEngine';
+import { MigrationMetadata } from '../migration/MigrationMetadata';
+import { MigrationEngine, RunController, sourceRecords, type RecordSource, type RunOptions } from '../migration/MigrationEngine';
 import { createTableConfig, newPlan, resequence } from '../migration/MigrationPlanService';
-import type { MigrationPlan, RecordLog, TableConfig } from '../migration/types';
-import { PortalShellRepair } from './PortalShellRepair';
+import type { LookupRule, MigrationPlan, MigrationReport, RecordLog, TableConfig } from '../migration/types';
+import { PortalPageMover, type PageRepair } from './PortalPageMover';
+import { componentsByIds, PortalShellRepair } from './PortalShellRepair';
 import { WebFileService, type WebFileStorage } from './PortalAuthoring';
 import { PortalService, prefixed, type PortalModel } from './PortalService';
 
@@ -147,6 +149,19 @@ export interface MoverOptions {
 
 export const DEFAULT_MOVER_OPTIONS: MoverOptions = { existing: 'update', applyState: true, fileContents: true, associations: true, bypassCustomLogic: false, fillEmpty: true };
 
+/**
+ * Links between portal records are followed by id only: names such as “Home” repeat within and across sites, so a name could
+ * attach a record to the wrong one. A missing required link stops the record; a missing optional one is left empty and reported.
+ * Users, teams and other tables outside the portal keep the usual rules, because their ids differ between environments.
+ */
+export function portalLookupRules(model: PortalModel, t: TableConfig): LookupRule[] {
+  return t.lookupRules.map((r) => {
+    if (!r.targetEntity.startsWith(`${model}_`)) return r;
+    const required = /Required$/.test(t.attributeInfo?.find((a) => a.logicalName === r.attribute)?.required ?? '') || r.attribute === prefixed(model, 'parentpageid');
+    return { ...r, strategy: 'guid', matchAttribute: undefined, alternateKey: undefined, onUnresolved: required ? 'fail' : 'omit' };
+  });
+}
+
 export const PortalMover = {
   /** Tables of the model that exist in BOTH environments, in dependency order (one metadata request per environment). */
   async availableTables(source: DataverseClient, target: DataverseClient | null, model: PortalModel): Promise<AvailableTable[]> {
@@ -223,18 +238,48 @@ export const PortalMover = {
   },
 
   /**
+   * `mspp_` only: ids of the records of a child table (web links, form steps, form metadata) that really belong to the website.
+   * The website of such a record is known only through its parent, and the virtual tables do not reliably apply a filter on a
+   * joined table: with two sites in one environment the other site's records come back too. So the parents are followed by id here.
+   * Undefined when nothing has to be checked, or when the parent column is not returned and nothing can be checked.
+   */
+  async ownedIds(client: DataverseClient, model: PortalModel, def: MoverTableDef, websiteId: string, signal?: AbortSignal): Promise<Set<string> | undefined> {
+    if (model !== 'mspp' || !def.via?.length) return undefined;
+    const hop = (await PortalMover.resolveHops(client, model, def))?.[0];
+    if (!hop) return undefined;
+    const parentDef = MOVER_TABLES.find((d) => d.suffix === def.via![0].table)!;
+    const read = async (d: MoverTableDef, attrs: string[]) => {
+      const f = await PortalMover.fetchXmlFor(client, model, d, websiteId, undefined, attrs);
+      const rows: Record<string, any>[] = [];
+      for await (const page of FetchXmlService.pages<Record<string, any>>(client, f.set, f.xml, { pageSize: 1000, signal })) rows.push(...page);
+      return { rows, primaryId: f.primaryId };
+    };
+    let parents = await PortalMover.ownedIds(client, model, parentDef, websiteId, signal);
+    if (!parents) {
+      const p = await read(parentDef, []);
+      parents = new Set(p.rows.map((r) => normalizeGuid(String(r[p.primaryId]))));
+    }
+    const { rows, primaryId } = await read(def, [hop.lookup]);
+    const col = `_${hop.lookup}_value`;
+    if (rows.length && !rows.some((r) => r[col])) return undefined;
+    return new Set(rows.filter((r) => parents.has(normalizeGuid(r[col]))).map((r) => normalizeGuid(String(r[primaryId]))));
+  },
+
+  /**
    * The records of one table that match the (optional) date range. Always works with no filter: it then returns everything
    * (up to `limit`, so a huge table cannot freeze the page; the move itself is not limited).
    */
   async listRecords(client: DataverseClient, model: PortalModel, def: MoverTableDef, websiteId: string, dates: DateFilter | undefined, limit = 5000, signal?: AbortSignal): Promise<{ rows: FetchedRecord[]; truncated: boolean; note?: string }> {
     const base = await PortalMover.fetchXmlFor(client, model, def, websiteId);
     const want = [base.primaryName, 'createdon', 'modifiedon'].filter(Boolean);
+    const owned = await PortalMover.ownedIds(client, model, def, websiteId, signal);
     const run = async (cols: string[]) => {
       const f = await PortalMover.fetchXmlFor(client, model, def, websiteId, dates, cols);
       const rows: FetchedRecord[] = [];
       let truncated = false;
       for await (const page of FetchXmlService.pages<Record<string, any>>(client, f.set, f.xml, { pageSize: 500, signal })) {
         for (const r of page) {
+          if (owned && !owned.has(normalizeGuid(String(r[f.primaryId])))) continue;
           if (rows.length >= limit) { truncated = true; break; }
           rows.push({ id: String(r[f.primaryId]).toLowerCase(), name: String(r[f.primaryName] ?? '(no name)'), createdon: f.createdCol ? r[f.createdCol] : undefined, modifiedon: f.modifiedCol ? r[f.modifiedCol] : undefined });
         }
@@ -287,8 +332,9 @@ export const PortalMover = {
    */
   async count(client: DataverseClient, model: PortalModel, def: MoverTableDef, websiteId: string, dates?: DateFilter): Promise<{ count: number; capped: boolean }> {
     const f = await PortalMover.fetchXmlFor(client, model, def, websiteId, dates);
-    const p = await FetchXmlService.page(client, f.set, withPaging(f.xml, 1, 5000));
-    return { count: p.rows.length, capped: p.more };
+    const p = await FetchXmlService.page<Record<string, any>>(client, f.set, withPaging(f.xml, 1, 5000));
+    const owned = await PortalMover.ownedIds(client, model, def, websiteId);
+    return { count: owned ? p.rows.filter((r) => owned.has(normalizeGuid(String(r[f.primaryId])))).length : p.rows.length, capped: p.more };
   },
 
   /** Build the Data Migrator plan for the chosen tables (the engine does the actual move). */
@@ -302,6 +348,7 @@ export const PortalMover = {
       const t = await createTableConfig(source, f.logicalName, ++i);
       tables.push({
         ...t,
+        lookupRules: portalLookupRules(model, t),
         filter: { mode: 'fetchxml', builder: { type: 'and', conditions: [] }, fetchXml: f.xml },
         operation: {
           ...t.operation,
@@ -326,6 +373,68 @@ export const PortalMover = {
     return {
       requiredParents: new Map(defs.filter((d) => d.via?.length).map((d) => [prefixed(model, d.suffix), prefixed(model, d.via![0].table)])),
       adoptHidden: model === 'mspp' ? (_t, missing) => PortalShellRepair.adopt(source, target, missing, { repair: options.fillEmpty, applyState: options.applyState, signal }) : undefined,
+    };
+  },
+
+  /** `mspp_` only: pages of the target that an earlier move stored wrongly and that block the pages being moved. Reads only. */
+  async pageRepair(source: DataverseClient, target: DataverseClient, model: PortalModel, websiteId: string, pageIds: string[]): Promise<PageRepair | null> {
+    if (model !== 'mspp' || !pageIds.length) return null;
+    const r = await PortalPageMover.assess(source, target, websiteId, new Set(pageIds.map((x) => normalizeGuid(x))));
+    return r.relink.length ? r : null;
+  },
+
+  /**
+   * Move the records of the plan. The Data Migrator engine writes every table except the web pages of an `mspp_` site,
+   * which PortalPageMover writes between the tables they need and the tables that need them.
+   */
+  async move(o: { plan: MigrationPlan; source: DataverseClient; target: DataverseClient; model: PortalModel; websiteId: string; defs: MoverTableDef[]; options: MoverOptions; controller: RunController; records?: RecordSource; events?: RunOptions['events']; scope?: MoveScope; repair?: PageRepair | null }): Promise<MigrationReport> {
+    const { source, target, model, controller } = o;
+    // Records of another site in the same environment are never moved, whatever the query returned.
+    const all = o.records ?? sourceRecords(source, async (t) => new Map((await MigrationMetadata.attributes(source, t.logicalName)).map((a) => [a.logicalName, a])));
+    const records: RecordSource = async function* (t, ctx) {
+      const def = o.defs.find((d) => prefixed(model, d.suffix) === t.logicalName);
+      const owned = def && (await PortalMover.ownedIds(source, model, def, o.websiteId, ctx.signal));
+      for await (const page of all(t, ctx)) yield owned ? page.filter((r) => owned.has(normalizeGuid(r.id))) : page;
+    };
+    const engine = (onlyTables?: string[]) => new MigrationEngine({ plan: o.plan, source, target, controller, records, events: o.events, onlyTables, ...PortalMover.engineOptions(source, target, model, o.defs, o.options, controller.signal) }).run();
+    const names = [...o.plan.tables].sort((a, b) => a.sequence - b.sequence).map((t) => t.logicalName);
+    const at = names.indexOf('mspp_webpage');
+    if (model !== 'mspp' || at < 0) return engine();
+
+    const started = Date.now();
+    const before = names.slice(0, at);
+    const after = names.slice(at + 1);
+    const parts: MigrationReport[] = [];
+    if (before.length) parts.push(await engine(before));
+    o.events?.onPhase?.('mspp_webpage: moving web pages, parents first…');
+    const def = MOVER_TABLES.find((d) => d.suffix === 'webpage')!;
+    const selected = new Set<string>();
+    let pages: Awaited<ReturnType<typeof PortalPageMover.move>> | null = null;
+    if (!controller.cancelled) {
+      const f = await PortalMover.fetchXmlFor(source, model, def, o.websiteId, o.scope?.dates);
+      const allowed = o.scope?.allowed?.get('webpage');
+      for await (const rows of FetchXmlService.pages<Record<string, any>>(source, f.set, f.xml, { pageSize: 500, signal: controller.signal })) {
+        for (const r of rows) { const id = normalizeGuid(String(r[f.primaryId])); if (!allowed || allowed.has(id)) selected.add(id); }
+      }
+      const bypass = o.options.bypassCustomLogic;
+      pages = await PortalPageMover.move(source, target, o.websiteId, selected, o.repair, {
+        existing: o.options.existing, applyState: o.options.applyState, fillEmpty: o.options.fillEmpty,
+        execution: bypass ? { bypassBusinessLogicExecution: { customSync: true, customAsync: true }, suppressCallbackRegistrationExpanderJob: true, concurrencyBehavior: 'default' } : undefined,
+      }, controller, (s) => o.events?.onTable?.(s));
+    }
+    if (after.length && !controller.cancelled) parts.push(await engine(after));
+    const links = pages?.moved.size && !controller.cancelled ? await PortalPageMover.missingLinks(source, target, pages.moved, controller.signal).catch((e): RecordLog[] => (controller.cancelled ? [] : [{ at: new Date().toISOString(), table: 'mspp_webpage', sourceId: '', name: 'Check of page links to forms, lists and web link sets', operation: 'table', status: 'failed', errorMessage: (e as Error).message }])) : [];
+
+    const first = before.length ? parts[0] : undefined;
+    const last = after.length ? parts[before.length ? 1 : 0] : undefined;
+    const relinks = parts.flatMap((p) => (p.relinkPass ? [p.relinkPass] : []));
+    return {
+      planName: o.plan.name, mode: o.plan.mode, dryRun: false, source: parts[0]?.source, target: parts[0]?.target,
+      startedAt: new Date(started).toISOString(), finishedAt: new Date().toISOString(), durationMs: Date.now() - started,
+      tables: [...(first?.tables ?? []), ...(pages ? [pages.summary] : []), ...(last?.tables ?? [])],
+      logs: [...(first?.logs ?? []), ...(pages?.logs ?? []), ...(last?.logs ?? []), ...links],
+      logTruncated: parts.some((p) => p.logTruncated) || undefined,
+      relinkPass: relinks.length ? relinks.reduce((a, b) => ({ attempted: a.attempted + b.attempted, succeeded: a.succeeded + b.succeeded, failed: a.failed + b.failed })) : undefined,
     };
   },
 
@@ -358,12 +467,14 @@ export const PortalMover = {
   },
 
   /**
-   * Copy the content of every web file of the website. Classic portals keep it in a note (annotation) on the web file;
-   * the enhanced model keeps it in the web file's file column. Files are moved one at a time (they can be large) and the
+   * Copy the content of every web file of the website. Classic portals keep it in a note (annotation) on the web file; an
+   * `mspp_` site keeps it in the file column of the component row with the same id (a note is used only when that is empty).
+   * A file without any content is reported, so a site without its styles and images never looks like a complete move. Files are moved one at a time (they can be large) and the
    * loop checks for cancel between files.
    */
   async copyFileContents(source: DataverseClient, target: DataverseClient, model: PortalModel, websiteId: string, controller: RunController, onProgress: (done: number, total: number, name: string) => void, scope: MoveScope = {}): Promise<{ copied: number; failed: RecordLog[]; storage: WebFileStorage }> {
-    const storage = await WebFileService.storage(source, model);
+    const column = model === 'mspp';
+    const storage: WebFileStorage = column ? 'filecolumn' : await WebFileService.storage(source, model);
     const ids = await PortalMover.webFileIds(source, model, websiteId, controller.signal, scope);
     const failed: RecordLog[] = [];
     let copied = 0;
@@ -373,11 +484,13 @@ export const PortalMover = {
       await controller.checkpoint();
       onProgress(done, ids.length, name);
       try {
-        const { items } = await WebFileService.items(source, model, id);
+        let items = column ? (await WebFileService.items(source, 'enhanced', id)).items : [];
+        if (!items.length) items = (await WebFileService.items(source, model, id)).items;
+        if (!items.length) failed.push({ ...failure(prefixed(model, 'webfile'), 'file', id, name, new Error('No content was found for this web file in the source.')), errorCode: 'NoFileContent' });
         for (const item of items) {
           const { base64 } = await WebFileService.readBase64(source, model, id, item);
-          if (storage === 'filecolumn') {
-            await RecordService.uploadFile(target, prefixed(model, 'webfile'), id, prefixed(model, 'filecontent'), item.filename, base64);
+          if (item.id === 'column') {
+            await RecordService.uploadFile(target, 'powerpagecomponent', id, 'filecontent', item.filename, base64);
           } else {
             await copyAnnotation(source, target, model, id, item.id, base64);
           }
@@ -396,6 +509,57 @@ export const PortalMover = {
   },
 
   // ---------------- many-to-many links ----------------
+
+  /**
+   * `mspp_` only: the web roles of table permissions and page access rules. Power Pages keeps them as a list of role ids in the
+   * content of the permission or rule; the relationship tables of the virtual tables show only a few of them. Roles are added,
+   * never removed, and the rest of the content stays as it is in the target.
+   */
+  async copyRoleLinks(source: DataverseClient, target: DataverseClient, suffix: string, ids: Map<string, string>, roles: Map<string, string>, controller: RunController): Promise<{ linked: number; alreadyLinked: number; failed: RecordLog[] }> {
+    const out = { linked: 0, alreadyLinked: 0, failed: [] as RecordLog[] };
+    const table = `mspp_${suffix}`;
+    const isKey = (k: string) => k === `${suffix}_webrole` || k.endsWith(`_${suffix}_webrole`);
+    const parse = (r: Record<string, any> | undefined): Record<string, any> => { const v = JSON.parse(r?.content || '{}'); return v && typeof v === 'object' ? v : {}; };
+    // Normally a list of ids; text separated by commas and objects with an id are read as well, and written back as a list of ids.
+    const idsIn = (v: unknown): string[] => (Array.isArray(v) ? v : typeof v === 'string' ? v.split(',') : []).map((x) => normalizeGuid(String(x && typeof x === 'object' ? x.id ?? x.powerpagecomponentid : x))).filter(Boolean);
+    const rolesOf = (c: Record<string, any>) => new Set(Object.entries(c).filter(([k]) => isKey(k)).flatMap(([, v]) => idsIn(v)));
+    const [from, to] = await Promise.all([componentsByIds(source, [...ids.keys()], controller.signal), componentsByIds(target, [...ids.keys()], controller.signal)]);
+    const wanted = new Map<string, { key: string; roles: string[] }>();
+    for (const [id, name] of ids) {
+      try {
+        const c = parse(from.get(id));
+        const list = [...rolesOf(c)];
+        if (list.length) wanted.set(id, { key: Object.keys(c).find((k) => isKey(k) && idsIn(c[k]).length)!, roles: list });
+      } catch (e) {
+        out.failed.push(failure(table, 'link', id, `Web roles of ${name}`, e));
+      }
+    }
+    const inTarget = await componentsByIds(target, [...new Set([...wanted.values()].flatMap((w) => w.roles))], controller.signal);
+    const list = [...wanted];
+    for (let i = 0; i < list.length && !controller.cancelled; i += 4) {
+      await controller.checkpoint();
+      await Promise.all(list.slice(i, i + 4).map(async ([id, w]) => {
+        const name = ids.get(id)!;
+        try {
+          for (const r of w.roles.filter((x) => !inTarget.has(x))) out.failed.push(failure(table, 'link', id, `${name} ↔ ${roles.get(r) ?? r}`, new Error(`The web role ${r} is not in the target.`), r));
+          const row = to.get(id);
+          if (!row) throw new Error('The record is not in the target.');
+          const content = parse(row);
+          const have = rolesOf(content);
+          const add = w.roles.filter((r) => inTarget.has(r) && !have.has(r));
+          if (add.length) {
+            const key = Object.keys(content).find(isKey) ?? w.key;
+            await target.request({ method: 'PATCH', path: `powerpagecomponents(${id})`, body: { content: JSON.stringify({ ...content, [key]: [...have, ...add] }) }, headers: { 'If-Match': row['@odata.etag'] ?? '*' }, operation: 'Link web roles', signal: controller.signal });
+          }
+          out.linked += add.length;
+          out.alreadyLinked += w.roles.filter((r) => have.has(r)).length;
+        } catch (e) {
+          if (!controller.cancelled) out.failed.push(failure(table, 'link', id, `Web roles of ${name}`, e));
+        }
+      }));
+    }
+    return out;
+  },
 
   /** Links between moved tables, e.g. web role ↔ table permission. Both ends keep their ids, so the link is re-created by id. */
   async copyAssociations(source: DataverseClient, target: DataverseClient, model: PortalModel, websiteId: string, defs: MoverTableDef[], controller: RunController, onProgress: (message: string) => void, scope: MoveScope = {}): Promise<{ linked: number; alreadyLinked: number; failed: RecordLog[]; relationships: number }> {
@@ -424,6 +588,15 @@ export const PortalMover = {
         stats.relationships++;
         onProgress(`Linking ${rel.SchemaName}…`);
         try {
+          const ends = [rel.Entity1LogicalName, rel.Entity2LogicalName];
+          const holder = model === 'mspp' && ends.includes('mspp_webrole') ? ['entitypermission', 'webpageaccesscontrolrule'].find((x) => ends.includes(`mspp_${x}`)) : undefined;
+          if (holder) {
+            const r = await PortalMover.copyRoleLinks(source, target, holder, await idsOf(holder), await idsOf('webrole'), controller);
+            stats.linked += r.linked;
+            stats.alreadyLinked += r.alreadyLinked;
+            stats.failed.push(...r.failed);
+            continue;
+          }
           const e1 = await MetadataService.getEntity(source, rel.Entity1LogicalName);
           const e2 = await MetadataService.getEntity(source, rel.Entity2LogicalName);
           const ids1 = await idsOf(rel.Entity1LogicalName.slice(model.length + 1));
