@@ -349,7 +349,7 @@ const SQL = 'SELECT name, address1_city, revenue, numberofemployees, primarycont
 /** `points[].at` is a page expression for the element (or list of elements) the numbered marker belongs to. */
 const scenes = [
   {
-    file: '01-console', title: 'Everything Dataverse. One powerful console.',
+    file: '01-console', title: 'Everything Power Platform. Built for everyone. Right inside your browser.',
     points: [
       { t: 'Find any tool fast', d: 'Search or browse by category. Each tool opens in its own tab.', at: `$vis('input[placeholder="Find a tool"]')[0]` },
       { t: 'Know where you are', d: 'The environment name, type and colour are always in view.', at: `$vis('select[aria-label="Active environment"]')[0]` },
@@ -505,7 +505,7 @@ const scenes = [
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const LOGO = '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect width="100" height="100" rx="20" fill="#1c1c1f"/><g fill="none" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"><path d="M26 30 48 50 26 70" stroke="#ededed"/><path d="M56 70h20" stroke="#4f9bf5"/></g></svg>';
 const CSS = `*{box-sizing:border-box;margin:0}body{background:#d9e7fb;color:#12151b;font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;overflow:hidden;position:relative}
-h1{font-weight:650;letter-spacing:-.015em}.brand{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600}.brand svg{width:30px;height:30px}
+h1{font-weight:650;letter-spacing:-.015em}.brand{white-space:nowrap;display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600}.brand svg{width:30px;height:30px}
 .point{display:flex;gap:12px}.num{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:13px;background:#1559b7;color:#fff;font-size:14px;font-weight:700}
 .point b{display:block;font-size:17px;line-height:26px}.point p{font-size:15px;line-height:20px;color:#36404f}
 .mark{position:absolute;border:2px solid #4f9bf5;border-radius:8px}.mark .num{position:absolute;box-shadow:0 0 0 2px #fff}
@@ -541,7 +541,7 @@ try {
         // The number sits on a top corner of the outline (left unless `right` is set), kept inside the frame.
         return `<div class="mark" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><span class="num" style="${b.right ? `right:${Math.max(-15, x + w - APP.w + 2)}px` : `left:${Math.max(-15, 2 - x)}px`};top:${Math.max(-15, 2 - y)}px">${i + 1}</span></div>`;
       };
-      await page(1280, 800, `<div style="position:absolute;left:40px;right:40px;top:24px;display:flex;justify-content:space-between;align-items:center"><h1 style="font-size:34px;line-height:42px">${esc(s.title)}</h1>${BRAND}</div>
+      await page(1280, 800, `<div style="position:absolute;left:40px;right:40px;top:24px;display:flex;justify-content:space-between;align-items:center"><h1 style="font-size:${s.title.length > 60 ? 27 : 34}px;line-height:42px;white-space:nowrap">${esc(s.title)}</h1>${BRAND}</div>
         <div style="position:absolute;left:40px;right:40px;top:88px;display:grid;grid-template-columns:repeat(3,1fr);gap:32px">${s.points.map(point).join('')}</div>
         <div class="shot" style="left:40px;top:190px;width:${APP.w}px;height:${APP.h}px;border-radius:10px 10px 0 0"><img src="data:image/png;base64,${shots[s.file]}">${marks.map(mark).join('')}</div>`);
       save(s.file, await capture());

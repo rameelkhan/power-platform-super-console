@@ -62,7 +62,7 @@ Developer & admin toolkit for Dataverse / Dynamics 365: impersonation, record in
 PPSC helps developers and administrators inspect, test and troubleshoot their own Microsoft Dataverse / Dynamics 365 environments from the browser, using the signed-in user's existing permissions.
 
 **Detailed description:**
-> Power Platform Super Console (PPSC) — Everything Dataverse. One Powerful Console.
+> Power Platform Super Console (PPSC) — Everything Power Platform. Built for everyone. Right inside your browser.
 >
 > A developer and administrator toolkit for Microsoft Dataverse, Dynamics 365 CE and model-driven Power Apps, with a rail and side panel next to your form and a full-page console.
 >

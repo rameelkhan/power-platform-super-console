@@ -1,6 +1,6 @@
 # Power Platform Super Console (PPSC)
 
-**Everything Dataverse. One Powerful Console.**
+**Everything Power Platform. Built for everyone. Right inside your browser.**
 
 PPSC is a Manifest V3 extension for Chromium browsers (Google Chrome, Microsoft Edge, Brave, Opera, Vivaldi) for Microsoft Power Platform, Dataverse and Dynamics 365 CE developers and administrators. It provides a **rail** and **side panel** next to the open form (or a toolbar popup) and a full-page **console** (the primary workspace) that share one service layer and one persistent state.
 
