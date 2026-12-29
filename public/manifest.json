@@ -3,7 +3,7 @@
   "name": "Power Platform Super Console (PPSC)",
   "short_name": "PPSC",
   "description": "Developer & admin toolkit for Dataverse / Dynamics 365: impersonation, record inspector, Web API playground and more.",
-  "version": "2026.12.28.1",
+  "version": "2026.12.29.1",
   "minimum_chrome_version": "116",
   "icons": {
     "16": "icons/icon16.png",
@@ -55,6 +55,7 @@
     "https://*.appsplatform.us/*",
     "https://login.microsoftonline.com/*"
   ],
+  "optional_host_permissions": ["https://*/*"],
   "sandbox": {
     "pages": ["sandbox.html"]
   },

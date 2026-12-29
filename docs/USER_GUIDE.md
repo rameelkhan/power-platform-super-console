@@ -1,6 +1,6 @@
 # Power Platform Super Console (PPSC): User Guide
 
-PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.28.1**. PPSC puts the tools you normally reach through several portals, the Web API and scripts in a rail and a side panel next to your form, and in one full workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
+PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.29.1**. PPSC puts the tools you normally reach through several portals, the Web API and scripts in a rail and a side panel next to your form, and in one full workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
 
 > **How to read this guide**
 > Part 1 gets you running in five minutes. Part 2 explains how the screens and safety features work. Part 3 is a tool-by-tool reference. Part 4 covers deployment tools (Site Transfer, Data Migrator) and connection strings. Part 5 is troubleshooting and FAQ.
@@ -479,11 +479,11 @@ Lists a table's Lookup, Customer and Owner columns with the tables each one refe
 - **delete** the column (typed confirmation);
 - **create** a new multi-table lookup, with a relationship name and delete behaviour per table.
 
-You can choose a solution (and its publisher prefix). Every change is checked before sending, published and verified afterwards.
+To create a lookup or add a table, choose a **solution** first: its publisher prefix starts every new name and cannot be edited; the rest of the name can. Every change is checked before sending, published and verified afterwards.
 
 **Add a table to a lookup**
 
-1. Choose the table and, if you want, a solution. Select the lookup (use *Only multi-table lookups* to narrow the list).
+1. Choose the table and a solution. Select the lookup (use *Only multi-table lookups* to narrow the list).
 2. **Add a table**: only valid targets are offered. Check the suggested relationship schema name and the delete behaviour (*Remove link* or *Restrict*).
 3. Confirm. PPSC re-reads the relationships before reporting success.
 
@@ -495,10 +495,12 @@ Customer, Owner, system and managed lookups are read-only, and the reason is sho
 Edit and compare labels across the languages provisioned in the environment.
 
 - **What it covers:** table display, plural and description; column display name and description; choice options; and form **tab, section, field and header labels** for forms you select.
+- **Form labels of all languages** are read with Dataverse's own *Export translations*, from the smallest unmanaged solution that contains the table. This can take a few minutes for a large solution; the message above the table names the solution. If the table is in no unmanaged solution, add it to one.
+- **Switch my display language if needed** (on by default): labels that are not in that export can only be read by switching your own display language for a few seconds per language; PPSC sets it back. Do not close PPSC or reload an app during that time. If a run is interrupted, your language is set back the next time you open the tool (after five minutes). The switch is not available during impersonation or in read-only mode.
 - **How:** choose a table, tick the forms, **Load labels**, then edit inline, filter to *only missing translations*, or compare two languages side by side.
 - **Auto-translate:** machine-translates for free. Scope: untranslated only, everything in the current filter, or rows you ticked. Engines: Chrome's on-device translator (private) or the MyMemory service (text is sent to a third party; you must tick consent). Results are **only added to your unsaved edits** for review.
 - **Import / Export CSV** for translators outside the system.
-- **Save:** *Preview & save* shows every change. Saving writes the labels, **publishes**, then **re-reads the published form to confirm each label**. If a label is not visible after the first publish, PPSC publishes everything once and checks again. Anything still unconfirmed is listed by name.
+- **Save:** *Preview & save* shows every change. Saving writes the labels (form labels with Dataverse's *Import translations*), **publishes**, then **reads them again to confirm each label**. If a label is not visible after the first publish, PPSC publishes everything once and checks again. Anything still unconfirmed is listed by name.
 - **If you do not see a translation in the app:** the language pack must be provisioned and the user's display language must be that language; then use **Clear Cookies & Cache** because open apps cache forms.
 
 **Typical round with a translator**
@@ -539,9 +541,10 @@ Each source is read when you open its tab; use **Load all remaining** before jud
 ### Table Icon Manager
 Gives custom tables their own icon in model-driven apps.
 
-1. Optionally choose a **Solution**; the icon and the tables are added to it, and its publisher prefix is used for the name.
+1. Optionally choose a **Solution**; the changed tables are added to it.
 2. Tick one or more tables (**Only without an icon** helps) and select **Choose icon**.
-3. Take an icon from the **gallery**, **upload an SVG**, or pick an **existing web resource**. For a new icon, check the web resource name.
+3. Take an icon from the **gallery**, **upload an SVG**, read one **from a URL**, or pick an **existing web resource**. For a new icon, select the **solution** in the same window. The web resource name is fixed: `<prefix>_/images/entity/<table name without its prefix>.svg`, for example `moj_/images/entity/penalty.svg` for `moj_penalty`. Several tables get one web resource each. You can add a **suffix**: type one, or select **Random** for six letters and digits, for example `penalty-A7P992.svg`. Use it when the table already has an icon under the plain name; existing web resources are never changed.
+   - **From URL**: enter the public `https://` address of the SVG file itself, not of a page that shows it. If the site does not let other sites read its files, choose **Allow and get icon**; the browser asks for access to that one site, and PPSC gives it back after the download.
 4. **Assign**, then confirm. PPSC changes the tables one by one, checks each, and publishes them. Reload the app to see the icon.
 
 **Remove icon** brings back the default icon; the web resource is not deleted. Standard tables cannot have their own icon, and tables locked by their publisher are marked.
@@ -890,7 +893,7 @@ Creates a **modern theme** (colours, font, logo, app header) for model-driven ap
 1. Start with **New**, open a theme by name, open the one **in use now**, or load an XML file.
 2. **Theme**: base colour, font, logo and tooltip. Dataverse builds an accessible palette around the base colour; tick **Use exactly this colour** to force it.
 3. **App header**: follow the theme or set your own colours; the contrast is checked against 4.5:1. **Palette**: override single shades. **XML**: copy or download.
-4. **Save** creates or updates the web resource and publishes it. **Save and apply** also makes it the theme of the **whole environment** or of **one app**.
+4. For a new theme, select a **Solution**. The web resource name starts with its publisher prefix, which cannot be edited; the rest can, for example `/themes/custom-theme.xml`. **Save** creates or updates the web resource and publishes it. **Save and apply** also makes it the theme of the **whole environment** or of **one app**.
 
 - The preview is approximate. Try a theme on one app first.
 - **Theme applied, but not confirmed** means Dataverse accepted the setting but still returned the old value. Select **Refresh** after a moment and check *In use now*.
@@ -945,9 +948,10 @@ Notes: custom API parameters come from the API's definition. For custom actions 
 ### Web API Playground ⚡
 A request builder for the Dataverse Web API.
 
-- **Request:** GET, POST, PATCH, PUT, DELETE; URL relative to the Web API root; query parameters, an OData builder (`$select`, `$filter`, `$expand`, `$orderby`, `$top`, `$count`), headers and a JSON or raw body. You can send one request as yourself while impersonating.
+- **Request:** GET, POST, PATCH, PUT, DELETE; URL relative to the Web API root; query parameters (always the same in the URL box and on **Params**), an OData builder (`$select`, `$filter`, `$expand`, `$orderby`, `$top`, `$count`), headers and a JSON, raw or file body. You can send one request as yourself while impersonating.
+- **Upload a document:** choose **PATCH**, enter the record and the logical name of the file or image column, for example `accounts(<record id>)/new_document`, set the body type to **file (upload)** and choose the file. PPSC adds the headers and sends large files, and files with Arabic names, in parts. The file is not saved with the request. *Upload document* in the examples is a starting point.
 - **Response:** status, time, size, identity and how the request travelled; tree, raw text, headers and error details; **Next page** for paged results. A `$metadata` explorer and an example library are included.
-- **Collections:** folders, request history, and variables such as `{{baseUrl}}` or `{{webapiurl}}`; secret variables are kept in memory only.
+- **Collections:** **Save to collection** asks for a name, a collection (or a new one) and a folder; **Save as** stores a copy. **New request** is in the ⋯ menu of a collection or folder. Each request is listed with its URL. There are also folders, request history, and variables such as `{{baseUrl}}` or `{{webapiurl}}`; secret variables are kept in memory only.
 - **Postman:** import v2.0 / v2.1 (imported requests never run by themselves) and export v2.1.
 
 DELETE always asks for confirmation; other writes do on Production.

@@ -102,3 +102,15 @@ New suite `portalClassicMove.test` (7 tests): parents first with their links in 
 
 ## Update 2026-12-28 (release 2026.12.28.1)
 All 58 test files, 737 tests passed (same 24 known Monaco "Errors"); lint without errors; `npm run package` built `release/ppsc-2026.12.28.1.zip` (264 files), and its content was compared with `dist/`. The built extension opened in a headless browser with sample data: console and Power Pages Site Transfer. Permissions and hosts are the same as in 2026.12.26.4.
+
+## Update 2026-12-29 (Playground collections and URLs, form labels per language, icons from a URL)
+All 60 test files, 753 tests passed (same 24 known Monaco "Errors"); lint without errors. New suites `formLanguages.test` and `playground.test`, and three more tests in `tableIcons.test`. Mocked responses: the form in the test returns and stores labels only in the user's display language, as Dataverse was reported to do. **Not yet run against a live environment**: switching the display language, saving a label of a column's own choice, and the browser's question for access to one site.
+
+## Update 2026-12-29, second round (form labels through Export / Import translations, file upload in the Playground, fixed icon names)
+All 61 test files, 766 tests passed (same 24 known Monaco "Errors"); lint without errors. New suite `translationFile.test`: reading labels of all languages from the translations file, saving through the import, confirming from a new export, and the fallback into the form. More tests in `playground.test` (upload in one request and in parts, Arabic file names) and `tableIcons.test` (names, one web resource per table, optional suffix, a name that is taken). Mocked responses, built from Microsoft's documentation. **Not yet run against a live environment**: the exact content of an exported translations file for form labels, the import, and an upload to a file column.
+
+## Update 2026-12-29, third round (publisher prefix only from the solution in Polymorphic Lookup Manager and Modern Theme Designer)
+All 61 test files, 768 tests passed (same 24 known Monaco "Errors"); lint without errors. `polymorphicLookups.test` and `modernTheme.test` now check that nothing can be created without a solution, that the prefix is fixed text, and that edited names follow a change of solution. On a busy computer a few screen tests can time out; run the parts with fewer workers (`--maxWorkers`). Mocked responses; **not yet run against a live environment**.
+
+## Update 2026-12-29 (release 2026.12.29.1)
+All 61 test files, 768 tests passed (same 24 known Monaco "Errors"); lint without errors; `npm run package` built `release/ppsc-2026.12.29.1.zip` (264 files; archive and manifest version checked). New in the manifest since 2026.12.28.1: the optional host permission `https://*/*`, not granted at installation (see [PERMISSIONS.md](PERMISSIONS.md)). Mocked responses only; not run against a live environment.
