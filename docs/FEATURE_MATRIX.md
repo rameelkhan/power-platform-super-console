@@ -15,7 +15,7 @@ Status legend
 | F6 | Shared state popup ⇄ console | Tested (mocked) | impersonation.test (cross-interface), shells.test | Pending |
 | B | **Impersonation Manager** (discovery, selection, verification, central injection, switch, stop, history, isolation, errors) | Tested (mocked) | impersonation.test (19), components.test (banner) | Pending |
 | 1 | Environment Variable Manager | Tested (mocked) | metadataServices.test | Pending |
-| 2 | Translation Manager | Tested (mocked) | metadataServices.test (form XML, CSV import validation, apply per API, publish); autoTranslate.test (scopes, dedupe, engines, consent) | Pending |
+| 2 | Translation Manager | Tested (mocked) | metadataServices.test (form XML, CSV import validation, apply per API, publish); translationFile.test (form labels through Export / Import translations, fallback); formLanguages.test (form labels per display language, restore, local/global choices); autoTranslate.test (scopes, dedupe, engines, consent) | Pending |
 | 3 | Audit History Renderer | Tested (mocked) | metadataServices.test (diff, changedata, RetrieveRecordChangeHistory) | Pending |
 | 4 | Audit Administration (supported ops only) | Tested (mocked) | metadataServices.test (DeleteRecordChangeHistory) | Pending |
 | 4a | **Auditing Manager** (table & column auditing, bulk, verify, publish) | Tested (mocked) | auditingManager.test (11), newToolsUi.test | Pending |
@@ -28,7 +28,7 @@ Status legend
 | 8 | Logical Name Explorer + context menu | Implemented | pageFunctions.test (form structure) | Pending |
 | 9a | Create / Update Record | Tested (mocked) | createRecordAndOrdering.test (create editability, payload, POST) | Pending |
 | 9 | Record Cloner | Tested (mocked) | metadataServices.test (classification, payload, nav binding) | Pending |
-| 10 | Web API Playground + collections + Postman | Tested (mocked) | utils.test (URL/vars/query/send), postman.test (8) | Pending |
+| 10 | Web API Playground + collections + Postman | Tested (mocked) | utils.test (URL/vars/query/send), postman.test (8), playground.test (URL and parameters, saving to collections, file upload) | Pending |
 | 11 | Copy ID | Implemented | shells.test (popup) | Pending |
 | 12 | Open List | Implemented | URL builder tests | Pending |
 | 13 | Open Record by ID | Implemented | URL builder + GUID tests | Pending |
@@ -54,7 +54,7 @@ Status legend
 | PB | Plugin Assembly Backup (DLL / ZIP with steps) | Tested (mocked) | pluginTools.test | Pending |
 | SM | Solution Component Mover (copy / move, verified) | Tested (mocked) | solutionMover.test | Pending |
 | DT | Document Template Manager (manage, back up, copy with type code repair) | Tested (mocked) | documentTemplates.test | Pending |
-| TI | Table Icon Manager (gallery, SVG file, web resource) | Tested (mocked) | tableIcons.test | Pending |
+| TI | Table Icon Manager (gallery, SVG file, URL, web resource) | Tested (mocked) | tableIcons.test | Pending |
 | MT | Modern Theme Designer (create, edit, apply to environment or app) | Tested (mocked) | modernTheme.test | Pending |
 | RP | Rail and side panel (state, toggles, tool hand-over, page following) | Tested (mocked); loads in headless Edge | railAndPanel.test | Pending |
 | QT | Quick Toggles, Debug Switches, recent and context tools | Tested (mocked) | railAndPanel.test | Pending |

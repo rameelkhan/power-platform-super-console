@@ -5,6 +5,8 @@ import { normalizeGuid } from '../utils/guid';
 import { parseCsvObjects, toCsv } from '../utils/csv';
 import { ChoiceService } from './ChoiceService';
 import { MetadataService } from './MetadataService';
+import { TranslationFileService, type TranslationFile } from './TranslationFileService';
+import { UiLanguageService, type LanguageSession } from './UiLanguageService';
 
 export type TranslationKind =
   | 'entity-display'
@@ -32,6 +34,8 @@ export interface TranslationItem {
   editable: boolean;
   reason?: string;
   formId?: string;
+  /** Tab, section and field labels: how Dataverse's translations file names this label. */
+  labelId?: string;
   optionTarget?: { attribute?: string; globalName?: string; value: number; kind: string };
 }
 
@@ -73,6 +77,7 @@ export function itemId(kind: TranslationKind, entity: string, key: string, formI
 const idKey = (v: string | null | undefined) => (v ?? '').replace(/[{}]/g, '').trim().toLowerCase();
 /** A tab / section / cell is addressed by its id, or by its name when the XML has no id. */
 const elementKey = (e: Element) => e.getAttribute('id') || e.getAttribute('name') || '';
+const labelIdOf = (e: Element) => idKey(e.getAttribute('labelid') || e.getAttribute('id')) || undefined;
 const isFormElement = (e: Element) => e.tagName === 'tab' || e.tagName === 'section' || e.tagName === 'cell';
 
 /** Extract tab / section / cell labels from a systemform formxml. */
@@ -96,12 +101,12 @@ export function parseFormXmlLabels(formXml: string, entity: string, formId: stri
   for (const tab of Array.from(doc.getElementsByTagName('tab'))) {
     const id = tab.getAttribute('id') || tab.getAttribute('name') || '';
     if (!id) continue;
-    items.push({ id: itemId('form-tab', entity, id, formId), kind: 'form-tab', entity, key: id, formId, context: `${formName} › tab ${tab.getAttribute('name') ?? id}`, labels: readLabels(tab), editable: true });
+    items.push({ id: itemId('form-tab', entity, id, formId), kind: 'form-tab', entity, key: id, formId, context: `${formName} › tab ${tab.getAttribute('name') ?? id}`, labels: readLabels(tab), editable: true, labelId: labelIdOf(tab) });
   }
   for (const sec of Array.from(doc.getElementsByTagName('section'))) {
     const id = sec.getAttribute('id') || sec.getAttribute('name') || '';
     if (!id) continue;
-    items.push({ id: itemId('form-section', entity, id, formId), kind: 'form-section', entity, key: id, formId, context: `${formName} › section ${sec.getAttribute('name') ?? id}`, labels: readLabels(sec), editable: true });
+    items.push({ id: itemId('form-section', entity, id, formId), kind: 'form-section', entity, key: id, formId, context: `${formName} › section ${sec.getAttribute('name') ?? id}`, labels: readLabels(sec), editable: true, labelId: labelIdOf(sec) });
   }
   for (const cell of Array.from(doc.getElementsByTagName('cell'))) {
     const id = cell.getAttribute('id') ?? '';
@@ -112,7 +117,7 @@ export function parseFormXmlLabels(formXml: string, entity: string, formId: stri
     const header = inHeader(cell);
     const kind: TranslationKind = header ? 'form-header' : 'form-field';
     const field = control.getAttribute('datafieldname') || control.getAttribute('id') || id;
-    items.push({ id: itemId(kind, entity, id, formId), kind, entity, key: id, formId, context: `${formName} › ${header ? 'header ' : ''}${field}`, labels, editable: true });
+    items.push({ id: itemId(kind, entity, id, formId), kind, entity, key: id, formId, context: `${formName} › ${header ? 'header ' : ''}${field}`, labels, editable: true, labelId: labelIdOf(cell) });
   }
   return items;
 }
@@ -173,6 +178,58 @@ export async function readFormNameLabels(client: DataverseClient, formId: string
   return out;
 }
 
+/** True when the XML carries several languages for one element, so the server returned all of them and not only the user's. */
+export function hasAllLanguages(formXml: string): boolean {
+  const doc = new DOMParser().parseFromString(formXml, 'text/xml');
+  return Array.from(doc.getElementsByTagName('labels')).some((l) => new Set(Array.from(l.getElementsByTagName('label')).map((x) => x.getAttribute('languagecode'))).size > 1);
+}
+
+type FormDef = { formxml: string; name: string; /** The published copy, when both were read. */ publishedXml?: string };
+
+/**
+ * Reads forms in several display languages. After each switch the answer is checked: when no label of that language
+ * is found anywhere, the server may still be using the previous language, so it waits and reads once more.
+ */
+async function readFormsPerLanguage(client: DataverseClient, session: LanguageSession, formIds: string[], languages: number[], opts: { published?: boolean; onLanguage?: (l: number) => void } = {}): Promise<Map<number, Map<string, FormDef>>> {
+  const out = new Map<number, Map<string, FormDef>>();
+  const readAll = async () => {
+    const forms = new Map<string, FormDef>();
+    for (const id of formIds) {
+      const f: FormDef = await readFormXml(client, id, { published: opts.published });
+      // The working copy is not always localized; the published one is.
+      if (!opts.published) f.publishedXml = (await readFormXml(client, id, { published: true }).catch(() => undefined))?.formxml;
+      forms.set(id, f);
+    }
+    return forms;
+  };
+  for (const l of languages) {
+    opts.onLanguage?.(l);
+    await session.use(l);
+    let forms = await readAll();
+    if (![...forms.values()].some((f) => new RegExp(`languagecode=["']${l}["']`).test(`${f.formxml}${f.publishedXml ?? ''}`))) {
+      await session.settle();
+      forms = await readAll();
+    }
+    out.set(l, forms);
+  }
+  return out;
+}
+
+/** Joins the items of one form read in several languages. Each reading is the authority for its own language. */
+export function mergeFormItems(first: TranslationItem[], perLanguage: { language: number; items: TranslationItem[] }[]): TranslationItem[] {
+  const byId = new Map(first.map((i) => [i.id, { ...i, labels: { ...i.labels } }]));
+  for (const { language, items } of perLanguage) {
+    for (const it of items) {
+      const cur = byId.get(it.id);
+      if (!cur) byId.set(it.id, it);
+      else {
+        for (const [l, text] of Object.entries(it.labels)) if (Number(l) === language || cur.labels[Number(l)] === undefined) cur.labels[Number(l)] = text;
+      }
+    }
+  }
+  return [...byId.values()];
+}
+
 export interface ApplyResult {
   ok: string[];
   failed: { context: string; error: string }[];
@@ -182,6 +239,10 @@ export interface ApplyResult {
   verified: number;
   /** Saved but not visible in the published definition. */
   unverified: { context: string; expected: string; actual?: string }[];
+  /** Why saved form labels could not be checked in their own language. */
+  notChecked?: string;
+  /** Something the user has to put right, such as a display language that could not be set back. */
+  warning?: string;
   /** The table publish did not make the labels visible, so everything was published (PublishAllXml). */
   republishedAll?: boolean;
 }
@@ -274,7 +335,7 @@ export function validateTranslationImport(csv: string, items: TranslationItem[],
 // ---------------- Service ----------------
 
 export const TranslationService = {
-  async loadEntity(client: DataverseClient, entity: string, opts: { includeChoices?: boolean; formIds?: string[] } = {}): Promise<TranslationItem[]> {
+  async loadEntity(client: DataverseClient, entity: string, opts: { includeChoices?: boolean; formIds?: string[]; languages?: number[]; baseLanguage?: number; switchLanguage?: boolean; onInfo?: (msg: string) => void; onProgress?: (msg: string) => void; onWarning?: (msg: string) => void } = {}): Promise<TranslationItem[]> {
     const items: TranslationItem[] = [];
     const ent = await client.get<any>(`EntityDefinitions(LogicalName=${odataString(entity)})?$select=LogicalName,DisplayName,DisplayCollectionName,Description`);
     items.push(
@@ -322,10 +383,51 @@ export const TranslationService = {
       }
     }
 
-    for (const formId of opts.formIds ?? []) {
-      const f = await readFormXml(client, formId);
-      const fid = normalizeGuid(formId);
-      items.push(...parseFormXmlLabels(f.formxml, entity, fid, f.name));
+    const forms = new Map<string, FormDef>();
+    for (const formId of opts.formIds ?? []) forms.set(normalizeGuid(formId), await readFormXml(client, formId));
+    const languages = opts.languages ?? [];
+    const parse = (fid: string, xml: string) => parseFormXmlLabels(xml, entity, fid, forms.get(fid)!.name);
+    const formItems = new Map([...forms].map(([fid, f]) => [fid, parse(fid, f.formxml)]));
+    if (forms.size && languages.length > 1) {
+      const base = opts.baseLanguage ?? languages[0];
+      const all = [...formItems.values()].flat();
+      const problems: string[] = [];
+      let file: TranslationFile | undefined;
+      try {
+        file = await TranslationFileService.open(client, entity, [...forms.keys()], all.flatMap((i) => i.labelId ?? []), opts.onProgress);
+      } catch (e) {
+        problems.push(`Export translations: ${(e as Error).message}`);
+      }
+      const without = file ? all.filter((i) => !i.labelId || !file!.sheet.has(i.labelId)).length : all.length;
+      let switched = false;
+      if (without && opts.switchLanguage !== false) {
+        try {
+          const r = await UiLanguageService.withLanguages(client, base, (s) => readFormsPerLanguage(client, s, [...forms.keys()], languages, { onLanguage: (l) => opts.onProgress?.(`Reading form labels in language ${l}…`) }));
+          switched = true;
+          if (r.restoreError) opts.onWarning?.(r.restoreError);
+          for (const [fid, first] of formItems) {
+            formItems.set(fid, mergeFormItems(first, [...r.value].flatMap(([language, m]) => {
+              const f = m.get(fid)!;
+              return [...(f.publishedXml ? [f.publishedXml] : []), f.formxml].map((xml) => ({ language, items: parse(fid, xml) }));
+            })));
+          }
+        } catch (e) {
+          problems.push(`Reading in each display language: ${(e as Error).message}`);
+        }
+      }
+      // The translations file is the authority for every language except the base one, where the form itself is.
+      if (file) {
+        for (const i of [...formItems.values()].flat()) {
+          for (const [l, text] of Object.entries(i.labelId ? file.sheet.labels(i.labelId) : {})) if (Number(l) !== base || i.labels[base] === undefined) i.labels[Number(l)] = text;
+        }
+        opts.onInfo?.(`Form labels of all languages were read from the translations of solution ${file.solution}.${without ? ` ${without} of ${all.length} labels are not in it${switched ? ' and were read in each display language' : ''}.` : ''}`);
+      }
+      if (!file && !switched) opts.onWarning?.(`Tab, section and field labels are shown in your own display language only. ${problems.join(' ')}`);
+      else if (problems.length) opts.onInfo?.(`Not every way to read the form labels worked. ${problems.join(' ')}`);
+    }
+
+    for (const [fid, f] of forms) {
+      items.push(...formItems.get(fid)!);
       try {
         items.unshift({ id: itemId('form-name', entity, fid, fid), kind: 'form-name', entity, key: fid, formId: fid, context: `${f.name} › form display name`, labels: await readFormNameLabels(client, fid, true), editable: true });
       } catch {
@@ -339,7 +441,8 @@ export const TranslationService = {
    * Persist a set of changes using the API appropriate to each label type,
    * then publish the affected table. Returns a per-item result list.
    */
-  async applyChanges(client: DataverseClient, changes: TranslationChange[], onProgress?: (msg: string) => void): Promise<ApplyResult> {
+  async applyChanges(client: DataverseClient, changes: TranslationChange[], onProgress?: (msg: string) => void, baseLanguage = 1033): Promise<ApplyResult> {
+    const warnings: string[] = [];
     const ok: string[] = [];
     const failed: { context: string; error: string }[] = [];
     const entities = new Set<string>();
@@ -361,17 +464,23 @@ export const TranslationService = {
       return cur;
     };
 
+    /** Tab, section and field labels, saved together below. */
+    const formGroups: { group: TranslationChange[]; save: (part: TranslationChange[]) => Promise<void> }[] = [];
     for (const [gk, group] of groups) {
       const first = group[0].item;
       const ctx = first.kind.startsWith('form-') ? `Form ${first.formId}` : first.context;
       try {
         onProgress?.(`Saving ${ctx}…`);
         if (gk.startsWith('form|')) {
-          // Base the edit on the working copy so unpublished customizations are never discarded.
-          const f = await readFormXml(client, first.formId!);
-          const xml = applyFormXmlLabels(f.formxml, group.map((c) => ({ elementId: c.item.key, languageCode: c.languageCode, label: c.after })));
-          await client.patch(`systemforms(${first.formId})`, { formxml: xml }, { operation: 'Update form labels' });
-          check(first.formId!, first.entity).xml.push(...group.map((c) => ({ elementId: c.item.key, languageCode: c.languageCode, label: c.after, context: c.item.context })));
+          const saveLabels = async (part: TranslationChange[]) => {
+            // Base the edit on the working copy so unpublished customizations are never discarded.
+            const f = await readFormXml(client, first.formId!);
+            const xml = applyFormXmlLabels(f.formxml, part.map((c) => ({ elementId: c.item.key, languageCode: c.languageCode, label: c.after })));
+            await client.patch(`systemforms(${first.formId})`, { formxml: xml }, { operation: 'Update form labels' });
+            check(first.formId!, first.entity).xml.push(...part.map((c) => ({ elementId: c.item.key, languageCode: c.languageCode, label: c.after, context: c.item.context })));
+          };
+          formGroups.push({ group, save: saveLabels });
+          continue;
         } else if (gk.startsWith('formname|')) {
           const current = await readFormNameLabels(client, first.formId!, true);
           const merged = { ...current };
@@ -402,9 +511,9 @@ export const TranslationService = {
           if (t.kind === 'State') {
             await client.action('UpdateStateValue', { EntityLogicalName: first.entity, AttributeLogicalName: t.attribute, Value: t.value, Label: { LocalizedLabels: labels }, MergeLabels: true });
           } else {
-            await ChoiceService.updateOptionLabel(client, t.globalName ? { globalName: t.globalName } : { entity: first.entity, attribute: t.attribute }, t.value, group.map((c) => ({ label: c.after, languageCode: c.languageCode })));
+            const changed = await ChoiceService.updateOptionLabel(client, { globalName: t.globalName, entity: first.entity, attribute: t.attribute }, t.value, group.map((c) => ({ label: c.after, languageCode: c.languageCode })));
+            if (changed) optionSets.add(changed);
           }
-          if (t.globalName) optionSets.add(t.globalName);
         }
         entities.add(first.entity);
         group.forEach((c) => ok.push(`${c.item.context} [${c.languageCode}]`));
@@ -412,6 +521,78 @@ export const TranslationService = {
         failed.push({ context: ctx, error: (e as Error).message });
       }
     }
+
+    /** Writes labels into the form XML. The server keeps only the ones in the user's display language, so it goes language by language. */
+    const saveInForms = async (changesToSave: Set<TranslationChange>, retry = false) => {
+      const savePart = async (g: (typeof formGroups)[number], part: TranslationChange[]) => {
+        const first = part[0].item;
+        try {
+          onProgress?.(`Saving Form ${first.formId}…`);
+          await g.save(part);
+          entities.add(first.entity);
+          if (!retry) part.forEach((c) => ok.push(`${c.item.context} [${c.languageCode}]`));
+        } catch (e) {
+          failed.push({ context: `Form ${first.formId} [${[...new Set(part.map((c) => c.languageCode))].join(', ')}]`, error: (e as Error).message });
+        }
+      };
+      const todo = new Set(changesToSave);
+      const partOf = (g: (typeof formGroups)[number], l?: number) => g.group.filter((c) => todo.has(c) && (l === undefined || c.languageCode === l));
+      for (const g of formGroups) {
+        const part = partOf(g);
+        if (!part.length) continue;
+        const current = await readFormXml(client, part[0].item.formId!).catch(() => null);
+        if (!current || !hasAllLanguages(current.formxml)) continue;
+        part.forEach((c) => todo.delete(c));
+        await savePart(g, part);
+      }
+      if (!todo.size) return;
+      try {
+        const r = await UiLanguageService.withLanguages(client, baseLanguage, async (session) => {
+          for (const l of new Set([...todo].map((c) => c.languageCode))) {
+            await session.use(l);
+            for (const g of formGroups) {
+              const part = partOf(g, l);
+              if (!part.length) continue;
+              part.forEach((c) => todo.delete(c));
+              await savePart(g, part);
+            }
+          }
+        });
+        if (r.restoreError) warnings.push(r.restoreError);
+      } catch {
+        // The language could not be switched: send the remaining labels in one go. The check below tells what is visible.
+        for (const g of formGroups) {
+          const part = partOf(g);
+          if (part.length) await savePart(g, part);
+        }
+      }
+    };
+
+    // Dataverse's own import of translations comes first. It cannot change the base language, clear a label, or add a
+    // label that is missing from the file; those are written into the form.
+    const inForms = new Set(formGroups.flatMap((g) => g.group));
+    const viaFile = new Set<TranslationChange>();
+    let file: TranslationFile | undefined;
+    for (const table of new Set([...inForms].map((c) => c.item.entity))) {
+      const mine = [...inForms].filter((c) => c.item.entity === table && c.item.labelId && c.languageCode !== baseLanguage && c.after.trim());
+      if (!mine.length) continue;
+      try {
+        file = await TranslationFileService.open(client, table, [...new Set(mine.map((c) => c.item.formId!))], mine.map((c) => c.item.labelId!), onProgress);
+        const set = mine.filter((c) => file!.sheet.set(c.item.labelId!, c.languageCode, c.after));
+        if (!set.length) continue;
+        onProgress?.(`Importing ${set.length} form label(s) into solution ${file.solution}…`);
+        await TranslationFileService.import(client, file);
+        entities.add(table);
+        for (const c of set) {
+          viaFile.add(c);
+          inForms.delete(c);
+          ok.push(`${c.item.context} [${c.languageCode}]`);
+        }
+      } catch {
+        /* these labels stay in inForms and are written into the form instead */
+      }
+    }
+    if (inForms.size) await saveInForms(inForms);
 
     let published = false;
     if (entities.size || optionSets.size) {
@@ -427,17 +608,22 @@ export const TranslationService = {
     }
 
     // Verify against the published definition; never report "published" on trust.
+    let notChecked: string | undefined;
     const verifyAll = async () => {
       let okCount = 0;
+      notChecked = undefined;
       const bad: ApplyResult['unverified'] = [];
+      const perLanguage: string[] = [];
       for (const [formId, chk] of formChecks) {
         onProgress?.(`Verifying form ${formId}…`);
         try {
           if (chk.xml.length) {
             const pub = await readFormXml(client, formId, { published: true });
             const r = verifyFormXmlLabels(pub.formxml, chk.xml);
-            okCount += r.verified;
-            bad.push(...r.unverified);
+            if (!r.unverified.length || hasAllLanguages(pub.formxml)) {
+              okCount += r.verified;
+              bad.push(...r.unverified);
+            } else perLanguage.push(formId);
           }
           if (chk.names.length) {
             const pubNames = await readFormNameLabels(client, formId, false);
@@ -450,11 +636,42 @@ export const TranslationService = {
           bad.push({ context: `Form ${formId}`, expected: 'readable published definition', actual: (e as Error).message });
         }
       }
+      if (perLanguage.length) {
+        const languages = [...new Set(perLanguage.flatMap((id) => formChecks.get(id)!.xml.map((x) => x.languageCode)))];
+        try {
+          const r = await UiLanguageService.withLanguages(client, baseLanguage, (s) => readFormsPerLanguage(client, s, perLanguage, languages, { published: true, onLanguage: (l) => onProgress?.(`Verifying the published labels in language ${l}…`) }));
+          if (r.restoreError) warnings.push(r.restoreError);
+          for (const [l, forms] of r.value) {
+            for (const [formId, f] of forms) {
+              const v = verifyFormXmlLabels(f.formxml, formChecks.get(formId)!.xml.filter((x) => x.languageCode === l));
+              okCount += v.verified;
+              bad.push(...v.unverified);
+            }
+          }
+        } catch (e) {
+          notChecked = (e as Error).message;
+        }
+      }
       return { okCount, bad };
     };
     let verified = 0;
     let unverified: ApplyResult['unverified'] = [];
     let republishedAll = false;
+    let fileProblem: string | undefined;
+    if (published && file && viaFile.size) {
+      onProgress?.('Checking the saved form labels…');
+      try {
+        const now = await TranslationFileService.reopen(client, file);
+        const missed = new Set([...viaFile].filter((c) => now.sheet.labels(c.item.labelId!)[c.languageCode] !== c.after));
+        verified += viaFile.size - missed.size;
+        if (missed.size) {
+          await saveInForms(missed, true);
+          await MetadataService.publish(client, { entities: [...entities] });
+        }
+      } catch (e) {
+        fileProblem = (e as Error).message;
+      }
+    }
     if (published) {
       let v = await verifyAll();
       // A table publish should include its forms. When the published copy still lacks the labels,
@@ -469,10 +686,10 @@ export const TranslationService = {
           failed.push({ context: 'Publish all customizations', error: (e as Error).message });
         }
       }
-      verified = v.okCount;
+      verified += v.okCount;
       unverified = v.bad;
     }
-    return { ok, failed, published, verified, unverified, republishedAll };
+    return { ok, failed, published, verified, unverified, republishedAll, notChecked: notChecked ?? fileProblem, warning: warnings.length ? [...new Set(warnings)].join(' ') : undefined };
   },
 };
 

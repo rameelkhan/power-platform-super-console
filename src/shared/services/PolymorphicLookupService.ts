@@ -71,6 +71,7 @@ export interface NewLookupDefinition {
 }
 
 const SCHEMA_RE = /^[A-Za-z][A-Za-z0-9_]{0,99}$/;
+export const validSchemaName = (name: string) => SCHEMA_RE.test(name);
 
 export function label(text: string, languageCode = 1033): Label & { '@odata.type': string } {
   return {
@@ -102,6 +103,7 @@ export function validateNewLookup(def: NewLookupDefinition, prefix: string, exis
   const issues: DefinitionIssue[] = [];
   const pre = `${prefix.toLowerCase()}_`;
   if (!def.table) issues.push({ field: 'table', message: 'Choose the table that gets the lookup column.' });
+  if (!prefix) return [...issues, { field: 'solution', message: 'Choose a solution in the toolbar: its publisher prefix starts all names.' }];
   if (!SCHEMA_RE.test(def.schemaName)) issues.push({ field: 'schemaName', message: 'Schema name: letters, digits and underscores, starting with a letter.' });
   else if (!def.schemaName.toLowerCase().startsWith(pre)) issues.push({ field: 'schemaName', message: `Schema name must start with the publisher prefix "${pre}".` });
   if (existing.attributes.includes(def.schemaName.toLowerCase())) issues.push({ field: 'schemaName', message: `A column ${def.schemaName.toLowerCase()} already exists on ${def.table}.` });
@@ -151,12 +153,12 @@ interface RawRelationship {
 }
 
 export const PolymorphicLookupService = {
-  /** Unmanaged, visible solutions with their publisher prefix. */
+  /** Unmanaged, visible solutions with their publisher prefix (empty when it cannot be read; never guessed). */
   async solutions(client: DataverseClient): Promise<SolutionInfo[]> {
     const r = await client.get<ODataCollection<{ uniquename: string; friendlyname: string; publisherid?: { customizationprefix?: string } }>>(
       'solutions?$select=uniquename,friendlyname&$expand=publisherid($select=customizationprefix)&$filter=ismanaged eq false and isvisible eq true&$orderby=friendlyname',
     );
-    return r.value.map((s) => ({ uniqueName: s.uniquename, friendlyName: s.friendlyname, prefix: s.publisherid?.customizationprefix ?? 'new' }));
+    return r.value.map((s) => ({ uniqueName: s.uniquename, friendlyName: s.friendlyname, prefix: s.publisherid?.customizationprefix ?? '' }));
   },
 
   /** Tables that can be referenced by a lookup on `table`. */

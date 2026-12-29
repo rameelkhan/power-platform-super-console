@@ -37,6 +37,7 @@
 | browsingData | Clear Cookies & Cache: removes site data for selected Dataverse origins only (and the global HTTP cache only on explicit request) |
 | Host: Dynamics domains | Content script + requests to orgs |
 | Host: login.microsoftonline.com | Token exchange for Entra sign-in only |
+| Optional host: `https://*/*` | Not granted at installation. Table Icon Manager, *From URL*: when a site blocks the download, the browser asks for access to that one site after a click; PPSC removes the access after the download |
 
 ## The rail
 The content script draws the rail in a closed shadow root on Dynamics 365 pages. While it is visible it asks the page (Client API) for the signed-in user, organization name and version, table and record ID, and the **names and labels** of unsaved fields. It never reads field values, sends nothing to a server and stores nothing except its own settings. Switched off or hidden, it reads nothing.

@@ -7,6 +7,7 @@ import { useActiveEnv, useAsync, useClient } from '../../hooks/useEnv';
 import {
   PolymorphicLookupService,
   suggestRelationshipName,
+  validSchemaName,
   validateNewLookup,
   type CascadeDelete,
   type LookupColumn,
@@ -15,7 +16,7 @@ import {
 import { MetadataService } from '../../../shared/services/MetadataService';
 import { labelText } from '../../../shared/utils/format';
 import { Badge, Button, Card, Checkbox, Field, Input, Select, Textarea } from '../../components/ui/primitives';
-import { EmptyState, ErrorState, LoadingState, LogicalNameBadge, Notice, PanelHeader, SearchInput } from '../../components/common';
+import { EmptyState, ErrorState, LoadingState, LogicalNameBadge, Notice, PanelHeader, PrefixedInput, SearchInput } from '../../components/common';
 import { EntityPicker } from '../../components/EnvironmentWidgets';
 import { DataTable } from '../../components/DataTable';
 import { useConfirm } from '../../components/Dialog';
@@ -51,7 +52,6 @@ export default function PolymorphicLookupManager({ params }: FeatureProps) {
   const [search, setSearch] = React.useState('');
   const [onlyPoly, setOnlyPoly] = React.useState(false);
   const [solution, setSolution] = React.useState('');
-  const [prefixOverride, setPrefixOverride] = React.useState('');
   const [publish, setPublish] = React.useState(true);
   const [busy, setBusy] = React.useState<string | null>(null);
 
@@ -65,7 +65,7 @@ export default function PolymorphicLookupManager({ params }: FeatureProps) {
 
   if (!client || !env) return <EmptyState title="No environment selected" />;
 
-  const prefix = (prefixOverride || solutions.data?.find((s) => s.uniqueName === solution)?.prefix || 'new').toLowerCase();
+  const prefix = (solutions.data?.find((s) => s.uniqueName === solution)?.prefix ?? '').toLowerCase();
   const labelOf = (n: string) => labelText(entities.data?.find((e) => e.LogicalName === n)?.DisplayName) || n;
   const targetOptions = (validTargets.data ?? []).map((n) => ({ name: n, label: labelOf(n) }));
   const current = panel?.kind === 'view' ? lookups.data?.find((l) => l.logicalName === panel.lookup) : undefined;
@@ -157,13 +157,12 @@ export default function PolymorphicLookupManager({ params }: FeatureProps) {
       />
       <div className="flex flex-wrap items-end gap-2 border-b border-border px-4 py-2">
         <Field label="Table" className="w-64"><EntityPicker value={table} onChange={setTable} /></Field>
-        <Field label="Solution (adds components, sets publisher prefix)" className="w-72">
-          <Select value={solution} onChange={(e) => setSolution(e.target.value)}>
-            <option value="">— none (default solution) —</option>
+        <Field label="Solution (gives new names their prefix)" error={solutions.error ? 'The solutions could not be read.' : undefined} className="w-72">
+          <Select value={solution} aria-label="Solution" onChange={(e) => setSolution(e.target.value)}>
+            <option value="">Choose a solution to create or add</option>
             {(solutions.data ?? []).map((s) => <option key={s.uniqueName} value={s.uniqueName}>{s.friendlyName} ({s.prefix}_)</option>)}
           </Select>
         </Field>
-        <Field label="Prefix" className="w-24"><Input value={prefixOverride} placeholder={prefix} onChange={(e) => setPrefixOverride(e.target.value.replace(/[^a-z0-9]/gi, '').toLowerCase())} /></Field>
         <Checkbox checked={publish} onChange={setPublish} label={<span className="text-xs">Publish after changes</span>} />
         {busy && <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground"><Loader2 className="size-3.5 animate-spin" /> {busy}</span>}
       </div>
@@ -300,14 +299,15 @@ function LookupDetail({ table, lookup, prefix, targetOptions, listId, busy, labe
   onSave: (p: { displayName: string; description: string; requiredLevel: string }) => void;
 }) {
   const [entity, setEntity] = React.useState('');
-  const [relName, setRelName] = React.useState('');
+  const [relRest, setRelRest] = React.useState('');
+  const relName = prefix && relRest ? `${prefix}_${relRest}` : '';
   const [relTouched, setRelTouched] = React.useState(false);
   const [del, setDel] = React.useState<CascadeDelete>('RemoveLink');
   const [editing, setEditing] = React.useState(false);
   const [form, setForm] = React.useState({ displayName: lookup.displayName, description: lookup.description, requiredLevel: lookup.requiredLevel });
   const taken = new Set(lookup.targets.map((t) => t.schemaName.toLowerCase()));
   React.useEffect(() => {
-    if (!relTouched) setRelName(entity ? suggestRelationshipName(prefix, table, entity, lookup.schemaName, taken) : '');
+    if (!relTouched) setRelRest(entity ? suggestRelationshipName(prefix, table, entity, lookup.schemaName, taken).slice(prefix.length + 1) : '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entity, prefix, relTouched]);
   const entityValid = targetOptions.some((o) => o.name === entity);
@@ -386,12 +386,12 @@ function LookupDetail({ table, lookup, prefix, targetOptions, listId, busy, labe
             <Field label="Referenced table" error={entity && !entityValid ? 'Not a valid target (or already referenced).' : undefined}>
               <TargetInput id={listId} value={entity} onChange={setEntity} options={targetOptions} />
             </Field>
-            <Field label="Relationship schema name"><Input className="font-mono" value={relName} onChange={(e) => { setRelTouched(true); setRelName(e.target.value.trim()); }} /></Field>
+            <Field label="Relationship schema name" error={!prefix ? 'Choose a solution in the toolbar to get the prefix.' : relName && !validSchemaName(relName) ? 'Use letters, digits and underscores.' : undefined}><PrefixedInput label="Relationship schema name" prefix={prefix} rest={relRest} onChange={(v) => { setRelTouched(true); setRelRest(v); }} /></Field>
             <Field label="When the referenced row is deleted">
               <Select value={del} onChange={(e) => setDel(e.target.value as CascadeDelete)}>{CASCADE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select>
             </Field>
             <Button
-              disabled={busy || !entityValid || !relName}
+              disabled={busy || !entityValid || !validSchemaName(relName)}
               onClick={async () => {
                 if (await onAdd({ entity, relationshipSchemaName: relName, cascadeDelete: del })) {
                   setEntity('');
@@ -422,38 +422,40 @@ function CreateLookupForm({ table, prefix, solution, targetOptions, existingAttr
   onCreate: (def: NewLookupDefinition) => void;
 }) {
   const [displayName, setDisplayName] = React.useState('');
-  const [schemaName, setSchemaName] = React.useState(`${prefix}_`);
+  // Names are kept without the prefix, so they follow the solution even after they were edited.
+  const [schemaRest, setSchemaRest] = React.useState('');
+  const schemaName = `${prefix}_${schemaRest}`;
   const [schemaTouched, setSchemaTouched] = React.useState(false);
   const [description, setDescription] = React.useState('');
   const [requiredLevel, setRequiredLevel] = React.useState<'None' | 'Recommended' | 'ApplicationRequired'>('None');
-  const [targets, setTargets] = React.useState<{ entity: string; relationshipSchemaName: string; cascadeDelete: CascadeDelete; touched?: boolean }[]>([]);
+  const [targets, setTargets] = React.useState<{ entity: string; rest: string; cascadeDelete: CascadeDelete; touched?: boolean }[]>([]);
   const [pick, setPick] = React.useState('');
   const pickId = React.useId();
 
   React.useEffect(() => {
-    if (!schemaTouched) setSchemaName(`${prefix}_${displayName.replace(/[^A-Za-z0-9]/g, '')}`);
-  }, [displayName, prefix, schemaTouched]);
+    if (!schemaTouched) setSchemaRest(displayName.replace(/[^A-Za-z0-9]/g, ''));
+  }, [displayName, schemaTouched]);
   React.useEffect(() => {
     setTargets((ts) => {
       const taken = new Set<string>();
       return ts.map((t) => {
         if (t.touched) {
-          taken.add(t.relationshipSchemaName.toLowerCase());
+          taken.add(`${prefix}_${t.rest}`.toLowerCase());
           return t;
         }
-        const name = suggestRelationshipName(prefix, table, t.entity, schemaName || 'lookup', taken);
+        const name = suggestRelationshipName(prefix, table, t.entity, schemaRest || 'lookup', taken);
         taken.add(name.toLowerCase());
-        return { ...t, relationshipSchemaName: name };
+        return { ...t, rest: name.slice(prefix.length + 1) };
       });
     });
-  }, [schemaName, prefix, table]);
+  }, [schemaRest, prefix, table]);
 
-  const def: NewLookupDefinition = { table, schemaName, displayName, description, requiredLevel, targets: targets.map(({ touched: _t, ...x }) => x), solution: solution || undefined };
+  const def: NewLookupDefinition = { table, schemaName, displayName, description, requiredLevel, targets: targets.map((t) => ({ entity: t.entity, relationshipSchemaName: `${prefix}_${t.rest}`, cascadeDelete: t.cascadeDelete })), solution: solution || undefined };
   const issues = validateNewLookup(def, prefix, { attributes: existingAttributes, relationships: [] });
   const add = () => {
     if (!targetOptions.some((o) => o.name === pick) || targets.some((t) => t.entity === pick)) return;
-    const taken = new Set(targets.map((t) => t.relationshipSchemaName.toLowerCase()));
-    setTargets([...targets, { entity: pick, relationshipSchemaName: suggestRelationshipName(prefix, table, pick, schemaName || 'lookup', taken), cascadeDelete: 'RemoveLink' }]);
+    const taken = new Set(targets.map((t) => `${prefix}_${t.rest}`.toLowerCase()));
+    setTargets([...targets, { entity: pick, rest: suggestRelationshipName(prefix, table, pick, schemaRest || 'lookup', taken).slice(prefix.length + 1), cascadeDelete: 'RemoveLink' }]);
     setPick('');
   };
 
@@ -462,7 +464,7 @@ function CreateLookupForm({ table, prefix, solution, targetOptions, existingAttr
       <h2 className="text-[15px] font-semibold">New multi-table lookup on <code className="text-violet">{table}</code></h2>
       <Card className="grid gap-2 p-3 md:grid-cols-2">
         <Field label="Display name"><Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} autoFocus /></Field>
-        <Field label="Schema name" hint={`Logical name: ${schemaName.toLowerCase()}`}><Input className="font-mono" value={schemaName} onChange={(e) => { setSchemaTouched(true); setSchemaName(e.target.value.trim()); }} /></Field>
+        <Field label="Schema name" hint={prefix ? `Logical name: ${schemaName.toLowerCase()}` : undefined}><PrefixedInput label="Schema name" prefix={prefix} rest={schemaRest} onChange={(v) => { setSchemaTouched(true); setSchemaRest(v); }} /></Field>
         <Field label="Required level">
           <Select value={requiredLevel} onChange={(e) => setRequiredLevel(e.target.value as typeof requiredLevel)}>
             <option value="None">Optional</option>
@@ -470,7 +472,7 @@ function CreateLookupForm({ table, prefix, solution, targetOptions, existingAttr
             <option value="ApplicationRequired">Business required</option>
           </Select>
         </Field>
-        <Field label="Solution">{solution ? <code className="text-xs">{solution}</code> : <span className="text-xs text-muted-foreground">Default solution (choose one in the toolbar to add the column to it)</span>}</Field>
+        <Field label="Solution">{solution ? <code className="text-xs">{solution}</code> : <span className="text-xs text-muted-foreground">Choose one in the toolbar: it receives the column and gives the prefix</span>}</Field>
         <Field label="Description" className="md:col-span-2"><Textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
       </Card>
       <Card className="space-y-2 p-3">
@@ -482,7 +484,7 @@ function CreateLookupForm({ table, prefix, solution, targetOptions, existingAttr
         {targets.map((t, i) => (
           <div key={t.entity} className="grid items-center gap-2 md:grid-cols-[180px_1fr_260px_auto]">
             <code className="font-mono text-xs text-violet">{t.entity}</code>
-            <Input className="h-7 font-mono text-xs" aria-label={`Relationship for ${t.entity}`} value={t.relationshipSchemaName} onChange={(e) => setTargets(targets.map((x, j) => (j === i ? { ...x, relationshipSchemaName: e.target.value.trim(), touched: true } : x)))} />
+            <PrefixedInput className="h-7 text-xs" label={`Relationship for ${t.entity}`} prefix={prefix} rest={t.rest} onChange={(rest) => setTargets(targets.map((x, j) => (j === i ? { ...x, rest, touched: true } : x)))} />
             <Select className="h-7 text-xs" aria-label={`Delete behaviour for ${t.entity}`} value={t.cascadeDelete} onChange={(e) => setTargets(targets.map((x, j) => (j === i ? { ...x, cascadeDelete: e.target.value as CascadeDelete } : x)))}>
               {CASCADE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </Select>

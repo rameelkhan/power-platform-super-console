@@ -9,7 +9,7 @@ import { PolymorphicLookupService } from '../../../shared/services/PolymorphicLo
 import { validResourceName } from '../../../shared/services/TableIconService';
 import { downloadText, readFileAsText } from '../../../shared/utils/browser';
 import { Badge, Button, Card, Checkbox, Field, Input, Select, Tabs, tabPanel } from '../../components/ui/primitives';
-import { CopyButton, EmptyState, ErrorState, Notice, PanelHeader } from '../../components/common';
+import { CopyButton, EmptyState, ErrorState, Notice, PanelHeader, PrefixedInput } from '../../components/common';
 import { useConfirm } from '../../components/Dialog';
 import { useAppStore } from '../../state/appStore';
 import { useAction, useActiveEnv, useAsync, useClient } from '../../hooks/useEnv';
@@ -42,7 +42,8 @@ function Designer({ env, client }: { env: DataverseEnvironment; client: Datavers
   const [savedXml, setSavedXml] = React.useState(() => themeXml(NEW_THEME));
   const [opened, setOpened] = React.useState<{ resource: WebResourceSummary; locked?: string } | null>(null);
   const [openName, setOpenName] = React.useState('');
-  const [name, setName] = React.useState('new_/themes/custom-theme.xml');
+  /** The part of a new web resource's name after the prefix, which always comes from the solution. */
+  const [rest, setRest] = React.useState('/themes/custom-theme.xml');
   const [displayName, setDisplayName] = React.useState('Custom theme');
   const [solution, setSolution] = React.useState('');
   const [scope, setScope] = React.useState('');
@@ -56,6 +57,8 @@ function Designer({ env, client }: { env: DataverseEnvironment; client: Datavers
   const resources = useAsync(() => ModernThemeService.xmlResources(client), [client]);
   const images = useAsync(() => ModernThemeService.images(client), [client]);
   const solutions = useAsync(() => PolymorphicLookupService.solutions(client), [client]);
+  const prefix = solutions.data?.find((s) => s.uniqueName === solution)?.prefix ?? '';
+  const name = prefix ? `${prefix}_${rest}` : '';
   const apps = useAsync(() => ModernThemeService.apps(client), [client]);
   const setting = useAsync(() => ModernThemeService.settingName(client).then((n) => ({ name: n })), [client]);
   const app = apps.data?.find((a) => a.id === scope);
@@ -142,14 +145,14 @@ function Designer({ env, client }: { env: DataverseEnvironment; client: Datavers
                 <Button variant="outline" disabled={busy || !openName.trim()} onClick={() => void open.run(openName.trim())}>Open</Button>
                 <Field label="Or from a file"><Input type="file" accept=".xml" aria-label="Theme file" className="w-56" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void fromFile.run(f); }} /></Field>
               </div>
+              <Field label="Solution" error={solutions.error ? 'The solutions could not be read.' : undefined}><Select value={solution} aria-label="Solution" onChange={(e) => setSolution(e.target.value)}><option value="">{opened ? 'Do not add to a solution' : 'Select a solution'}</option>{solutions.data?.map((s) => <option key={s.uniqueName} value={s.uniqueName}>{s.friendlyName} ({s.prefix}_)</option>)}</Select></Field>
               {opened ? <div className="text-[13px]">Editing <b>{opened.resource.name}</b> {dirty && <Badge variant="warning">Not saved</Badge>}</div> : (
                 <div className="grid gap-2 sm:grid-cols-2">
-                  <Field label="Name of the new web resource" error={validResourceName(name) ? undefined : 'Start with a publisher prefix, for example new_/themes/green.xml'}><Input value={name} aria-label="Web resource name" onChange={(e) => setName(e.target.value)} /></Field>
+                  <Field label="Name of the new web resource" error={!prefix ? 'Choose a solution to get the prefix.' : validResourceName(name) ? undefined : 'Use letters, digits, _ . / and -, for example /themes/green.xml'}><PrefixedInput label="Web resource name" prefix={prefix} rest={rest} onChange={setRest} /></Field>
                   <Field label="Display name"><Input value={displayName} aria-label="Display name" onChange={(e) => setDisplayName(e.target.value)} /></Field>
                 </div>
               )}
               {opened?.locked && <Notice tone="warning">{opened.locked} You can apply it unchanged, or save a copy: <Button size="xs" variant="link" onClick={() => setOpened(null)}>use as a new theme</Button></Notice>}
-              <Field label="Solution"><Select value={solution} aria-label="Solution" onChange={(e) => { const s = solutions.data?.find((x) => x.uniqueName === e.target.value); setSolution(e.target.value); if (s && !opened) setName((n) => n.replace(/^[A-Za-z0-9]+_/, `${s.prefix}_`)); }}><option value="">Do not add to a solution</option>{solutions.data?.map((s) => <option key={s.uniqueName} value={s.uniqueName}>{s.friendlyName} ({s.prefix}_)</option>)}</Select></Field>
             </Card>
 
             <Card className="p-3">

@@ -3,8 +3,8 @@ import { ImageOff, RefreshCw, Shapes } from 'lucide-react';
 import type { FeatureProps } from '../types';
 import type { DataverseClient } from '../../../shared/dataverse/DataverseClient';
 import type { DataverseEnvironment } from '../../../shared/types/environment';
-import { TableIconService, cleanSvg, svgDataUrl, validResourceName, type AssignResult, type IconTable, type SvgResource } from '../../../shared/services/TableIconService';
-import { PolymorphicLookupService } from '../../../shared/services/PolymorphicLookupService';
+import { SiteAccessError, TableIconService, cleanSvg, fetchSvg, iconResourceName, randomSuffix, svgDataUrl, validSuffix, type AssignResult, type IconTable, type SvgResource } from '../../../shared/services/TableIconService';
+import { PolymorphicLookupService, type SolutionInfo } from '../../../shared/services/PolymorphicLookupService';
 import { readFileAsText } from '../../../shared/utils/browser';
 import { Badge, Button, Checkbox, Field, Input, Select, Tabs } from '../../components/ui/primitives';
 import { EmptyState, ErrorState, LoadingState, Notice, PanelHeader, SearchInput } from '../../components/common';
@@ -54,11 +54,13 @@ function Manager({ env, client }: { env: DataverseEnvironment; client: Dataverse
     setSelected(new Set([...[...selected].filter((n) => !visible.has(n)), ...[...next].filter((n) => !locked.has(n))]));
   };
 
-  const assign = useAction(async (getIcon: (() => Promise<SvgResource>) | null, label: string) => {
+  const assign = useAction(async (icon: SvgResource | NewIcon | null) => {
+    const isNew = !!icon && 'svg' in icon;
+    const names = isNew ? chosen.map((t) => iconResourceName(icon.prefix, t.logicalName, icon.suffix)) : [];
     const replaced = chosen.filter((t) => t.icon).length;
     const ok = await confirm({
-      title: getIcon ? `Assign the icon to ${chosen.length} table(s)?` : `Remove the icon of ${chosen.length} table(s)?`, confirmLabel: getIcon ? 'Assign and publish' : 'Remove and publish',
-      message: <>{env.name}: {chosen.slice(0, 8).map((t) => t.displayName).join(', ')}{chosen.length > 8 ? ` and ${chosen.length - 8} more` : ''}.{getIcon ? <> New icon: <b>{label}</b>.</> : null}{replaced ? ` ${replaced} of them have an icon now; that web resource is not deleted.` : ''} The tables are published, including other unpublished changes made to them.</>,
+      title: icon ? `Assign the icon to ${chosen.length} table(s)?` : `Remove the icon of ${chosen.length} table(s)?`, confirmLabel: icon ? 'Assign and publish' : 'Remove and publish',
+      message: <>{env.name}: {chosen.slice(0, 8).map((t) => t.displayName).join(', ')}{chosen.length > 8 ? ` and ${chosen.length - 8} more` : ''}.{isNew ? <> Web resources: <b className="break-all">{names.slice(0, 8).join(', ')}{names.length > 8 ? ` and ${names.length - 8} more` : ''}</b>.</> : icon ? <> New icon: <b>{icon.name}</b>.</> : null}{replaced ? ` ${replaced} of them have an icon now; those web resources are not deleted.` : ''} The tables are published, including other unpublished changes made to them.</>,
     });
     if (!ok) return;
     setPicking(false);
@@ -67,9 +69,11 @@ function Manager({ env, client }: { env: DataverseEnvironment; client: Dataverse
     setOutcome(null);
     try {
       setProgress('Preparing the icon…');
-      const icon = getIcon ? await getIcon() : null;
-      setOutcome(await TableIconService.assign(client, chosen, icon, { solution: solution || undefined, signal: mine.signal, onItem: (n, name) => setProgress(`${n + 1} of ${chosen.length}: ${name}`) }));
-      setSelected(new Set());
+      const source = isNew ? (t: IconTable) => TableIconService.createResource(client, { name: names[chosen.indexOf(t)], displayName: `Icon ${t.displayName}`, svg: icon.svg, solution: solution || undefined }) : icon;
+      const out = await TableIconService.assign(client, chosen, source, { solution: solution || undefined, signal: mine.signal, onItem: (n, name) => setProgress(`${n + 1} of ${chosen.length}: ${name}`) });
+      setOutcome(out);
+      // Tables that failed stay selected, for another try, for example with a suffix.
+      setSelected(new Set(out.results.filter((r) => !r.ok).map((r) => r.table.logicalName)));
       tables.reload();
     } finally { setProgress(''); }
   }, 'The icon was not assigned');
@@ -89,7 +93,7 @@ function Manager({ env, client }: { env: DataverseEnvironment; client: Dataverse
         actions={<>
           <Button size="sm" variant="outline" disabled={tables.loading || assign.busy} onClick={tables.reload}><RefreshCw /> Refresh</Button>
           {progress ? <Button size="sm" variant="outline" onClick={() => abort.current?.abort()}>Cancel</Button> : <>
-            <Button size="sm" variant="outline" disabled={assign.busy || !chosen.some((t) => t.icon)} onClick={() => void assign.run(null, '')}>Remove icon</Button>
+            <Button size="sm" variant="outline" disabled={assign.busy || !chosen.some((t) => t.icon)} onClick={() => void assign.run(null)}>Remove icon</Button>
             <Button size="sm" disabled={assign.busy || !chosen.length} onClick={() => setPicking(true)}>Choose icon ({chosen.length})</Button>
           </>}
         </>} />
@@ -106,19 +110,26 @@ function Manager({ env, client }: { env: DataverseEnvironment; client: Dataverse
       <div className="min-h-0 flex-1 overflow-auto">
         {tables.error ? <ErrorState error={tables.error} onRetry={tables.reload} /> : !tables.data ? <LoadingState label="Reading tables…" /> : <DataTable rows={rows} columns={columns} rowKey={(t) => t.logicalName} selectable selected={selected} onSelectedChange={select} className="h-full" empty={<EmptyState title="No tables" message="Nothing matches the search and filters." />} />}
       </div>
-      {picking && <IconPicker client={client} solution={solution} prefix={solutions.data?.find((s) => s.uniqueName === solution)?.prefix ?? 'new'} suggestion={chosen.length === 1 ? chosen[0].logicalName : ''} busy={assign.busy} onClose={() => setPicking(false)} onPick={(get, label) => void assign.run(get, label)} />}
+      {picking && <IconPicker client={client} solution={solution} solutions={solutions.data} solutionsError={solutions.error} onSolution={setSolution} tables={chosen} busy={assign.busy} onClose={() => setPicking(false)} onPick={(icon) => void assign.run(icon)} />}
       {dialog}
     </div>
   );
 }
 
-type Source = 'gallery' | 'file' | 'existing';
+/** A picture that becomes one web resource per table. */
+interface NewIcon { svg: string; prefix: string; suffix: string }
 
-function IconPicker({ client, solution, prefix, suggestion, busy, onClose, onPick }: { client: DataverseClient; solution: string; prefix: string; suggestion: string; busy: boolean; onClose: () => void; onPick: (get: () => Promise<SvgResource>, label: string) => void }) {
+type Source = 'gallery' | 'file' | 'url' | 'existing';
+
+function IconPicker({ client, solution, solutions, solutionsError, onSolution, tables, busy, onClose, onPick }: { client: DataverseClient; solution: string; solutions: SolutionInfo[] | null | undefined; solutionsError: unknown; onSolution: (uniqueName: string) => void; tables: IconTable[]; busy: boolean; onClose: () => void; onPick: (icon: SvgResource | NewIcon) => void }) {
   const [source, setSource] = React.useState<Source>('gallery');
   const [search, setSearch] = React.useState('');
   const [svg, setSvg] = React.useState('');
-  const [name, setName] = React.useState('');
+  const [address, setAddress] = React.useState('');
+  const [blocked, setBlocked] = React.useState<SiteAccessError | null>(null);
+  const prefix = solutions?.find((s) => s.uniqueName === solution)?.prefix ?? '';
+  const [suffix, setSuffix] = React.useState('');
+  const names = tables.map((t) => iconResourceName(prefix || '…', t.logicalName, suffix));
   const [picked, setPicked] = React.useState('');
   const [existing, setExisting] = React.useState<SvgResource | null>(null);
   const [limit, setLimit] = React.useState(PAGE);
@@ -141,18 +152,41 @@ function IconPicker({ client, solution, prefix, suggestion, busy, onClose, onPic
 
   const use = (raw: string, label: string) => {
     setSvg(cleanSvg(raw)); setPicked(label);
-    setName(`${prefix}_/icons/${(suggestion || label).replace(/[^A-Za-z0-9_-]+/g, '-')}.svg`);
   };
   const file = useAction(async (f?: File) => { setSvg(''); setPicked(''); if (f) use(await readFileAsText(f), f.name.replace(/\.svg$/i, '')); }, 'The file cannot be used');
-  const change = (s: Source) => { setSource(s); setSvg(''); setPicked(''); setExisting(null); setSearch(''); };
-  const ready = source === 'existing' ? !!existing : !!svg && validResourceName(name);
+  const download = useAction(async (site?: string) => {
+    setSvg(''); setPicked(''); setBlocked(null);
+    // Asked for this one site, from the click, and given back as soon as the file is read.
+    const origins = site ? [`${site}/*`] : [];
+    if (site && !(await chrome.permissions.request({ origins }))) throw new Error('Access to the site was not allowed. Download the file and use “Upload SVG” instead.');
+    try {
+      const f = await fetchSvg(address);
+      use(f.text, f.name);
+    } catch (e) {
+      if (!(e instanceof SiteAccessError)) throw e;
+      if (site) throw new Error('The file could not be read. Check the address, or download the file and use “Upload SVG”.');
+      setBlocked(e);
+    } finally {
+      if (site) await chrome.permissions.remove({ origins }).catch(() => false);
+    }
+  }, 'The address cannot be used');
+  const change = (s: Source) => { setBlocked(null); setSource(s); setSvg(''); setPicked(''); setExisting(null); setSearch(''); };
+  const ready = source === 'existing' ? !!existing : !!svg && !!prefix && validSuffix(suffix);
   const tile = (on: boolean) => cn('flex flex-col items-center gap-1 rounded-md border p-2 text-[12px] hover:bg-secondary', on ? 'border-primary bg-primary/10' : 'border-border');
 
   return (
-    <Dialog open wide onOpenChange={(v) => { if (!v && !busy) onClose(); }} title="Choose an icon" footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={!ready || busy} onClick={() => (source === 'existing' ? onPick(async () => existing!, existing!.name) : onPick(() => TableIconService.createResource(client, { name, displayName: `Icon ${picked}`, svg, solution: solution || undefined }), name))}>Assign</Button></>}>
+    <Dialog open wide onOpenChange={(v) => { if (!v && !busy) onClose(); }} title="Choose an icon" footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={!ready || busy} onClick={() => (source === 'existing' ? onPick(existing!) : onPick({ svg, prefix, suffix }))}>Assign</Button></>}>
       <div className="space-y-3">
-        <Tabs value={source} onChange={change} items={[{ value: 'gallery', label: 'Icon gallery' }, { value: 'file', label: 'Upload SVG' }, { value: 'existing', label: 'Existing web resource' }]} />
-        {source === 'file' ? <Field label="SVG file"><Input type="file" accept=".svg,image/svg+xml" aria-label="SVG file" onChange={(e) => void file.run(e.target.files?.[0])} /></Field> : <SearchInput value={search} onChange={(v) => { setSearch(v); setLimit(PAGE); }} placeholder="Search icons…" />}
+        <Tabs value={source} onChange={change} items={[{ value: 'gallery', label: 'Icon gallery' }, { value: 'file', label: 'Upload SVG' }, { value: 'url', label: 'From URL' }, { value: 'existing', label: 'Existing web resource' }]} />
+        {source === 'file' ? <Field label="SVG file"><Input type="file" accept=".svg,image/svg+xml" aria-label="SVG file" onChange={(e) => void file.run(e.target.files?.[0])} /></Field> : source === 'url' ? (
+          <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); void download.run(); }}>
+            <div className="flex items-end gap-2">
+              <Field className="flex-1" label="Public address of the SVG file"><Input value={address} aria-label="SVG address" placeholder="https://example.com/icons/case.svg" onChange={(e) => { setAddress(e.target.value); setSvg(''); setPicked(''); setBlocked(null); }} /></Field>
+              <Button type="submit" variant="outline" disabled={!address.trim() || download.busy}>{download.busy ? 'Reading…' : 'Get icon'}</Button>
+            </div>
+            {blocked && <Notice tone="warning" title={blocked.message}>PPSC can read the file if you allow access to this one site. The access is removed again after the download. <Button type="button" size="xs" variant="outline" className="ml-1" onClick={() => void download.run(blocked.origin)}>Allow and get icon</Button></Notice>}
+          </form>
+        ) : <SearchInput value={search} onChange={(v) => { setSearch(v); setLimit(PAGE); }} placeholder="Search icons…" />}
         {source === 'gallery' && (
           <div className="grid max-h-72 grid-cols-[repeat(auto-fill,minmax(88px,1fr))] gap-2 overflow-auto">
             {Object.entries(GALLERY).filter(([k]) => k.includes(text)).map(([key, Icon]) => (
@@ -172,10 +206,30 @@ function IconPicker({ client, solution, prefix, suggestion, busy, onClose, onPic
             {found.length > limit && <div className="p-2 text-center"><Button size="xs" variant="outline" onClick={() => setLimit((l) => l + PAGE)}>Show more ({found.length - limit})</Button></div>}
           </div>
         ))}
-        {source !== 'existing' && svg && (
-          <div className="flex items-end gap-3">
-            <Picture src={svgDataUrl(svg)} className="size-12" />
-            <Field className="flex-1" label="Name of the new web resource" error={validResourceName(name) ? undefined : 'Start with a publisher prefix, for example new_/icons/case.svg'}><Input value={name} aria-label="Web resource name" onChange={(e) => setName(e.target.value)} /></Field>
+        {source !== 'existing' && (
+          <div className="space-y-3 border-t border-border pt-3">
+            {!!solutionsError && <Notice tone="danger">The solutions could not be read, so no new web resource can be created.</Notice>}
+            <Field label="Solution" hint="The icon is added to this solution and named with its publisher's prefix.">
+              <Select value={solution} disabled={!solutions} aria-label="Solution for the icon" onChange={(e) => onSolution(e.target.value)}>
+                <option value="">Select a solution…</option>
+                {solutions?.map((s) => <option key={s.uniqueName} value={s.uniqueName}>{s.friendlyName} ({s.prefix}_)</option>)}
+              </Select>
+            </Field>
+            {svg && (
+              <div className="flex items-end gap-3">
+                <Picture src={svgDataUrl(svg)} className="size-12" />
+                <div className="min-w-0 flex-1 text-xs">
+                  <div className="font-medium">{names.length === 1 ? 'Web resource name' : `Web resource names (${names.length}, one per table)`}</div>
+                  <div className="max-h-24 overflow-auto font-mono text-muted-foreground" data-testid="icon-names">{names.map((n) => <div key={n} className="break-all">{n}</div>)}</div>
+                  {!prefix && <div className="text-destructive">Select a solution to get the prefix.</div>}
+                  <div className="mt-1 flex items-center gap-1">
+                    <Input className="h-7 w-40" aria-label="Name suffix" placeholder="Suffix (optional)" value={suffix} onChange={(e) => setSuffix(e.target.value.trim().replace(/^-+/, ''))} />
+                    <Button size="xs" variant="outline" title="Six random letters and digits" onClick={() => setSuffix(randomSuffix())}>Random</Button>
+                  </div>
+                  {!validSuffix(suffix) && <div className="text-destructive">Use up to 40 letters, digits, - and _.</div>}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

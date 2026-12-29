@@ -6,6 +6,7 @@ import { useAsync, useClient } from '../../hooks/useEnv';
 import { MetadataService } from '../../../shared/services/MetadataService';
 import { KIND_LABELS, TranslationService, exportTranslationsCsv, validateTranslationImport, type TranslationChange, type TranslationItem, type TranslationKind, type ApplyResult } from '../../../shared/services/TranslationService';
 import { ExportService, ImportService } from '../../../shared/services/ExportService';
+import { UiLanguageService } from '../../../shared/services/UiLanguageService';
 import { languageName } from '../../../shared/utils/format';
 import { Badge, Button, Card, Checkbox, Input, Select } from '../../components/ui/primitives';
 import { EmptyState, ErrorState, LoadingState, Notice, PanelHeader, SearchInput } from '../../components/common';
@@ -27,6 +28,9 @@ export default function TranslationManager(_: FeatureProps) {
   const notifyError = useAppStore((s) => s.notifyError);
   const [entity, setEntity] = React.useState('');
   const [formIds, setFormIds] = React.useState<Set<string>>(new Set());
+  const [switchLanguage, setSwitchLanguage] = React.useState(true);
+  const [info, setInfo] = React.useState('');
+  const [warning, setWarning] = React.useState('');
   const [includeChoices, setIncludeChoices] = React.useState(true);
   const [items, setItems] = React.useState<TranslationItem[] | null>(null);
   const [loading, setLoading] = React.useState(false);
@@ -49,6 +53,11 @@ export default function TranslationManager(_: FeatureProps) {
   const langs = useAsync(client ? () => MetadataService.languages(client) : null, [client]);
   const forms = useAsync(client && entity ? () => MetadataService.getForms(client, entity) : null, [client, entity]);
 
+  React.useEffect(() => {
+    if (!client) return;
+    UiLanguageService.recover(client).then((done) => { if (done) notify({ tone: 'info', title: 'Your display language was set back', message: 'An earlier Translation Manager run was interrupted while it read form labels.' }); }).catch((e) => notifyError('Your display language could not be set back', e));
+  }, [client, notify, notifyError]);
+
   const valueOf = React.useCallback((it: TranslationItem, l: number) => pending[it.id]?.[l] ?? it.labels[l] ?? '', [pending]);
 
   if (!client) return <EmptyState title="No environment selected" />;
@@ -62,12 +71,15 @@ export default function TranslationManager(_: FeatureProps) {
     setPending({});
     setAutoCells(new Set());
     setSelected(new Set());
+    setWarning('');
+    setInfo('');
     if (!keepResult) setResult(null);
     try {
-      setItems(await TranslationService.loadEntity(client, entity, { includeChoices, formIds: Array.from(formIds) }));
+      setItems(await TranslationService.loadEntity(client, entity, { includeChoices, formIds: Array.from(formIds), languages: allLangs, baseLanguage: base, switchLanguage, onInfo: (m) => setInfo((x) => (x ? `${x} ${m}` : m)), onProgress: setProgress, onWarning: (m) => setWarning((w) => (w ? `${w} ${m}` : m)) }));
     } catch (e) {
       setError(e);
     } finally {
+      setProgress('');
       setLoading(false);
     }
   };
@@ -145,11 +157,11 @@ export default function TranslationManager(_: FeatureProps) {
     setApplying(true);
     setResult(null);
     try {
-      const r = await TranslationService.applyChanges(client, changes, setProgress);
+      const r = await TranslationService.applyChanges(client, changes, setProgress, base);
       setResult(r);
       setPreview(null);
-      const clean = !r.failed.length && r.published && !r.unverified.length;
-      notify({ tone: clean ? 'success' : 'warning', title: clean ? `Translations saved, published and verified: ${r.ok.length}` : `Translations: ${r.ok.length} saved, ${r.failed.length} failed, ${r.unverified.length} not confirmed in the published form` });
+      const clean = !r.failed.length && r.published && !r.unverified.length && !r.notChecked && !r.warning;
+      notify({ tone: clean ? 'success' : 'warning', title: clean ? `Translations saved, published and verified: ${r.ok.length}` : `Translations: ${r.ok.length} saved, ${r.failed.length} failed, ${r.unverified.length} not confirmed in the published form${r.notChecked ? ', form labels not checked' : ''}` });
       // Reload so the grid shows what is really stored — but keep the save/verify report visible.
       await load(true);
     } catch (e) {
@@ -199,7 +211,8 @@ export default function TranslationManager(_: FeatureProps) {
             </div>
           </details>
         )}
-        <Button size="sm" disabled={!entity || loading} onClick={() => void load()}>{loading && <Loader2 className="animate-spin" />} Load labels</Button>
+        {formIds.size > 0 && allLangs.length > 1 && <Checkbox checked={switchLanguage} onChange={setSwitchLanguage} label={<span title="Form labels of all languages come from Dataverse's Export translations. Labels that are missing there can only be read by switching your own display language for a few seconds per language; it is set back afterwards.">Switch my display language if needed</span>} />}
+        <Button size="sm" disabled={!entity || loading || langs.loading} onClick={() => void load()}>{loading && <Loader2 className="animate-spin" />} Load labels</Button>
         <div className="ml-auto text-xs text-muted-foreground">
           Base language: <b>{languageName(base)} ({base})</b> · Provisioned: {allLangs.map((l) => `${l}`).join(', ')}
         </div>
@@ -227,18 +240,22 @@ export default function TranslationManager(_: FeatureProps) {
           <Button size="sm" disabled={!pendingChanges.length} onClick={() => setPreview({ changes: pendingChanges, errors: [], warnings: [], source: 'manual edits' })}><Save /> Preview & save ({pendingChanges.length})</Button>
         </div>
       )}
+      {warning && <Notice tone="warning" className="mx-4 mt-2 text-xs">{warning}</Notice>}
+      {info && <Notice tone="info" className="mx-4 mt-2 text-xs">{info}</Notice>}
       {result && (
         <div className="px-4 pt-2">
-          <Notice tone={result.failed.length || result.unverified.length ? 'warning' : 'success'} title={`${result.ok.length} label(s) saved${result.published ? ' and published' : ' but NOT published'}${result.verified ? `, ${result.verified} confirmed in the published form` : ''}${result.failed.length ? `, ${result.failed.length} failed` : ''}`}>
+          <Notice tone={result.failed.length || result.unverified.length || result.notChecked || result.warning ? 'warning' : 'success'} title={`${result.ok.length} label(s) saved${!result.ok.length ? '' : result.published ? ' and published' : ' but NOT published'}${result.verified ? `, ${result.verified} confirmed after publishing` : ''}${result.failed.length ? `, ${result.failed.length} failed` : ''}`}>
             {result.failed.map((f) => <div key={f.context} className="text-xs"><b>{f.context}</b>: {f.error}</div>)}
             {result.unverified.map((u) => <div key={u.context} className="text-xs"><b>{u.context}</b>: saved, but the published form shows {u.actual === undefined ? 'no label' : `“${u.actual}”`} instead of “{u.expected}”. Publish the form again, then reload it.</div>)}
+            {result.notChecked && <div className="text-xs">The published form labels could not be checked in their own language. {result.notChecked}</div>}
+            {result.warning && <div className="text-xs font-semibold">{result.warning}</div>}
             {result.republishedAll && <div className="text-xs text-muted-foreground">The table publish did not make every label visible, so all customizations were published once.</div>}
             {result.published && !result.unverified.length && !result.failed.length && <div className="text-xs text-muted-foreground">Open apps cache form definitions in the browser. If a label still looks old, use <b>Clear Cookies &amp; Cache</b> and reload the app.</div>}
           </Notice>
         </div>
       )}
       <div className="min-h-0 flex-1 overflow-auto">
-        {loading ? <LoadingState label="Loading metadata labels…" /> : error ? <ErrorState error={error} /> : !items ? <EmptyState title="Choose a table and load its labels" icon={<Languages className="size-8" />} /> : (
+        {loading ? <LoadingState label={progress || 'Loading metadata labels…'} /> : error ? <ErrorState error={error} /> : !items ? <EmptyState title="Choose a table and load its labels" icon={<Languages className="size-8" />} /> : (
           <table className="w-full text-[13px]">
             <thead className="sticky top-0 z-10 bg-panel text-left text-xs text-muted-foreground">
               <tr className="border-b border-border">
@@ -280,7 +297,7 @@ export default function TranslationManager(_: FeatureProps) {
         {rows.length > 1500 && <div className="p-2 text-center text-xs text-muted-foreground">Showing 1,500 of {rows.length}; narrow the filter.</div>}
       </div>
       <Notice tone="info" className="m-2 text-xs">
-        Column/table labels use metadata PUT with <code>MSCRM.MergeLabels</code>; choice labels use <code>UpdateOptionValue</code>/<code>UpdateStateValue</code>; form tab/section/field/header labels are written to <code>systemform.formxml</code>. Every save is followed by <code>PublishXml</code>. Grid column headers come from column display names and cannot be set per view. Labels from managed layers may be overridden by future solution imports.
+        Column/table labels use metadata PUT with <code>MSCRM.MergeLabels</code>; choice labels use <code>UpdateOptionValue</code>/<code>UpdateStateValue</code>; form tab/section/field/header labels use <code>ExportTranslation</code>/<code>ImportTranslation</code>, or <code>systemform.formxml</code> when that is not possible. Every save is followed by <code>PublishXml</code>. Grid column headers come from column display names and cannot be set per view. Labels from managed layers may be overridden by future solution imports.
       </Notice>
       {items && (
         <AutoTranslateDialog
@@ -313,6 +330,7 @@ export default function TranslationManager(_: FeatureProps) {
           <div className="space-y-2">
             {preview.errors.length > 0 && <Notice tone="danger" title={`${preview.errors.length} error(s) — fix the file before importing`}>{preview.errors.slice(0, 50).map((e) => <div key={e} className="text-xs">{e}</div>)}</Notice>}
             {preview.warnings.length > 0 && <Notice tone="warning" title={`${preview.warnings.length} warning(s)`}>{preview.warnings.slice(0, 30).map((e) => <div key={e} className="text-xs">{e}</div>)}</Notice>}
+            {preview.changes.some((c) => c.item.formId && c.item.kind !== 'form-name') && <Notice tone="info" className="text-xs">Tab, section and field labels are saved with Dataverse&apos;s Import translations, which can take a few minutes. If a label cannot be saved that way, PPSC switches your own display language for a few seconds and sets it back. Do not close this page meanwhile.</Notice>}
             <Card className="max-h-[420px] overflow-auto">
               <table className="w-full text-xs">
                 <thead className="sticky top-0 bg-panel text-left text-muted-foreground"><tr><th scope="col" className="px-2 py-1">Element</th><th scope="col" className="px-2">Lang</th><th scope="col" className="px-2">Before</th><th scope="col" className="px-2">After</th></tr></thead>

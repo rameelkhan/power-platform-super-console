@@ -1,6 +1,6 @@
 # Privacy Policy: Power Platform Super Console (PPSC)
 
-_Last updated: 26 December 2026_
+_Last updated: 29 December 2026_
 
 Power Platform Super Console ("PPSC", "the extension") is a browser extension for people who develop and administer Microsoft Dataverse, Dynamics 365 and Power Platform. This policy explains what data the extension handles, where it goes and how you control it.
 
@@ -8,7 +8,8 @@ Power Platform Super Console ("PPSC", "the extension") is a browser extension fo
 
 - PPSC has **no server of its own**. The developer does not receive, collect or sell your data.
 - Your data goes to **your own Dataverse environments** and, when you sign in through PPSC, to **Microsoft's sign-in service**.
-- The one exception is optional: if you choose the **MyMemory** translation engine and agree to it, the label text being translated is sent to that service.
+- One optional exception: if you choose the **MyMemory** translation engine and agree to it, the label text being translated is sent to that service.
+- If you enter the web address of an icon in Table Icon Manager, PPSC downloads the file from that address.
 - There is **no analytics, telemetry, advertising or tracking**.
 - Data PPSC keeps is stored **on your device, in your browser**.
 
@@ -30,6 +31,7 @@ Power Platform Super Console ("PPSC", "the extension") is a browser extension fo
 | Your Dataverse / Dynamics 365 environments | The requests needed for the tool you use. When you move data or copy document templates, they go from the source environment to the target you choose | Whenever you use a tool |
 | Microsoft sign-in (login.microsoftonline.com, or the matching government or China cloud address) | Your sign-in details: the app registration and, for a connection string, the user name, password or client secret you entered | Only if you choose Entra sign-in or a connection string |
 | MyMemory (api.mymemory.translated.net), a third-party service | The label text to translate and the language pair | Only if you pick this engine in Translation Manager or Code Studio and give consent |
+| The website whose address you enter for an icon | A plain download request for that file, without cookies, referrer or environment details. As with any download, the site sees your IP address | Only when you choose *From URL* in Table Icon Manager. If the site needs it, your browser first asks you to allow access to that one site; the access is removed after the download |
 
 Chrome's on-device translator, the other translation engine, processes text on your computer.
 
@@ -38,11 +40,12 @@ Chrome's on-device translator, the other translation engine, processes text on y
 In your browser's local extension storage:
 
 - settings, favourites, saved environments and the names of the tools you used last;
-- API request collections, request history and saved queries;
+- API request collections, request history and saved queries (for a file upload only the file's name, never the file);
 - test-data templates, unsaved code drafts, earlier versions of web resources you saved, and your own code typings;
 - a log of the operations PPSC performed (method, path, status and identity) and a history of record updates (column names and options, not values);
 - impersonation history and the last user you impersonated (name and ID);
 - a draft Data Migrator plan (configuration only, no records or passwords);
+- while Translation Manager reads or saves form labels: your user ID and original display language, so it can be set back;
 - in the Dynamics 365 tab itself, a marker that "Blur field values" is on, removed when you turn it off or close the tab;
 - which tool sections you collapsed in the sidebar and on the Home page (a display preference, saved in the extension page's local browser storage).
 
@@ -58,6 +61,7 @@ Files you export (CSV, JSON, ZIP, DLL, NUPKG, DOCX, XLSX, XML) are saved where y
 
 - **Clear Cookies & Cache** removes cookies and cached data only for the environments you select, after you confirm. The optional whole-browser HTTP cache choice is clearly labelled.
 - **Impersonation** adds a Dataverse header to requests to the environment you chose, until you stop it.
+- **Translation Manager** exports and imports the translations of a solution in your environment to read and save form labels. Where that is not enough, it briefly changes the display language in your own Dataverse user settings and sets it back.
 - **Copy** actions write to the clipboard. PPSC does not read your clipboard with them.
 
 ## Sharing and use

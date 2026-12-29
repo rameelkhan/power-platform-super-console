@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { TableIconService, cleanSvg, validResourceName } from '../src/shared/services/TableIconService';
+import { SiteAccessError, TableIconService, cleanSvg, fetchSvg, iconResourceName, randomSuffix, validResourceName, validSuffix } from '../src/shared/services/TableIconService';
 import { base64ToUtf8 } from '../src/shared/utils/encoding';
 import { setTransport } from '../src/shared/services/clientFactory';
 import { useAppStore } from '../src/ui/state/appStore';
@@ -25,6 +25,7 @@ function world(opts: { ignore?: string; failPublish?: boolean } = {}) {
     if (name && r.method === 'PUT') { if (name !== opts.ignore) defs[name] = body; return { status: 204 }; }
     if (name) return json(defs[name]);
     if (p.startsWith('EntityDefinitions?')) return json({ value: Object.values(defs) });
+    if (p === 'webresourceset' && resources.some((x) => x.name === body.name)) return dvError(400, 'A web resource with the same name already exists.');
     if (p === 'webresourceset') { resources.push({ webresourceid: guid(40 + resources.length), ...body }); return { status: 204, headers: { 'OData-EntityId': `x/webresourceset(${resources.at(-1).webresourceid})` } }; }
     if (p.startsWith('webresourceset?')) return json({ value: resources.filter((w) => !p.includes("name eq '") || p.includes(`name eq '${w.name}'`)) });
     if (p.startsWith('solutions?')) return json({ value: [{ uniquename: 'core', friendlyname: 'Core', publisherid: { customizationprefix: 'abc' } }] });
@@ -84,6 +85,32 @@ describe('assigning icons', () => {
   });
 });
 
+describe('fixed icon names', () => {
+  it('uses the solution prefix, /images/entity/ and the table without its own prefix', () => {
+    expect(iconResourceName('moj', 'moj_expertresponsecomplaintrequest')).toBe('moj_/images/entity/expertresponsecomplaintrequest.svg');
+    expect(iconResourceName('abc', 'new_case_type')).toBe('abc_/images/entity/case_type.svg');
+    expect(validResourceName(iconResourceName('abc', 'new_case_type'))).toBe(true);
+  });
+  it('adds an optional suffix, typed or random', () => {
+    expect(iconResourceName('abc', 'new_case', 'v2')).toBe('abc_/images/entity/case-v2.svg');
+    expect(iconResourceName('abc', 'new_case', randomSuffix())).toMatch(/^abc_\/images\/entity\/case-[A-Z0-9]{6}\.svg$/);
+    expect(['', 'v2', 'A7P992', 'a/b', 'a b', 'a.b'].map(validSuffix)).toEqual([true, true, true, false, false, false]);
+  });
+  it('creates without looking names up first, and asks for a suffix when a name is taken', async () => {
+    const w = world(); const tables = (await TableIconService.tables(w.client)).filter((t) => t.custom && !t.locked);
+    const run = (svg: string, suffix = '') => TableIconService.assign(w.client, tables, (t) => TableIconService.createResource(w.client, { name: iconResourceName('abc', t.logicalName, suffix), displayName: '', svg }));
+    await run(SVG);
+    expect([w.defs.new_case.IconVectorName, w.defs.new_task.IconVectorName]).toEqual(['abc_/images/entity/case.svg', 'abc_/images/entity/task.svg']);
+    expect(w.t.calls.some((c) => c.url.includes('webresourceset?'))).toBe(false);
+    const other = SVG.replace('M0 0h24', 'M0 0h9'); const before = w.resources[0].content;
+    expect((await run(other)).results.every((r) => !r.ok && /add a suffix/.test(r.message!))).toBe(true);
+    expect(w.resources).toHaveLength(2);
+    expect((await run(other, 'v2')).results.every((r) => r.ok)).toBe(true);
+    expect(w.defs.new_case.IconVectorName).toBe('abc_/images/entity/case-v2.svg');
+    expect(w.resources[0].content).toBe(before);
+  });
+});
+
 describe('Table Icon Manager screen', () => {
   afterEach(() => useAppStore.setState({ environments: [], activeEnvId: null }));
   it('assigns a gallery icon to a table in a solution', async () => {
@@ -97,12 +124,60 @@ describe('Table Icon Manager screen', () => {
     fireEvent.change(screen.getByLabelText('Solution'), { target: { value: 'core' } });
     fireEvent.click(screen.getByRole('button', { name: 'Choose icon (1)' }));
     fireEvent.click(await screen.findByRole('button', { name: 'briefcase' }));
-    expect(screen.getByLabelText('Web resource name')).toHaveValue('abc_/icons/new_case.svg');
+    expect(screen.getByTestId('icon-names')).toHaveTextContent('abc_/images/entity/case.svg');
     fireEvent.click(screen.getByRole('button', { name: 'Assign' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Assign and publish' }));
     expect(await screen.findByText(/1 table\(s\) changed and published/)).toBeInTheDocument();
-    await waitFor(() => expect(w.defs.new_case.IconVectorName).toBe('abc_/icons/new_case.svg'));
+    await waitFor(() => expect(w.defs.new_case.IconVectorName).toBe('abc_/images/entity/case.svg'));
     expect(base64ToUtf8(w.resources[0].content)).toMatch(/^<svg [^>]*stroke="currentColor"/);
     expect(w.defs.ven_locked.IconVectorName).toBeNull();
+  });
+});
+
+describe('icon from an address', () => {
+  afterEach(() => { vi.unstubAllGlobals(); useAppStore.setState({ environments: [], activeEnvId: null }); });
+  const answer = (body: string, init?: ResponseInit) => vi.fn(async (..._: unknown[]) => new Response(body, init));
+
+  it('reads a public file without cookies or referrer', async () => {
+    const f = answer(SVG); vi.stubGlobal('fetch', f);
+    expect(await fetchSvg(' https://cdn.example.com/a/my%20case.svg?v=2 ')).toEqual({ text: SVG, name: 'my-case' });
+    expect(f.mock.calls[0][1]).toMatchObject({ credentials: 'omit', referrerPolicy: 'no-referrer' });
+  });
+  it('refuses other addresses, web pages, errors and large files', async () => {
+    for (const a of ['case.svg', 'http://e.com/a.svg', 'file:///c:/a.svg', 'https://u:p@e.com/a.svg']) await expect(fetchSvg(a)).rejects.toThrow(/https/);
+    vi.stubGlobal('fetch', answer('<!DOCTYPE html><html></html>')); await expect(fetchSvg('https://e.com/a.svg')).rejects.toThrow(/web page/);
+    vi.stubGlobal('fetch', answer('', { status: 403 })); await expect(fetchSvg('https://e.com/a.svg')).rejects.toThrow(/not public/);
+    vi.stubGlobal('fetch', answer('x'.repeat(1024 * 1024 + 1))); await expect(fetchSvg('https://e.com/a.svg')).rejects.toThrow(/1 MB/);
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); })); await expect(fetchSvg('https://e.com/a.svg')).rejects.toBeInstanceOf(SiteAccessError);
+  });
+  it('asks for access to the one site, gives it back, and needs a solution for the prefix', async () => {
+    let allowed = false;
+    const permissions = { request: vi.fn(async () => (allowed = true)), remove: vi.fn(async () => true) };
+    (chrome as any).permissions = permissions;
+    vi.stubGlobal('fetch', vi.fn(async () => { if (!allowed) throw new TypeError('Failed to fetch'); return new Response(SVG); }));
+    const env = makeEnv(); const w = world(); setTransport(w.t);
+    useAppStore.setState({ environments: [env], activeEnvId: env.id });
+    render(<TableIconManager />);
+    fireEvent.click((await screen.findByText('new_case')).closest('tr')!.querySelector('input')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Choose icon (1)' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'From URL' }));
+    fireEvent.change(screen.getByLabelText('SVG address'), { target: { value: 'https://e.com/case.svg' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Get icon' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Allow and get icon' }));
+    await screen.findByTestId('icon-names');
+    expect(permissions.request).toHaveBeenCalledWith({ origins: ['https://e.com/*'] });
+    expect(permissions.remove).toHaveBeenCalledWith({ origins: ['https://e.com/*'] });
+    expect(screen.getByRole('button', { name: 'Assign' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Solution for the icon'), { target: { value: 'core' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Random' }));
+    expect(screen.getByTestId('icon-names').textContent).toMatch(/case-[A-Z0-9]{6}\.svg$/);
+    fireEvent.change(screen.getByLabelText('Name suffix'), { target: { value: 'a/b' } });
+    expect(screen.getByRole('button', { name: 'Assign' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Name suffix'), { target: { value: '-v2' } });
+    expect(screen.getByTestId('icon-names')).toHaveTextContent('abc_/images/entity/case-v2.svg');
+    fireEvent.click(screen.getByRole('button', { name: 'Assign' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Assign and publish' }));
+    await waitFor(() => expect(w.defs.new_case.IconVectorName).toBe('abc_/images/entity/case-v2.svg'));
+    expect(header(w.t.calls.find((c) => c.url.endsWith('/webresourceset'))!, 'MSCRM.SolutionUniqueName')).toBe('core');
   });
 });

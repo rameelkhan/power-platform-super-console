@@ -7,6 +7,20 @@ import { describeError } from '../../shared/dataverse/errors';
 import { useAppStore } from '../state/appStore';
 
 /**
+ * A component name whose publisher prefix is fixed: it comes from the chosen solution and only the rest can be edited.
+ * `rest` is the name without "<prefix>_"; pasting a full name with this prefix works too.
+ */
+export function PrefixedInput({ prefix, rest, onChange, label, className }: { prefix: string; rest: string; onChange: (rest: string) => void; label: string; className?: string }) {
+  const start = `${prefix}_`;
+  return (
+    <div className="flex min-w-0 items-center gap-1">
+      <span className="shrink-0 font-mono text-xs text-muted-foreground" title={prefix ? 'Publisher prefix of the solution' : 'Choose a solution to get the prefix'} data-testid="name-prefix">{prefix ? start : '…_'}</span>
+      <Input className={cn('min-w-0 flex-1 font-mono', className)} aria-label={label} value={rest} onChange={(e) => { const v = e.target.value.trim(); onChange(prefix && v.toLowerCase().startsWith(start.toLowerCase()) ? v.slice(start.length) : v); }} />
+    </div>
+  );
+}
+
+/**
  * Draws a long list in parts, because thousands of rows at once freeze the page. Exports and "select all" keep using the full list.
  * Inside a table body, `colSpan` puts the button in a row of its own.
  */

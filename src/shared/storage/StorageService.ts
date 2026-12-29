@@ -45,6 +45,8 @@ export const StorageKeys = {
   panelRequest: 'ppsc.panelRequest',
   /** session area: command bar definitions read in the last hour (button names and rules, no record data). */
   ribbons: 'ppsc.ribbons',
+  /** Display languages to set back when Translation Manager was closed while it read or saved form labels. */
+  uiLanguageRestore: 'ppsc.uiLanguageRestore',
   /** Data Migrator draft plan (configuration only — never records or tokens). */
   migrationDraft: 'ppsc.migration.draft',
 } as const;

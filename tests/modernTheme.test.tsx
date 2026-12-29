@@ -25,6 +25,7 @@ function world(opts: { noSetting?: boolean; ignore?: boolean; failPublish?: bool
     const id = p.match(/^webresourceset\(([^)]+)\)/)?.[1];
     if (id) { const w = resources.find((x) => x.webresourceid === id); if (r.method === 'PATCH') { Object.assign(w, body); return { status: 204 }; } return json(w); }
     if (p.startsWith('webresourceset?')) return json({ value: resources.filter((w) => !p.includes("name eq '") || p.includes(`name eq '${w.name}'`)) });
+    if (p.startsWith('solutions?')) return json({ value: [{ uniquename: 'core', friendlyname: 'Core', publisherid: { customizationprefix: 'moj' } }, { uniquename: 'other', friendlyname: 'Other', publisherid: { customizationprefix: 'abc' } }] });
     return json({ value: [] });
   });
   return { t, resources, values, actions, client: makeClient(makeEnv(), t) };
@@ -80,9 +81,24 @@ describe('saving and applying', () => {
 describe('Modern Theme Designer screen', () => {
   afterEach(() => useAppStore.setState({ environments: [], activeEnvId: null }));
   const show = (w: ReturnType<typeof world>) => { const env = makeEnv(); setTransport(w.t); useAppStore.setState({ environments: [env], activeEnvId: env.id }); render(<ModernThemeDesigner />); };
+  const pick = async (solution: string) => { await screen.findByRole('option', { name: 'Core (moj_)' }); fireEvent.change(screen.getByLabelText('Solution'), { target: { value: solution } }); };
+  it('takes the prefix of a new theme only from the solution', async () => {
+    show(world());
+    await screen.findByText('new_/themes/old.xml', { selector: 'b' });
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await pick('core');
+    expect(screen.getByTestId('name-prefix')).toHaveTextContent('moj_');
+    fireEvent.change(screen.getByLabelText('Web resource name'), { target: { value: 'moj_/themes/green.xml' } });
+    expect(screen.getByLabelText('Web resource name')).toHaveValue('/themes/green.xml');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    await pick('other');
+    expect(screen.getByTestId('name-prefix')).toHaveTextContent('abc_');
+    expect(screen.getByLabelText('Web resource name')).toHaveValue('/themes/green.xml');
+  });
   it('creates a theme and applies it to the environment after confirmation', async () => {
     const w = world(); show(w);
     await screen.findByText('new_/themes/old.xml', { selector: 'b' });
+    await pick('core');
     fireEvent.change(screen.getByLabelText('Base colour', { selector: 'input:not([type=color])' }), { target: { value: '#12783F' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save and apply' }));
     const go = await screen.findByRole('button', { name: 'Apply' });
@@ -90,7 +106,7 @@ describe('Modern Theme Designer screen', () => {
     expect(w.actions).toEqual([]);
     fireEvent.click(go);
     expect(await screen.findByText('Theme applied')).toBeInTheDocument();
-    expect(w.values['']).toBe('new_/themes/custom-theme.xml');
+    expect(w.values['']).toBe('moj_/themes/custom-theme.xml');
     expect(base64ToUtf8(w.resources[1].content)).toContain('basePaletteColor="#12783F"');
     expect(w.actions.map((a) => a.split(' ')[0])).toEqual(['webresourceset', 'PublishXml', 'SaveSettingValue', 'PublishAllXml']);
   });
@@ -112,6 +128,7 @@ describe('Modern Theme Designer screen', () => {
   it('publishes again after a failed publish instead of only saying so', async () => {
     const opts = { failPublish: true }; const w = world(opts); show(w);
     await screen.findByText('new_/themes/old.xml', { selector: 'b' });
+    await pick('core');
     const save = async (label: string, title: string) => { fireEvent.click(screen.getByRole('button', { name: label })); await screen.findByText(title); fireEvent.click(screen.getAllByRole('button', { name: label === 'Save' ? 'Save' : 'Apply' }).at(-1)!); };
     await save('Save', 'Create the theme?');
     await vi.waitFor(() => expect(w.actions.filter((a) => a.startsWith('PublishXml'))).toHaveLength(1));

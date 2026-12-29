@@ -50,7 +50,9 @@
 | Document Template Manager: "several templates with this name" | The target has duplicates, so PPSC does not guess. Rename or delete the extra ones |
 | A copied template is not offered in the app | Check that it is *Activated*, that it belongs to the right table, and that your role may use document templates |
 | Table Icon Manager: icon not visible in the app | Reload the app without cache (**Clear Cookies & Cache**). An icon set in the app's site map wins over the table icon |
+| Table Icon Manager: "does not let other sites read its files" or "is a web page, not an SVG file" | Choose **Allow and get icon**, or use the direct address of the file (on GitHub: **Raw**). Otherwise download it and use **Upload SVG** |
 | Table Icon Manager: "The SVG refers to another file" or "contains <script>" | Export the icon again as a plain, self-contained SVG |
+| Polymorphic Lookup Manager or Modern Theme Designer: the create button is disabled and the prefix shows `…_` | Choose a solution. Its publisher prefix starts the name and cannot be typed |
 | Modern Theme Designer: no "Custom theme definition" setting | The environment does not have the setting yet, or your role cannot read setting definitions |
 | Modern Theme Designer: "applied, but not confirmed" | The setting was accepted but Dataverse still returned the old value. Select **Refresh** after a moment; apply again if *In use now* has not changed |
 | Modern Theme Designer: theme applied but not visible | Reload the app; make sure it uses the new look; an app with its own theme ignores the environment's; publish all customizations |
@@ -58,6 +60,12 @@
 | Logical names stay after closing PPSC | Toggle again (Alt+Shift+L) or reload the page. Labels are never saved. |
 | Keyboard shortcut does nothing | Check for conflicts at `chrome://extensions/shortcuts`. |
 | Translation save failed for some rows | See the per-row result. Managed or non-customisable components cannot be changed; the base-language label cannot be empty. |
+| "Cannot access directly the option set … because the option set is not Global" | Dataverse reported a column's own choice as a global one. PPSC now updates the choice through its column; load the labels again and save |
+| Tab and section labels are empty in the other languages | Read the message above the table: it says which solution the labels came from, or why they could not be read. The table must be in an unmanaged solution; add it to a small one, tick **Switch my display language if needed**, and load again |
+| Playground upload: "Dataverse did not start an upload in parts" | The URL must end with the logical name of a file column, for example `accounts(<id>)/new_document` |
+| Playground upload: error 0x80044a02 | The file is larger than the maximum size set on the column |
+| Table Icon Manager: "already exists with other content" | The name is taken by another picture. The table is still selected: choose the icon again and type a **suffix** or select **Random** |
+| Your display language stayed on another language after Translation Manager | Open Translation Manager again after five minutes, or set the language in **User Settings** |
 | Web resource preview shows "Entry function not found" | Use the fully qualified name (e.g. `Contoso.Account.onLoad`) defined by the script. |
 | Extension errors after an update | Reload PPSC in `chrome://extensions` and refresh CRM tabs (content scripts are re-injected on reload). |
 

@@ -33,6 +33,26 @@ function kv(list: any[] | undefined): KeyValue[] {
     .map((x) => ({ id: newId(), key: String(x.key), value: x.value === undefined || x.value === null ? '' : String(x.value), enabled: !x.disabled, description: desc(x.description) }));
 }
 
+function decodeQueryText(v: string): string {
+  try {
+    return decodeURIComponent(v.replace(/\+/g, ' '));
+  } catch {
+    return v;
+  }
+}
+
+/** The reverse of reading a query value: only what would change its meaning in a URL is encoded, so it stays readable. */
+export const encodeQueryText = (v: string) => v.replace(/[%&#+]/g, encodeURIComponent);
+
+/** Postman may leave out "raw" and only give the parts of the address. */
+function urlFromParts(u: any): string {
+  const join = (v: unknown, sep: string) => (Array.isArray(v) ? v.map((x) => (typeof x === 'string' ? x : x?.value ?? '')).join(sep) : typeof v === 'string' ? v : '');
+  const host = join(u.host, '.');
+  const path = join(u.path, '/').replace(/^\//, '');
+  const origin = `${u.protocol && host ? `${String(u.protocol).replace(/:?\/*$/, '')}://` : ''}${host}${u.port ? `:${u.port}` : ''}`;
+  return origin && path ? `${origin.replace(/\/$/, '')}/${path}` : origin || path;
+}
+
 /** Split a raw URL into base + query entries (Postman v2.0 string URLs, or raw with query). */
 export function splitUrl(raw: string): { base: string; query: KeyValue[] } {
   const idx = raw.indexOf('?');
@@ -46,13 +66,7 @@ export function splitUrl(raw: string): { base: string; query: KeyValue[] } {
       const eq = pair.indexOf('=');
       const k = eq < 0 ? pair : pair.slice(0, eq);
       const v = eq < 0 ? '' : pair.slice(eq + 1);
-      let value = v;
-      try {
-        value = decodeURIComponent(v.replace(/\+/g, ' '));
-      } catch {
-        /* keep raw */
-      }
-      return { id: newId(), key: k, value, enabled: true };
+      return { id: newId(), key: decodeQueryText(k), value: decodeQueryText(v), enabled: true };
     });
   return { base, query };
 }
@@ -78,9 +92,9 @@ function importRequest(item: any, path: string, warnings: string[]): ApiRequestD
     ({ base: url, query } = splitUrl(reqObj.url));
   } else if (reqObj.url && typeof reqObj.url === 'object') {
     const u = reqObj.url;
-    const raw: string = u.raw ?? '';
+    const raw: string = u.raw || urlFromParts(u);
     url = splitUrl(raw).base;
-    query = u.query ? kv(u.query) : splitUrl(raw).query;
+    query = u.query?.length ? kv(u.query).map((q) => ({ ...q, value: decodeQueryText(q.value) })) : splitUrl(raw).query;
     if (u.variable?.length) {
       local.push('Path variables (:var) are not supported; they were kept in the URL text.');
       extras.urlVariables = u.variable;
@@ -89,12 +103,18 @@ function importRequest(item: any, path: string, warnings: string[]): ApiRequestD
 
   let body = '';
   let bodyMode: ApiRequestDefinition['bodyMode'] = 'none';
+  let fileName: string | undefined;
   if (reqObj.body) {
     const b = reqObj.body;
     if (b.mode === 'raw') {
       body = b.raw ?? '';
       const lang = b.options?.raw?.language;
       bodyMode = lang && lang !== 'json' ? 'raw' : 'json';
+    } else if (b.mode === 'file') {
+      bodyMode = 'file';
+      fileName = (typeof b.file === 'string' ? b.file : String(b.file?.src ?? '')).split(/[\\/]/).pop() || undefined;
+      local.push('The file is not part of the collection: choose it on the Body tab before sending.');
+      extras.body = b;
     } else if (b.mode) {
       local.push(`Body mode "${b.mode}" is not supported by PPSC; the body was preserved for export but is not sent.`);
       extras.body = b;
@@ -125,6 +145,7 @@ function importRequest(item: any, path: string, warnings: string[]): ApiRequestD
     query,
     body,
     bodyMode,
+    fileName,
     postmanExtras: Object.keys(extras).length ? extras : undefined,
     warnings: local.length ? local : undefined,
     createdOn: now,
@@ -195,15 +216,17 @@ function exportKv(list: KeyValue[]) {
 
 function exportRequest(r: ApiRequestDefinition): Record<string, unknown> {
   const extras = r.postmanExtras ?? {};
-  const enabledQuery = r.query.filter((q) => q.enabled);
-  const raw = enabledQuery.length ? `${r.url}?${enabledQuery.map((q) => `${q.key}=${q.value}`).join('&')}` : r.url;
+  const query = r.query.map((q) => ({ ...q, value: encodeQueryText(q.value) }));
+  const enabledQuery = query.filter((q) => q.enabled);
+  const raw = enabledQuery.length ? `${r.url}${r.url.includes('?') ? '&' : '?'}${enabledQuery.map((q) => `${q.key}=${q.value}`).join('&')}` : r.url;
   const request: Record<string, unknown> = {
     method: (extras.originalMethod as string) ?? r.method,
     header: exportKv(r.headers),
-    url: { raw, ...(r.query.length ? { query: exportKv(r.query) } : {}), ...(extras.urlVariables ? { variable: extras.urlVariables } : {}) },
+    url: { raw, ...(r.query.length ? { query: exportKv(query) } : {}), ...(extras.urlVariables ? { variable: extras.urlVariables } : {}) },
   };
   if (r.description) request.description = r.description;
-  if (r.bodyMode !== 'none' && r.body) {
+  if (r.bodyMode === 'file') request.body = { mode: 'file', file: { src: r.fileName ?? '' } };
+  else if (r.bodyMode !== 'none' && r.body) {
     request.body = { mode: 'raw', raw: r.body, options: { raw: { language: r.bodyMode === 'json' ? 'json' : 'text' } } };
   } else if (extras.body) request.body = extras.body;
   if (extras.auth) request.auth = extras.auth;

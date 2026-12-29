@@ -51,7 +51,7 @@ function server(opts: { deleteFails?: boolean } = {}) {
     if (r.method === 'POST' && url.endsWith('/CreatePolymorphicLookupAttribute')) return json({ AttributeId: 'aid', RelationshipIds: ['x', 'y'] });
     if (r.method === 'PUT' || r.url.includes('PublishXml')) return { status: 204 };
     if (r.url.includes('GetValidReferencedEntities')) return json({ EntityNames: ['new_video', 'new_book', 'new_audio', 'account'] });
-    if (r.url.includes('solutions')) return json({ value: [{ uniquename: 'Media', friendlyname: 'Media', publisherid: { customizationprefix: 'new' } }] });
+    if (r.url.includes('solutions')) return json({ value: [{ uniquename: 'Media', friendlyname: 'Media', publisherid: { customizationprefix: 'new' } }, { uniquename: 'Justice', friendlyname: 'Justice', publisherid: { customizationprefix: 'moj' } }] });
     if (r.url.includes('CanBeReferenc')) return json({ CanBeReferenced: true, CanBeReferencing: true });
     return json({ value: [] });
   });
@@ -151,6 +151,10 @@ describe('PolymorphicLookupService (mocked)', () => {
     expect(validateNewLookup({ table: 'new_media', schemaName: 'new_mediaref', displayName: 'x', targets: [] }, 'new', { attributes: ['new_mediaref'], relationships: [] }).map((i) => i.field)).toEqual(['schemaName', 'targets']);
   });
 
+  it('asks for a solution when there is no prefix', () => {
+    expect(validateNewLookup({ table: 'new_media', schemaName: '_Item', displayName: 'Item', targets: [] }, '', { attributes: [], relationships: [] }).map((i) => i.field)).toEqual(['solution']);
+  });
+
   it('suggests unique relationship names', () => {
     expect(suggestRelationshipName('new', 'new_media', 'new_book', 'new_MediaRef')).toBe('new_media_book_mediaref');
     expect(suggestRelationshipName('new', 'new_media', 'new_book', 'new_MediaRef', new Set(['new_media_book_mediaref']))).toBe('new_media_book_mediaref2');
@@ -178,7 +182,32 @@ describe('Polymorphic Lookup Manager UI (jsdom, mocked)', () => {
     await act(async () => { fireEvent.click(screen.getByText('new_mediaref')); });
     expect(screen.getByText('new_media_book')).toBeInTheDocument();
     expect(screen.getByText('Add a table to this lookup')).toBeInTheDocument();
+    // The prefix comes only from the solution: nothing can be added before one is chosen.
+    expect(screen.queryByLabelText('Prefix')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Referenced table'), { target: { value: 'new_video' } });
+    expect(screen.getByRole('button', { name: 'Add table' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Solution'), { target: { value: 'Justice' } });
+    expect(screen.getByTestId('name-prefix')).toHaveTextContent('moj_');
+    expect(screen.getByLabelText('Relationship schema name')).toHaveValue('media_video_mediaref');
+    expect(screen.getByRole('button', { name: 'Add table' })).toBeEnabled();
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /New multi-table lookup/ })); });
     expect(screen.getByText(/New multi-table lookup on/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Case Item' } });
+    for (const v of ['new_book', 'account']) {
+      fireEvent.change(screen.getByLabelText('Referenced table'), { target: { value: v } });
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    }
+    fireEvent.change(screen.getByLabelText('Relationship for account'), { target: { value: 'my_link' } });
+    // Edited names follow another solution too.
+    fireEvent.change(screen.getByLabelText('Solution'), { target: { value: '' } });
+    expect(screen.getByRole('button', { name: 'Create lookup' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Solution'), { target: { value: 'Media' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create lookup' }));
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Create lookup' })).at(-1)!);
+    await waitFor(() => expect(t.calls.some((c) => c.url.endsWith('/CreatePolymorphicLookupAttribute'))).toBe(true));
+    const body = t.calls.find((c) => c.url.endsWith('/CreatePolymorphicLookupAttribute'))!.bodyText!;
+    expect(JSON.parse(body)).toMatchObject({ SolutionUniqueName: 'Media', Lookup: { SchemaName: 'new_CaseItem' } });
+    expect(body).toContain('"new_media_book_caseitem"');
+    expect(body).toContain('"new_my_link"');
   });
 });

@@ -351,15 +351,15 @@ Use it to create **multi-table (polymorphic) lookup columns**, add or remove the
 
 ### 4.1 Workflow
 
-1. **Toolbar.** Choose the **table** that holds (or will hold) the lookup. You can optionally choose a **solution**: new components are added to it, and its publisher **prefix** is used for schema names (the prefix can be overridden). **Publish after changes** is on by default.
+1. **Toolbar.** Choose the **table** that holds (or will hold) the lookup. To create a lookup or add a table, choose a **solution**: new components are added to it, and its publisher **prefix** starts every schema name. The prefix cannot be edited. Editing, removing and deleting work without a solution. **Publish after changes** is on by default.
 2. **Lookup list.** Every Lookup, Customer and Owner column on the table, with search and an *Only multi-table lookups* filter. Each entry shows its referenced tables, a "N tables" badge for multi-table lookups, and *read-only* when it cannot be changed.
 3. **Details.**
    - Type, custom/system, managed and required-level badges.
    - The referenced tables, with relationship schema name, navigation property, delete behaviour and managed flag. Each table has a **Remove** action.
-   - **Add a table**: the picker lists only tables that are valid targets (`GetValidReferencedEntities`) and not already referenced. A relationship schema name is suggested (`<prefix>_<table>_<target>_<lookup>`, made unique) and can be edited. Delete behaviour is *Remove link* (default) or *Restrict*. Adding a second table to a single-table lookup turns it into a multi-table lookup; the UI says so.
+   - **Add a table**: the picker lists only tables that are valid targets (`GetValidReferencedEntities`) and not already referenced. A relationship schema name is suggested (`<prefix>_<table>_<target>_<lookup>`, made unique); everything after the prefix can be edited. Delete behaviour is *Remove link* (default) or *Restrict*. Adding a second table to a single-table lookup turns it into a multi-table lookup; the UI says so.
    - **Edit**: display name, description and required level.
    - **Delete column**: typed confirmation of the column's logical name.
-4. **New multi-table lookup.** Enter the display name; the schema name is derived from it with the prefix and can be edited. Add the description, required level and referenced tables. Each table gets its own relationship schema name and delete behaviour. The form is validated before anything is sent.
+4. **New multi-table lookup.** Enter the display name; the schema name is derived from it, and everything after the fixed prefix can be edited. Add the description, required level and referenced tables. Each table gets its own relationship schema name and delete behaviour. The form is validated before anything is sent.
 
 Every change shows a confirmation with the exact operation; a PROD environment requires typing its name. Removing a table requires typing the table's logical name.
 

@@ -1,9 +1,10 @@
 import * as React from 'react';
-import { ChevronDown, ChevronRight, Copy, Download, FolderPlus, Folder, MoreHorizontal, Pencil, Plus, Trash2, Upload, Variable } from 'lucide-react';
+import { ChevronDown, ChevronRight, Copy, Download, FolderPlus, Folder, MoreHorizontal, Pencil, Plus, Send, Trash2, Upload, Variable } from 'lucide-react';
 import * as DM from '@radix-ui/react-dropdown-menu';
 import type { ApiCollection, ApiFolder, ApiRequestDefinition } from '../../../shared/types/collections';
-import { CollectionService, emptyCollection } from '../../../shared/services/CollectionService';
+import { CollectionService, emptyCollection, emptyRequest, findRequest } from '../../../shared/services/CollectionService';
 import { exportPostmanCollection, importPostmanCollection } from '../../../shared/services/PostmanService';
+import { fullRequestUrl } from '../../../shared/services/WebApiPlaygroundService';
 import { ExportService, ImportService } from '../../../shared/services/ExportService';
 import { useAppStore } from '../../state/appStore';
 import { Badge, Button, Input, Textarea } from '../../components/ui/primitives';
@@ -22,7 +23,7 @@ function Menu({ items }: { items: { label: string; icon?: React.ReactNode; onSel
   return (
     <DM.Root>
       <DM.Trigger asChild>
-        <button className="rounded p-0.5 text-muted-foreground opacity-0 hover:bg-secondary group-hover:opacity-100 data-[state=open]:opacity-100" aria-label="More actions" onClick={(e) => e.stopPropagation()}>
+        <button className="rounded p-0.5 text-muted-foreground hover:bg-secondary hover:text-foreground" aria-label="More actions" onClick={(e) => e.stopPropagation()}>
           <MoreHorizontal className="size-3.5" />
         </button>
       </DM.Trigger>
@@ -56,6 +57,28 @@ export function CollectionsPanel({ collections, activeRequestId, onOpen, onChang
   const [varsFor, setVarsFor] = React.useState<ApiCollection | null>(null);
   const [warnings, setWarnings] = React.useState<{ name: string; list: string[] } | null>(null);
 
+  // Opens the folders around the request that is being edited, once per request, so a new or saved one is visible.
+  const revealed = React.useRef<string>();
+  React.useEffect(() => {
+    if (!activeRequestId || revealed.current === activeRequestId) return;
+    const c = collections.find((x) => findRequest(x, activeRequestId));
+    if (!c) return;
+    revealed.current = activeRequestId;
+    const ids = [c.id];
+    const walk = (folders: ApiFolder[]) => folders.forEach((f) => { if (findRequest(f, activeRequestId)) { ids.push(f.id); walk(f.folders); } });
+    walk(c.folders);
+    setOpen((s) => new Set([...s, ...ids]));
+  }, [activeRequestId, collections]);
+
+  const newRequest = (c: ApiCollection, parentId: string) => setPrompt({
+    title: 'New request', value: '', onOk: async (v) => {
+      const r = emptyRequest({ name: v });
+      await CollectionService.saveRequest(c.id, parentId, r);
+      onChanged();
+      onOpen(c.id, r);
+    },
+  });
+
   const toggle = (id: string) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const wrap = (fn: () => Promise<unknown>) => async () => { try { await fn(); onChanged(); } catch (e) { notifyError('Collection operation failed', e); } };
 
@@ -83,10 +106,13 @@ export function CollectionsPanel({ collections, activeRequestId, onOpen, onChang
         onKeyDown={(e) => e.key === 'Enter' && onOpen(c.id, r)}
         className={cn('group flex cursor-pointer items-center gap-1 rounded py-0.5 pr-1 text-[12px] hover:bg-secondary/60', activeRequestId === r.id && 'bg-primary/15')}
         style={{ paddingLeft: depth * 12 + 6 }}
-        title={r.description}
+        title={[fullRequestUrl(r), r.description].filter(Boolean).join('\n')}
       >
         <MethodTag m={r.method} />
-        <span className="min-w-0 flex-1 truncate">{r.name}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate">{r.name}</span>
+          <span className="block truncate font-mono text-[11px] text-muted-foreground">{fullRequestUrl(r) || 'no URL'}</span>
+        </span>
         {r.warnings?.length ? <Badge variant="warning" title={r.warnings.join('\n')}>!</Badge> : null}
         <Menu
           items={[
@@ -108,6 +134,7 @@ export function CollectionsPanel({ collections, activeRequestId, onOpen, onChang
         </button>
         <Menu
           items={[
+            { label: 'New request', icon: <Send className="size-3" />, onSelect: () => newRequest(c, f.id) },
             { label: 'New sub-folder', icon: <FolderPlus className="size-3" />, onSelect: () => setPrompt({ title: 'New folder', value: '', onOk: async (v) => { await CollectionService.addFolder(c.id, f.id, v); onChanged(); } }) },
             { label: 'Rename', icon: <Pencil className="size-3" />, onSelect: () => setPrompt({ title: 'Rename folder', value: f.name, onOk: async (v) => { await CollectionService.renameFolder(c.id, f.id, v); onChanged(); } }) },
             { label: 'Delete folder', icon: <Trash2 className="size-3" />, danger: true, onSelect: async () => { if (await confirm({ title: 'Delete folder and its requests?', message: f.name, confirmLabel: 'Delete' })) await wrap(() => CollectionService.deleteFolder(c.id, f.id))(); } },
@@ -143,6 +170,7 @@ export function CollectionsPanel({ collections, activeRequestId, onOpen, onChang
               {c.importWarnings?.length ? <button type="button" aria-label={`${c.importWarnings.length} import warning(s) for ${c.name}`} onClick={() => setWarnings({ name: c.name, list: c.importWarnings! })}><Badge variant="warning">{c.importWarnings.length}</Badge></button> : null}
               <Menu
                 items={[
+                  { label: 'New request', icon: <Send className="size-3" />, onSelect: () => newRequest(c, c.id) },
                   { label: 'New folder', icon: <FolderPlus className="size-3" />, onSelect: () => setPrompt({ title: 'New folder', value: '', onOk: async (v) => { await CollectionService.addFolder(c.id, c.id, v); onChanged(); } }) },
                   { label: 'Variables', icon: <Variable className="size-3" />, onSelect: () => setVarsFor(c) },
                   { label: 'Rename / describe', icon: <Pencil className="size-3" />, onSelect: () => setPrompt({ title: 'Rename collection', value: c.name, desc: c.description, withDesc: true, onOk: async (v, d) => { await CollectionService.upsert({ ...c, name: v, description: d }); onChanged(); } }) },
@@ -155,13 +183,14 @@ export function CollectionsPanel({ collections, activeRequestId, onOpen, onChang
               <>
                 {c.folders.map((f) => renderFolder(c, f, 1))}
                 {renderRequests(c, c.requests, 1)}
+                {!c.folders.length && !c.requests.length && <div className="py-0.5 pl-5 text-[12px] italic text-muted-foreground">empty</div>}
               </>
             )}
           </div>
         ))}
       </div>
 
-      <Dialog open={!!prompt} onOpenChange={(v) => !v && setPrompt(null)} title={prompt?.title ?? ''} footer={<><Button variant="outline" onClick={() => setPrompt(null)}>Cancel</Button><Button disabled={!prompt?.value.trim()} onClick={async () => { if (prompt) { await prompt.onOk(prompt.value.trim(), prompt.desc); setPrompt(null); } }}>OK</Button></>}>
+      <Dialog open={!!prompt} onOpenChange={(v) => !v && setPrompt(null)} title={prompt?.title ?? ''} footer={<><Button variant="outline" onClick={() => setPrompt(null)}>Cancel</Button><Button disabled={!prompt?.value.trim()} onClick={async () => { if (!prompt) return; try { await prompt.onOk(prompt.value.trim(), prompt.desc); setPrompt(null); } catch (e) { notifyError('Collection operation failed', e); } }}>OK</Button></>}>
         {prompt && (
           <div className="space-y-2">
             <Input autoFocus value={prompt.value} onChange={(e) => setPrompt({ ...prompt, value: e.target.value })} aria-label="Name" />

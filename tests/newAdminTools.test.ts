@@ -284,6 +284,7 @@ describe('component links (Table Automation Explorer)', () => {
 // ---------------- translation reliability ----------------
 import { MockTransport, json, makeClient, makeEnv } from './helpers';
 import { MetadataService } from '../src/shared/services/MetadataService';
+import { uiLanguageTiming } from '../src/shared/services/UiLanguageService';
 import { applyFormXmlLabels, parseFormXmlLabels, TranslationService, type TranslationItem } from '../src/shared/services/TranslationService';
 
 describe('form tab / section translations', () => {
@@ -320,7 +321,10 @@ describe('form tab / section translations', () => {
     MetadataService.clearCache();
     let working = '';
     let published = XML();
+    uiLanguageTiming.settleMs = 0;
     const t = new MockTransport((r) => {
+      if (r.url.endsWith('/WhoAmI')) return json({ UserId: '11111111-1111-1111-1111-111111111111' });
+      if (r.url.includes('usersettingscollection')) return r.method === 'GET' ? json({ uilanguageid: 1033 }) : { status: 204 };
       if (r.method === 'PATCH') { working = JSON.parse(r.bodyText!).formxml; return { status: 204 }; }
       if (r.url.includes('PublishAllXml')) { published = working; return { status: 204 }; }
       if (r.method === 'GET' && r.url.includes('RetrieveUnpublished')) return json({ formxml: working || XML(), name: 'Main' });

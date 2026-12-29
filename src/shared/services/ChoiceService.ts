@@ -77,8 +77,9 @@ export const ChoiceService = {
         const expand = kind === 'Picklist' || kind === 'MultiSelectPicklist' ? '$expand=OptionSet,GlobalOptionSet' : '$expand=OptionSet';
         const r = await client.get<ODataCollection<ChoiceAttr>>(`${base}/Microsoft.Dynamics.CRM.${cast}?$select=LogicalName,DisplayName&${expand}`).catch(() => ({ value: [] as ChoiceAttr[] }));
         return r.value.map((a): ChoiceSet => {
-          const os = a.GlobalOptionSet ?? a.OptionSet;
-          const isGlobal = !!(a.GlobalOptionSet || a.OptionSet?.IsGlobal);
+          // Dataverse can also fill GlobalOptionSet for a local choice; only its IsGlobal flag tells them apart.
+          const isGlobal = a.GlobalOptionSet ? a.GlobalOptionSet.IsGlobal !== false : !!a.OptionSet?.IsGlobal;
+          const os = isGlobal ? a.GlobalOptionSet ?? a.OptionSet : a.OptionSet ?? a.GlobalOptionSet ?? undefined;
           return {
             key: `${entity}.${a.LogicalName}`,
             name: a.LogicalName,
@@ -97,23 +98,29 @@ export const ChoiceService = {
     return results.flat().sort((a, b) => a.name.localeCompare(b.name));
   },
 
-  /** Update one option label (local or global) with label merging. */
+  /**
+   * Update one option label (local or global) with label merging. Returns the global choice that was changed, if any.
+   * When Dataverse says that the choice is not global, the column's own choice is updated instead.
+   */
   async updateOptionLabel(
     client: DataverseClient,
     target: { entity?: string; attribute?: string; globalName?: string },
     value: number,
     labels: { label: string; languageCode: number }[],
-  ): Promise<void> {
+  ): Promise<string | undefined> {
     const body: Record<string, unknown> = {
       Value: value,
       Label: { LocalizedLabels: labels.map((l) => ({ Label: l.label, LanguageCode: l.languageCode })) },
       MergeLabels: true,
     };
-    if (target.globalName) body.OptionSetName = target.globalName;
-    else {
-      body.EntityLogicalName = target.entity;
-      body.AttributeLogicalName = target.attribute;
+    const local = { EntityLogicalName: target.entity, AttributeLogicalName: target.attribute };
+    try {
+      await client.action('UpdateOptionValue', { ...body, ...(target.globalName ? { OptionSetName: target.globalName } : local) }, { operation: 'UpdateOptionValue' });
+      return target.globalName;
+    } catch (e) {
+      if (!target.globalName || !target.entity || !target.attribute || !/option set is not global/i.test((e as Error).message)) throw e;
+      await client.action('UpdateOptionValue', { ...body, ...local }, { operation: 'UpdateOptionValue' });
+      return undefined;
     }
-    await client.action('UpdateOptionValue', body, { operation: 'UpdateOptionValue' });
   },
 };

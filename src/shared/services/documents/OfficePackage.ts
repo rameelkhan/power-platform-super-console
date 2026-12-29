@@ -123,6 +123,16 @@ export async function readZippedXml(bytes: Uint8Array): Promise<string> {
   return new TextDecoder().decode(await content(part));
 }
 
+/** The same archive with its first XML file (see readZippedXml) replaced; every other part keeps its bytes. */
+export async function replaceZippedXml(bytes: Uint8Array, xml: string): Promise<Uint8Array> {
+  const parts = readParts(bytes);
+  const part = parts.find((p) => /\.xml$/i.test(p.name) && !p.name.startsWith('['));
+  if (!part) throw new Error('The archive has no XML file.');
+  const data = new TextEncoder().encode(xml);
+  Object.assign(part, { method: 8, raw: await deflate(data), size: data.length, crc: crc32(data) });
+  return writeParts(parts);
+}
+
 export const OfficePackage = {
   kind(bytes: Uint8Array): OfficeKind {
     const names = readParts(bytes).map((p) => p.name.toLowerCase());

@@ -20,7 +20,9 @@ export interface ApiRequestDefinition {
   headers: KeyValue[];
   query: KeyValue[];
   body: string;
-  bodyMode: 'none' | 'json' | 'raw';
+  /** 'file': the bytes of a file chosen when sending. The file itself is never saved, only its name. */
+  bodyMode: 'none' | 'json' | 'raw' | 'file';
+  fileName?: string;
   identity?: RequestIdentity;
   /** Unsupported Postman features preserved verbatim for re-export. */
   postmanExtras?: Record<string, unknown>;

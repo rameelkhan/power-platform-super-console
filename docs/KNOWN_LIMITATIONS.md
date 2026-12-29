@@ -24,6 +24,8 @@
 - Labels in managed layers may be overwritten by later solution imports.
 - Import/export is CSV (UTF-8 with BOM, opens in Excel). Native .xlsx is not implemented.
 - Form labels are edited in `systemform.formxml`. Forms in a managed solution create an unmanaged layer.
+- Tab, section and field labels of all languages come from Dataverse's `ExportTranslation`, which works on an unmanaged solution that contains the table or the form. PPSC uses the smallest such solution and the Default Solution only as a last resort, because a large export can take minutes. Saving imports that same file with your changes (`ImportTranslation`), so a label of that solution that someone else changes during those minutes can be set back.
+- Labels that are not in the export are read and saved by switching `usersettings.uilanguageid` of the signed-in user for about two seconds per language and setting it back; an app opened or reloaded in that moment shows the other language. The switch is not available during impersonation, in read-only mode, or without the right to change your own user settings. Base-language names and cleared labels are always saved this way.
 - Auto-translate is machine translation: always review the results before saving. The on-device engine needs Chrome 138 or later on desktop; each language model downloads once on first use, and some language pairs may not be supported. The MyMemory fallback sends label text to a third party and allows about 5,000 characters a day without an account, with a 500-byte limit per label.
 
 - Saving form labels now bases the edit on the unpublished working copy, writes the form display name through `SetLocLabels`, and re-reads the published form to confirm each label. A label that is saved but not confirmed is listed as such. Open apps still cache form definitions in the browser, so use Clear Cookies & Cache after publishing.
@@ -133,7 +135,8 @@
 - "Current solution context" is not exposed by the Client API. Related solutions are shown per component where available.
 
 ## Playground / Postman
-- Postman auth, scripts, non-raw bodies (form-data, urlencoded, file, GraphQL), path variables and unsupported methods are preserved and re-exported but not executed. Each one produces a warning.
+- Postman auth, scripts, form-data, urlencoded and GraphQL bodies, path variables and unsupported methods are preserved and re-exported but not executed. Each one produces a warning.
+- File upload: the file is chosen again each time a saved request is opened, because files are never stored. Files over 16 MB, and names with non-English letters, go in parts, which needs PATCH on a file column; image columns take files up to 16 MB with an English name. The column's own maximum size applies.
 - `$batch` multipart requests can be sent as raw bodies but are not given special treatment in the UI.
 
 ## Access Checker
@@ -144,7 +147,7 @@
 - Chrome cannot clear the HTTP cache for a single site; that option clears it for the whole browser.
 
 ## Auditing Manager, Data Migrator & Polymorphic Lookup Manager
-Polymorphic lookups: only *Remove link* / *Restrict* delete behaviour is offered; other cascade settings are created as *No cascade*; labels are written in one language (others are kept through merge labels). For the other tools, see section 6 of [power-platform-super-console.md](../power-platform-super-console.md). In short: no `$batch`/ExecuteMultiple (writes are parallel single requests); no plug-in suppression on new-GUID creates (POST); status set by a separate PATCH (special close requests are not used); file/image content, activity parties and N:N associations are not migrated; users/teams are mapped, not created; the aggregate count is capped at 50,000; large exports are bounded by browser memory; temporary target connections need a signed-in tab (Entra PKCE only for saved environments).
+Polymorphic lookups: creating a lookup or adding a table needs an unmanaged solution, which gives the names their prefix; only *Remove link* / *Restrict* delete behaviour is offered; other cascade settings are created as *No cascade*; labels are written in one language (others are kept through merge labels). For the other tools, see section 6 of [power-platform-super-console.md](../power-platform-super-console.md). In short: no `$batch`/ExecuteMultiple (writes are parallel single requests); no plug-in suppression on new-GUID creates (POST); status set by a separate PATCH (special close requests are not used); file/image content, activity parties and N:N associations are not migrated; users/teams are mapped, not created; the aggregate count is capped at 50,000; large exports are bounded by browser memory; temporary target connections need a signed-in tab (Entra PKCE only for saved environments).
 
 ## Other
 - Chrome toolbar popups are limited to 800×600 and cannot be drag-resized; PPSC sizes them from the screen resolution and offers a detached, freely resizable window instead.
@@ -188,9 +191,13 @@ Polymorphic lookups: only *Remove link* / *Restrict* delete behaviour is offered
 ## Table Icon Manager
 - Custom tables only: Dataverse does not support own icons for standard tables. Tables whose publisher forbids changes are locked.
 - Only SVG is offered, because the current look of model-driven apps ignores PNG table icons. Older PNG icon settings are left alone.
+- Names of new icons are fixed, apart from the optional suffix. PPSC does not check names in advance: if a name is taken by another picture, that table is reported as not changed and stays selected, so you can assign again with a suffix. Existing web resources are never changed or deleted. Two selected tables whose names differ only in their prefix share one web resource; assign them separately, with a suffix, to keep them apart.
+- *From URL* reads public `https://` files up to 1 MB. Files behind a sign-in cannot be read; download them and use *Upload SVG*.
+- A new icon always needs an unmanaged solution, because its name uses the solution's publisher prefix.
 - An icon set for a table inside an app's site map takes precedence over the table icon.
 
 ## Modern Theme Designer
+- A new theme needs an unmanaged solution, because its name uses the solution's publisher prefix. Changing an existing theme does not.
 - The preview is approximate; the app calculates the palette with Microsoft's own algorithm.
 - Microsoft documents only the display name of the *Custom theme definition* setting, so PPSC finds the setting by name in each environment. Without it a theme can be saved but not applied.
 - Going back to *no* theme is done in the maker portal (delete the setting's environment or app value). Going back to an earlier theme: open it and apply it.
