@@ -120,3 +120,6 @@ All 62 test files, 777 tests passed (same 24 known Monaco "Errors"); lint withou
 
 ## Update 2026-12-29 (favourites in the console sidebar)
 All 63 test files, 780 tests passed (same known Monaco "Errors"); lint without errors; `npm run build` completed. New suite `sidebarFavourites.test` (3 tests): a starred tool is listed under Favourites and in its own section, is saved apart from the side panel's favourites, quick clicks are all kept, and the search covers both places, also when sections are collapsed.
+
+## Update 2026-12-29 (release 2026.12.29.2)
+All 63 test files, 780 tests passed (same 24 known Monaco "Errors"); lint without errors; `npm run package` built `release/ppsc-2026.12.29.2.zip` (264 files; archive and manifest version checked). Permissions and hosts are the same as in 2026.12.29.1. Mocked responses only; not run against a live environment.
