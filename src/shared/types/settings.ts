@@ -40,6 +40,8 @@ export interface PpscSettings {
   popupFavoritesCustomized?: boolean;
   /** Built-in favourites already offered to this user, so a tool they removed later is never added back. */
   popupFavoritesSeen?: string[];
+  /** Tools starred in the console sidebar (tool ids). Separate from the popup, whose tiles are not always console tools. */
+  consoleFavorites: string[];
   /** Set once the banner default (thin line + label) has been applied to settings saved before it became the default. */
   bannerStyleMigrated?: boolean;
   popup: {
@@ -113,6 +115,7 @@ export const DEFAULT_SETTINGS: PpscSettings = {
   display: { textSize: 'normal', density: 'comfortable' },
   rail: { enabled: true, side: 'right', collapsed: false, pinned: [...DEFAULT_RAIL_TOOLS] },
   popupFavorites: [...DEFAULT_POPUP_FAVORITES],
+  consoleFavorites: [],
 };
 
 export interface OperationLogEntry {

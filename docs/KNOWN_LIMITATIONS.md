@@ -196,6 +196,12 @@ Polymorphic lookups: creating a lookup or adding a table needs an unmanaged solu
 - A new icon always needs an unmanaged solution, because its name uses the solution's publisher prefix.
 - An icon set for a table inside an app's site map takes precedence over the table icon.
 
+## File & Image Size Manager
+- Limits set by Dataverse: file columns 10 GB, image columns 30 MB. Forms and apps handle files up to 128 MB, whatever the column allows; larger files must be sent in parts through the API.
+- Columns whose publisher forbids changes are locked.
+- The size of notes and e-mail attachments is an environment setting, not a column setting, and is not changed here.
+- *Also store full images* affects images uploaded afterwards; images stored as a thumbnail only do not get their original back. PPSC does not offer to turn it off.
+
 ## Modern Theme Designer
 - A new theme needs an unmanaged solution, because its name uses the solution's publisher prefix. Changing an existing theme does not.
 - The preview is approximate; the app calculates the palette with Microsoft's own algorithm.

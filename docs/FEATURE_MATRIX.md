@@ -55,6 +55,7 @@ Status legend
 | SM | Solution Component Mover (copy / move, verified) | Tested (mocked) | solutionMover.test | Pending |
 | DT | Document Template Manager (manage, back up, copy with type code repair) | Tested (mocked) | documentTemplates.test | Pending |
 | TI | Table Icon Manager (gallery, SVG file, URL, web resource) | Tested (mocked) | tableIcons.test | Pending |
+| FS | File & Image Size Manager (maximum size of existing file and image columns) | Tested (mocked) | columnSizes.test | Pending |
 | MT | Modern Theme Designer (create, edit, apply to environment or app) | Tested (mocked) | modernTheme.test | Pending |
 | RP | Rail and side panel (state, toggles, tool hand-over, page following) | Tested (mocked); loads in headless Edge | railAndPanel.test | Pending |
 | QT | Quick Toggles, Debug Switches, recent and context tools | Tested (mocked) | railAndPanel.test | Pending |
@@ -68,6 +69,7 @@ Status legend
 | A11 | Accessibility of shared controls (Field, Tabs, DataTable, Ctrl+K) | Tested (mocked) | railAndPanel.test | Screen reader pending |
 | SG | Tool sections: Power Pages section, collapse / expand one or all, remembered | Tested (mocked) | powerPagesAndSecurityTools.test, newAdminToolsUi.test | Pending |
 | PF | Popup favourites (star, drag & drop order, never-disabled tiles; alphabetical until customised; All tools always alphabetical) | Tested (mocked) | accessAndFavorites.test | Pending |
+| SF | Sidebar favourites (star, own section on top, tool stays in its section, search covers both) | Tested (mocked) | sidebarFavourites.test | Pending |
 | OR | Alphabetical tool order in console sidebar, home page and Ctrl+K | Tested (mocked) | createRecordAndOrdering.test | Pending |
 | 5. | Global search (Ctrl+K) | Implemented | shortcut matcher test | Pending |
 | 6. | Keyboard shortcuts (chrome.commands + in-app) | Tested (mocked) for the matcher | components.test | Pending |

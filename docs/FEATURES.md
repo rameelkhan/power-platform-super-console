@@ -1,6 +1,6 @@
 # Feature documentation
 
-Every tool is available in the full console (sidebar, Ctrl+K). Sidebar sections can be collapsed or expanded one by one or all at once with one Collapse all / Expand all button, and PPSC remembers the choice. Section titles are highlighted apart from tool names, and a search box filters the sidebar by tool name, description or keyword. Tools marked ⚡ also have a compact panel in the popup.
+Every tool is available in the full console (sidebar, Ctrl+K). Sidebar sections can be collapsed or expanded one by one or all at once with one Collapse all / Expand all button, and PPSC remembers the choice. Section titles are highlighted apart from tool names, and a search box filters the sidebar by tool name, description or keyword. A star next to each tool adds it to a **Favourites** section at the top of the sidebar; the tool also stays in its own section, and the search covers both. Tools marked ⚡ also have a compact panel in the popup.
 
 ## Environment & identity
 **Environments**: automatic detection from CRM tabs (org URL, org id/unique name, version, user, app, entity/record, form). Manual add/edit/remove, type (DEV/TEST/UAT/PROD/OTHER) with customisable colour, Web API version, per-environment read-only, and authentication strategy. The toolbar badge shows the type.
@@ -100,6 +100,8 @@ Other features: new names start with the fixed publisher prefix of the chosen so
 **Document Template Manager**: list, filter, download (one or ZIP), upload, edit, activate, deactivate and delete organization and personal Word / Excel templates, and copy them to another environment (saved or connection string). Word files get the table type code of the target; the template ID is kept for new copies; existing ones are skipped or replaced. Results per template, CSV.
 
 **Table Icon Manager**: assign one SVG icon to one or many custom tables, from a gallery of 60 icons, an SVG file, a public URL or an existing web resource, or remove it. A new icon always gets the name `<prefix>_/images/entity/<table name without its prefix>.svg` (plus an optional suffix, typed or random), with the prefix of the solution chosen in the same window; several tables get one web resource each. SVG files are checked for scripts and external links. Optional solution; each change is read back, then icon and tables are published.
+
+**File & Image Size Manager**: lists every file and image column of the environment with its maximum size, filtered by a table picker, and changes it for one or many, which the maker portal does not allow after creation. Files up to 10 GB (128 MB in forms and apps), images up to 30 MB; optionally turns on full images for thumbnail-only columns. Optional solution; each change is read back, then the tables are published.
 
 **Modern Theme Designer**: create, open and edit modern themes (`CustomTheme` XML web resources): base colour, font, logo, header colours with contrast check, single palette slots, approximate preview, XML copy / download / import. Apply to the whole environment or one app through the *Custom theme definition* setting, and see which theme is in use. A new theme's name starts with the fixed publisher prefix of the chosen solution.
 

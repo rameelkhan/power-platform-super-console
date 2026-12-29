@@ -221,13 +221,15 @@ Tools marked **⚡** run inside the side panel as well as in the console. Sectio
 
 **Collapsing sections.** In the console, every section of the sidebar has a title you can click to collapse or expand it, and a single **Collapse all / Expand all** button next to the search box (it collapses every section, and expands them all again once everything is collapsed; it is disabled while you search). The Home page groups the tools by section as before (Power Pages has its own), without collapse controls. Section titles are highlighted (bold, tinted, with an accent bar) and their tools are indented underneath, so sections and tools are easy to tell apart. A collapsed sidebar section shows how many of its tools are open in tabs. **Find a tool** (above the sidebar list) filters the tools by name, description or keyword; sections without a match are hidden and matching sections open automatically. Press Esc or ✕ to clear it. PPSC remembers what you collapsed in the sidebar. In the narrow icon-only sidebar every tool stays visible.
 
+**Favourites in the sidebar.** Point at a tool in the console sidebar and click its **star** to add it to the **Favourites** section at the top. The tool also stays in its own section, with a filled star. Click the star again, in either place, to remove it. **Find a tool** searches both: a favourite that matches is listed under Favourites and under its own section. Favourites are always alphabetical, and in the icon-only sidebar they come first. They are separate from the favourites of the side panel.
+
 ### All tools at a glance
 
 | Section | Tools |
 |---|---|
 | Environment and identity | Environments, Impersonation Manager |
 | Record and form | Command Bar Inspector, Copy ID, Create / Update Record, Debug Switches, Find on Form, Form Inspector, GOD Mode, Logical Names (Toggle), Open List, Open Record by ID, Quick Toggles, Record Cloner, Record Workbench (Inspector, Editor, Test Data) |
-| Metadata | Column Metadata, Logical Names Explorer, Email Template Properties, Option Set Explorer, Polymorphic Lookup Manager, Table Automation Explorer, Table Icon Manager, Translation Manager |
+| Metadata | Column Metadata, Logical Names Explorer, Email Template Properties, File & Image Size Manager, Option Set Explorer, Polymorphic Lookup Manager, Table Automation Explorer, Table Icon Manager, Translation Manager |
 | Administration | Access Checker, Audit Administration, Audit History, Auditing Manager, Document Template Manager, Environment Variables, Plugin Trace Logs, Role Tables, Security Role Assignment, Solution Component Mover, Solution Import Status, Table Permissions by Role, User Security Explorer, User Settings, Users with Table Access |
 | Data | Bulk Update from FetchXML, Compare, Create / Update from JSON, Data Migrator |
 | Development | Clear Cookies & Cache, Dataverse Constant Generator, FetchXML Builder, JavaScript Manager, Modern Theme Designer, Plugin Assembly Backup, Plugin Registration Manager, Query Converter, SQL Query |
@@ -548,6 +550,20 @@ Gives custom tables their own icon in model-driven apps.
 4. **Assign**, then confirm. PPSC changes the tables one by one, checks each, and publishes them. Reload the app to see the icon.
 
 **Remove icon** brings back the default icon; the web resource is not deleted. Standard tables cannot have their own icon, and tables locked by their publisher are marked.
+
+### File & Image Size Manager
+Changes the maximum size of file and image columns that already exist. The maker portal locks this setting once a column is created; the column does not have to be created again.
+
+1. The list shows every file and image column of the environment with its current maximum. Pick a **table** to see only its columns (the picker suggests only tables that have such columns; empty shows all). You can also search, or show only one type. Picking another table clears the ticked columns.
+2. Tick one or more columns and enter the **new maximum in MB**. Optionally choose a **Solution**; the changed columns are added to it.
+3. Select **Set size**, check the old and new sizes, and confirm. PPSC changes the columns one by one, reads each again to check, and publishes the tables. Reload the app to use the new size.
+
+| Column | Default | Highest maximum |
+|---|---|---|
+| File | 32 MB | 10,240 MB (10 GB); forms and apps handle files up to 128 MB |
+| Image | 10 MB | 30 MB |
+
+**Thumbnail only** marks image columns that do not keep the original image. Tick **Also store full images** to change that together with the size; it uses file storage and applies to images uploaded afterwards. A lower maximum is possible too; you are warned first. Columns locked by their publisher are hidden until you clear **Hide locked columns**.
 
 ## Administration tools
 
@@ -1153,7 +1169,7 @@ All console shortcuts can be changed in **Settings**.
 | Bypass plug-ins / suppress flows (Record Workbench, SQL Query, JSON, Data Migrator) | Bypass Custom Business Logic |
 | Trace logging setting | System Administrator |
 | Publishing web resources and metadata | System Customizer or System Administrator |
-| Plugin Registration Manager, Solution Component Mover, Table Icon Manager, Modern Theme Designer | System Customizer or System Administrator |
+| Plugin Registration Manager, Solution Component Mover, Table Icon Manager, File & Image Size Manager, Modern Theme Designer | System Customizer or System Administrator |
 | Document Template Manager | Create, write and delete on Document Template (or Personal Document Template), in the target too |
 | Security role assignment | Assign role privileges in the target business unit |
 | SQL Query data changes, Bulk Update from FetchXML, Audit restore | The normal create, write or delete privilege on the table |

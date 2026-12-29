@@ -144,17 +144,17 @@ export function ProductionBanner({ compact }: { compact?: boolean }) {
 }
 
 /** Searchable table picker backed by EntityDefinitions metadata. */
-export function EntityPicker({ value, onChange, placeholder = 'Table logical name…', className, autoFocus }: { value: string; onChange: (v: string) => void; placeholder?: string; className?: string; autoFocus?: boolean }) {
+export function EntityPicker({ value, onChange, placeholder = 'Table logical name…', className, autoFocus, tables }: { value: string; onChange: (v: string) => void; placeholder?: string; className?: string; autoFocus?: boolean; /** Suggest only these tables instead of all tables of the environment. */ tables?: { logicalName: string; displayName: string }[] }) {
   const client = useClient();
-  const { data } = useAsync<EntityMetadataSummary[]>(client ? () => MetadataService.listEntities(client) : null, [client]);
+  const { data } = useAsync<EntityMetadataSummary[]>(client && !tables ? () => MetadataService.listEntities(client) : null, [client]);
   const listId = React.useId();
   return (
     <>
       <Input list={listId} value={value} onChange={(e) => onChange(e.target.value.trim().toLowerCase())} placeholder={placeholder} className={cn('font-mono', className)} autoFocus={autoFocus} aria-label="Table" />
       <datalist id={listId}>
-        {(data ?? []).map((e) => (
-          <option key={e.LogicalName} value={e.LogicalName}>
-            {labelText(e.DisplayName)}
+        {(tables ?? (data ?? []).map((e) => ({ logicalName: e.LogicalName, displayName: labelText(e.DisplayName) }))).map((t) => (
+          <option key={t.logicalName} value={t.logicalName}>
+            {t.displayName}
           </option>
         ))}
       </datalist>

@@ -25,6 +25,7 @@ const SettingsSchema = z
     popupFavorites: z.array(z.string()).max(50),
     popupFavoritesCustomized: z.boolean().optional(),
     popupFavoritesSeen: z.array(z.string()).max(100).optional(),
+    consoleFavorites: z.array(z.string()).max(500),
     bannerStyleMigrated: z.boolean().optional(),
     banner: z.object({ enabled: z.boolean(), position: z.enum(['top', 'bottom']), style: z.enum(['bar', 'line']) }),
     popup: z.object({ mode: z.enum(['dock', 'auto', 'custom', 'window']), width: z.number().int().min(320).max(800), height: z.number().int().min(300).max(600) }),

@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { sendBackground } from '../../shared/dataverse/transport';
 import { HELP_GUIDE_URL } from '../../shared/utils/url';
-import { Bell, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsLeft, ChevronsUpDown, CircleHelp, ChevronsRight, Home, Moon, RefreshCw, Search, Sun, UserCheck, X } from 'lucide-react';
+import { Bell, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsLeft, ChevronsUpDown, CircleHelp, ChevronsRight, Home, Moon, RefreshCw, Search, Star, Sun, UserCheck, X } from 'lucide-react';
 import { CATEGORIES, FEATURES, FEATURE_MAP } from '../features/registry';
 import { useAppStore } from '../state/appStore';
 import { useActiveEnv, useActiveImpersonation } from '../hooks/useEnv';
@@ -61,6 +61,9 @@ function Logo({ collapsed }: { collapsed?: boolean }) {
     </div>
   );
 }
+
+/** Sidebar section above the others; its tools also stay in their own section. */
+const FAVOURITES = 'Favourites';
 
 const caption = (t: string) => t.replace(/\.$/, '');
 
@@ -187,7 +190,6 @@ export function ConsoleShell() {
   const [tabs, setTabs] = React.useState<WorkspaceTab[]>([]);
   const [active, setActive] = React.useState<string>('home');
   const [collapsed, setCollapsed] = React.useState(false);
-  const sections = useSections('sidebar', CATEGORIES);
   const [navQ, setNavQ] = React.useState('');
   const nq = navQ.trim().toLowerCase();
   const matches = React.useCallback((f: (typeof FEATURES)[number]) => !nq || f.title.toLowerCase().includes(nq) || f.description.toLowerCase().includes(nq) || f.keywords.some((k) => k.toLowerCase().includes(nq)), [nq]);
@@ -197,6 +199,17 @@ export function ConsoleShell() {
   const imp = useActiveImpersonation();
   const settings = useAppStore((s) => s.settings);
   const updateSettings = useAppStore((s) => s.updateSettings);
+  const starred = new Set(settings.consoleFavorites);
+  // FEATURES is alphabetical, so the favourites are too. Ids of tools that no longer exist are left out.
+  const favourites = FEATURES.filter((f) => starred.has(f.id));
+  const toggleFavourite = (id: string) => {
+    // Shown at once and read from the store, so a second quick click builds on the first one instead of undoing it.
+    const now = useAppStore.getState().settings;
+    const consoleFavorites = now.consoleFavorites.includes(id) ? now.consoleFavorites.filter((x) => x !== id) : [...now.consoleFavorites, id];
+    useAppStore.setState({ settings: { ...now, consoleFavorites } });
+    void updateSettings({ consoleFavorites });
+  };
+  const sections = useSections('sidebar', favourites.length ? [FAVOURITES, ...CATEGORIES] : CATEGORIES);
   const refresh = useAppStore((s) => s.refreshContext);
   const identity = useAppStore((s) => (env ? s.identities[env.id] : undefined));
   const loadIdentity = useAppStore((s) => s.loadIdentity);
@@ -337,9 +350,9 @@ export function ConsoleShell() {
                 <SectionControls sections={sections} disabled={!!nq} />
               </div>
             )}
-            {CATEGORIES.map((cat) => {
+            {[...(favourites.length ? [FAVOURITES] : []), ...CATEGORIES].map((cat) => {
               // The icon-only sidebar always shows every tool: a collapsed section would hide icons with no way to reopen them.
-              const tools = FEATURES.filter((f) => f.category === cat && matches(f));
+              const tools = (cat === FAVOURITES ? favourites : FEATURES.filter((f) => f.category === cat)).filter(matches);
               if (nq && !tools.length) return null;
               // While searching, sections with matches are always shown open.
               const open = collapsed || !!nq || !sections.isCollapsed(cat);
@@ -351,12 +364,22 @@ export function ConsoleShell() {
                     {tools.map((f) => {
                       const isActive = tabs.find((t) => t.key === active)?.featureId === f.id;
                       const isOpen = tabs.some((t) => t.featureId === f.id);
+                      const isFav = starred.has(f.id);
+                      const starLabel = isFav ? `Remove ${f.title} from favourites` : `Add ${f.title} to favourites`;
                       return (
-                        <button key={f.id} onClick={() => openTool(f.id)} title={collapsed ? f.title : caption(f.description)} className={navRow(isActive)}>
-                          <f.icon className={cn('size-4 shrink-0', isActive ? 'text-primary' : 'text-muted-foreground')} />
-                          {!collapsed && <span className="truncate">{f.title}</span>}
-                          {!collapsed && isOpen && <span className="ml-auto size-1.5 shrink-0 rounded-full bg-muted-foreground/60" aria-label="open in a tab" />}
-                        </button>
+                        <div key={f.id} className="group relative">
+                          <button onClick={() => openTool(f.id)} title={collapsed ? f.title : caption(f.description)} className={cn(navRow(isActive), !collapsed && 'pr-8')}>
+                            <f.icon className={cn('size-4 shrink-0', isActive ? 'text-primary' : 'text-muted-foreground')} />
+                            {!collapsed && <span className="truncate">{f.title}</span>}
+                            {!collapsed && isOpen && <span className="ml-auto size-1.5 shrink-0 rounded-full bg-muted-foreground/60" aria-label="open in a tab" />}
+                          </button>
+                          {!collapsed && (
+                            <button type="button" title={starLabel} aria-label={starLabel} onClick={() => toggleFavourite(f.id)}
+                              className={cn('absolute inset-y-0 right-1 flex w-6 items-center justify-center text-muted-foreground transition-opacity hover:text-foreground', !isFav && 'opacity-0 focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100')}>
+                              <Star className={cn('size-3.5', isFav && 'fill-current text-primary')} />
+                            </button>
+                          )}
+                        </div>
                       );
                     })}
                   </div>

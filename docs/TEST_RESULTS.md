@@ -114,3 +114,9 @@ All 61 test files, 768 tests passed (same 24 known Monaco "Errors"); lint withou
 
 ## Update 2026-12-29 (release 2026.12.29.1)
 All 61 test files, 768 tests passed (same 24 known Monaco "Errors"); lint without errors; `npm run package` built `release/ppsc-2026.12.29.1.zip` (264 files; archive and manifest version checked). New in the manifest since 2026.12.28.1: the optional host permission `https://*/*`, not granted at installation (see [PERMISSIONS.md](PERMISSIONS.md)). Mocked responses only; not run against a live environment.
+
+## Update 2026-12-29 (File & Image Size Manager)
+All 62 test files, 777 tests passed (same 24 known Monaco "Errors"); lint without errors; `npm run build` completed. New suite `columnSizes.test` (9 tests): limits per type, the full definition sent back with only the size changed, one publish per table, full images only when asked, sizes that did not stick, failed publish, cancel, and the table picker. Mocked responses, built from Microsoft's documentation. **Not yet run against a live environment.**
+
+## Update 2026-12-29 (favourites in the console sidebar)
+All 63 test files, 780 tests passed (same known Monaco "Errors"); lint without errors; `npm run build` completed. New suite `sidebarFavourites.test` (3 tests): a starred tool is listed under Favourites and in its own section, is saved apart from the side panel's favourites, quick clicks are all kept, and the search covers both places, also when sections are collapsed.
