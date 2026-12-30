@@ -7,6 +7,7 @@ import type { DataverseClient } from '../dataverse/DataverseClient';
 import { RequestAbortedError, describeError } from '../dataverse/errors';
 import { normalizeGuid } from '../utils/guid';
 import { MetadataService } from './MetadataService';
+import { groupsOf, mapLimit } from '../utils/parallel';
 
 export interface MoverSolution { id: string; uniqueName: string; name: string; version: string; managed: boolean; publisher: string }
 export interface SolutionComponent {
@@ -74,14 +75,12 @@ export const SolutionMoverService = {
       const tables = new Map((await MetadataService.listEntities(client)).map((e) => [e.MetadataId.toLowerCase(), e]));
       for (const c of unnamed.filter((x) => x.type === TABLE_TYPE)) { const e = tables.get(c.objectId); if (e) { c.name = e.DisplayName?.UserLocalizedLabel?.Label ?? e.LogicalName; c.schemaName = e.LogicalName; } }
     }
-    await Promise.all(Object.entries(NAMES).map(async ([type, [set, id, name]]) => {
-      const mine = unnamed.filter((c) => c.type === Number(type));
-      for (let i = 0; i < mine.length; i += 15) {
-        const part = mine.slice(i, i + 15);
-        const found = await client.getAll<Row>(`${set}?$select=${id},${name}&$filter=${part.map((c) => `${id} eq ${c.objectId}`).join(' or ')}`, { signal }).catch(() => [] as Row[]);
-        for (const r of found) { const c = part.find((x) => x.objectId === g(r[id])); if (c) c.name = r[name] ?? ''; }
-      }
-    }));
+    // One queue for all types: a large solution has many of them.
+    const parts = Object.entries(NAMES).flatMap(([type, look]) => groupsOf(unnamed.filter((c) => c.type === Number(type)), 15).map((part) => ({ part, look })));
+    await mapLimit(parts, async ({ part, look: [set, id, name] }) => {
+      const found = await client.getAll<Row>(`${set}?$select=${id},${name}&$filter=${part.map((c) => `${id} eq ${c.objectId}`).join(' or ')}`, { signal }).catch(() => [] as Row[]);
+      for (const r of found) { const c = part.find((x) => x.objectId === g(r[id])); if (c) c.name = r[name] ?? ''; }
+    }, 10);
     return list.sort((a, b) => a.typeName.localeCompare(b.typeName) || a.name.localeCompare(b.name));
   },
 

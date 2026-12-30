@@ -15,6 +15,7 @@ import { dateProblem, dateRange, type DateCondition } from '../../../shared/util
 import { DataTable } from '../../components/DataTable';
 import { useConfirm } from '../../components/Dialog';
 import { ChangesTable } from './AuditHistory';
+import { mapLimit } from '../../../shared/utils/parallel';
 
 type Tab = 'config' | 'review' | 'analysis' | 'retention';
 
@@ -69,14 +70,14 @@ export default function AuditAdmin(_: FeatureProps) {
     setBusy(true);
     const rows: ReviewRow[] = parsedIds.map((id) => ({ id, entries: null }));
     setReview(rows);
-    for (let i = 0; i < rows.length; i++) {
+    await mapLimit(parsedIds, async (_, i) => {
       try {
         rows[i] = { id: rows[i].id, entries: await AuditService.recordHistory(client, entity, rows[i].id) };
       } catch (e) {
         rows[i] = { id: rows[i].id, entries: [], error: (e as Error).message };
       }
       setReview([...rows]);
-    }
+    }, 4);
     setBusy(false);
   };
 

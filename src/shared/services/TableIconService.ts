@@ -7,6 +7,7 @@ import { base64ToUtf8, utf8ToBase64 } from '../utils/encoding';
 import { normalizeGuid } from '../utils/guid';
 import { stripForPut } from './AuditingManagerService';
 import { MetadataService } from './MetadataService';
+import { groupsOf, mapLimit } from '../utils/parallel';
 
 export interface IconTable { logicalName: string; displayName: string; icon: string; custom: boolean; managed: boolean; locked?: string }
 export interface SvgResource { id: string; name: string; displayName: string }
@@ -105,10 +106,10 @@ export const TableIconService = {
   /** Pictures by web resource name, for the previews. Names that do not exist are missing from the answer. */
   async pictures(client: DataverseClient, names: string[]): Promise<Record<string, string>> {
     const out: Record<string, string> = {};
-    for (let i = 0; i < names.length; i += 15) {
-      const filter = names.slice(i, i + 15).map((n) => `name eq ${odataString(n)}`).join(' or ');
+    await mapLimit(groupsOf(names, 15), async (part) => {
+      const filter = part.map((n) => `name eq ${odataString(n)}`).join(' or ');
       for (const w of await client.getAll<Row>(`webresourceset?$select=name,content&$filter=webresourcetype eq ${SVG} and (${encodeURIComponent(filter)})`)) if (w.content) out[w.name] = `data:image/svg+xml;base64,${w.content}`;
-    }
+    });
     return out;
   },
 

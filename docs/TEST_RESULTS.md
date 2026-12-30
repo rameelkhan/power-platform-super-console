@@ -150,3 +150,24 @@ All 68 test files, 837 tests passed (same 24 known Monaco "Errors"); lint withou
 
 ## Update 2026-12-30 (release 2026.12.30.1)
 All 68 test files, 837 tests passed (same 24 known Monaco "Errors"); lint without errors; `npm run package` built `release/ppsc-2026.12.30.1.zip` (266 files; archive and manifest version checked). **Not yet run against a live environment.**
+
+## Update 2026-12-30 (sleeping CRM tabs, plug-in classes)
+All 69 test files, 841 tests passed (same 24 known Monaco "Errors"); lint without errors; `npm run build` completed. New `sleepingTabs.test` (4 tests) runs the background worker against a fake browser: a sleeping tab is waited for once instead of at every request, a tab the browser reports as frozen is skipped at once, it is used again when opened, and a write is never repeated after a network error. The steps and images of an assembly are read up to six requests at a time. **Not yet run with a really frozen tab or against a live environment.**
+
+## Update 2026-12-30 (lists read in parallel)
+All 70 test files, 847 tests passed (same 24 known Monaco "Errors"); lint without errors; `npm run build` completed. Table Automation Explorer, User Security Explorer, Table Permissions by Role, Solution Component Mover, Audit Administration (record review), column dependencies, the usage count of Option Set Explorer, Table Icon Manager, Form Data Filler and the site list of the Power Pages security tools no longer read one group after another, but a few at a time (at most 6 per list, 10 for solution components, 4 for audit histories). New `parallel.test` (6 tests): order, limit, errors, and the results of four of these tools. Saving, moving and deleting still happen one by one. **Not yet run against a live environment.**
+
+## Update 2026-12-30 (scripts in Field dependencies)
+All 71 test files, 858 tests passed (same 24 known Monaco "Errors"); lint without errors; `npm run build` completed. New `scriptUsage.test` (11 tests) covers the kinds of use, columns with a similar name, comments, everyday words, minified code, constants across files, HTML pages, forms, view icons, classic and modern commands, library dependencies, and a command bar that cannot be read. The screen was checked with sample data. **Not yet run against a live environment.**
+
+## Update 2026-12-30 (slow assembly updates, dated DLL copy)
+All 71 test files, 862 tests passed (same 24 known Monaco "Errors"); lint without errors; `npm run build` completed. New tests: an assembly update gets 280 seconds, an update that finished without an answer is accepted, an unknown result is reported without touching the classes, the background worker stays awake while it waits, and the name of the saved DLL. **Not yet run against a live environment.**
+
+## Update 2026-12-30 (names in plug-in messages)
+All 71 test files, 863 tests passed (same 24 known Monaco "Errors"); lint without errors; `npm run build` completed. A new test saves and refuses an assembly, a step and an image, and checks that each message has the names. **Not yet run against a live environment.**
+
+## Update 2026-12-30 (column picker, command bar on request, notifications)
+All 72 test files, 866 tests passed (same 24 known Monaco "Errors"); lint without errors; `npm run build` completed. New `fieldDependenciesView.test` (3 tests): one column picker that starts only for a chosen column, the command bar is read only when asked for, and a notification stays open while it is read. The screens were checked with sample data. **Not yet run against a live environment.**
+
+## Update 2026-12-30 (release 2026.12.30.2)
+All 72 test files, 866 tests passed (same 24 known Monaco "Errors"); lint without errors; `npm run package` built `release/ppsc-2026.12.30.2.zip` (267 files; archive and manifest version checked). **Not yet run against a live environment.**

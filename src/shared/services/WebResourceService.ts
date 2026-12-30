@@ -42,6 +42,8 @@ export interface CodeSnapshot {
 
 /** Prefixes of web resources that Microsoft's solutions generate (the platform, Dynamics apps, Power Pages, controls). */
 const MICROSOFT_NAME = /^\/?(msdyn_|msdynce_|msdyncrm_|msdynmkt_|msdyusd_|msft_|mscrm_|microsoft[._]|ms_|msfp_|mspp_|mspcat_|adx_|cc_mscrmcontrols|mscrmcontrols|clientglobalcontext)/i;
+/** Scripts of the platform itself: also those that its command bar and its own forms load. */
+export const isMicrosoftScript = (name: string) => MICROSOFT_NAME.test(name) || /^\/?_static\//i.test(name) || /_system_library\.js$/i.test(name);
 
 /**
  * Why a web resource must not be edited, or undefined when it can be. Managed components (from a managed solution) and

@@ -8,6 +8,7 @@
  *   - Keyboard commands, context menus, toolbar badge
  *   - Opening / focusing the full console
  */
+import { SleepingTabs } from './sleepingTabs';
 import { proxyFetch, abortInWorld } from './proxyFetch';
 import { entraSignIn, entraSignOut, entraStatus, getAccessToken } from './entraAuth';
 import { TempAuth } from './tempAuth';
@@ -76,6 +77,12 @@ async function resolveTab(tabId?: number, envUrl?: string): Promise<chrome.tabs.
 
 // ---------------------------------------------------------------- transport
 
+/** The browser stops an idle worker after 30 seconds, also while it waits for a slow answer. Calling the browser now and then shows that it is still in use. */
+async function stayAwake<T>(work: Promise<T>): Promise<T> {
+  const t = setInterval(() => void chrome.runtime.getPlatformInfo(), 20_000);
+  try { return await work; } finally { clearInterval(t); }
+}
+
 async function dvFetch(msg: Extract<BackgroundMessage, { type: 'dv.fetch' }>): Promise<TransportResponse> {
   const req: TransportRequest = msg.request;
   const reqOrigin = normalizeOrigin(req.url);
@@ -137,20 +144,30 @@ async function dvFetch(msg: Extract<BackgroundMessage, { type: 'dv.fetch' }>): P
   const candidates = (preferred ? [preferred, ...tabs.filter((t) => t !== preferred)] : tabs).slice(0, 3);
   if (!candidates.length) trail.push(`no open tab for ${normalizeOrigin(msg.envUrl)}`);
 
-  for (const tab of candidates) {
-    const tabId = tab.id!;
-    const r = await fetchViaTab(tabId, req, trail);
-    if (!r) continue;
-    // A real HTTP answer, or a timeout while the request was on the wire, is final.
-    if (r.status > 0 || r.timedOut || r.aborted) return done(r);
-    // network error inside the tab → try the next path
-  }
+  const viaTabs = async (list: chrome.tabs.Tab[]): Promise<TransportResponse | null> => {
+    for (const tab of list) {
+      const r = await fetchViaTab(tab.id!, req, trail);
+      // A real HTTP answer, or a timeout while the request was on the wire, is final.
+      if (r && (r.status > 0 || r.timedOut || r.aborted)) return r;
+      // no answer, or a network error inside the tab → try the next path
+    }
+    return null;
+  };
+  const sleeping = candidates.filter((t) => SleepingTabs.has(t));
+  for (const t of sleeping) trail.push(`tab ${t.id}: skipped, asleep`);
+  const answered = await viaTabs(candidates.filter((t) => !sleeping.includes(t)));
+  if (answered) return done(answered);
 
   inflight.set(req.requestId, 'sw');
   try {
     const t0 = performance.now();
     const r = await proxyFetch(req);
     trail.push(`direct: ${r.status || r.networkError || (r.timedOut ? 'timeout' : 'error')} (${Math.round(performance.now() - t0)} ms)`);
+    // Not reached or not signed in without a tab: a sleeping tab may still help. After a network error only for reads, so that nothing is written twice.
+    if (sleeping.length && (r.status === 401 || (r.networkError && req.method === 'GET'))) {
+      const late = await viaTabs(sleeping);
+      if (late) return done(late);
+    }
     return done({ ...r, via: 'direct' });
   } finally {
     inflight.delete(req.requestId);
@@ -209,9 +226,14 @@ const tabTransport = new Map<number, { path: 'content' | 'inject'; at: number }>
 const TRANSPORT_CACHE_MS = 60_000;
 chrome.tabs.onRemoved.addListener((id) => {
   tabTransport.delete(id);
+  SleepingTabs.clear(id);
   void TempAuth.clearForTab(id); // closing the tool tab ends its temporary connections
 });
-chrome.tabs.onUpdated.addListener((id, change) => { if (change.status === 'loading') tabTransport.delete(id); });
+chrome.tabs.onUpdated.addListener((id, change) => {
+  if (change.status === 'loading') tabTransport.delete(id);
+  if (change.status) SleepingTabs.clear(id);
+});
+chrome.tabs.onActivated.addListener(({ tabId }) => SleepingTabs.clear(tabId));
 
 /** Resolve within `ms` or reject with a timeout marker (stuck tabs must not block the chain). */
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
@@ -250,7 +272,7 @@ async function fetchViaTab(tabId: number, req: TransportRequest, trail: string[]
       } catch (e) {
         trail.push(`content-script tab ${tabId}: ${(e as Error).message === 'PPSC_ATTEMPT_TIMEOUT' ? 'did not answer in time' : (e as Error).message} (${ms()} ms)`);
         tabTransport.delete(tabId);
-        if ((e as Error).message === 'PPSC_ATTEMPT_TIMEOUT') return null;
+        if ((e as Error).message === 'PPSC_ATTEMPT_TIMEOUT') { SleepingTabs.mark(tabId); return null; }
       }
     } else {
       trail.push(`content-script tab ${tabId}: not loaded (reload the tab to enable the fast path)`);
@@ -259,6 +281,7 @@ async function fetchViaTab(tabId: number, req: TransportRequest, trail: string[]
     const probe = fresh && known.path === 'inject' ? true : await withTimeout(chrome.scripting.executeScript({ target: { tabId }, world: 'ISOLATED', func: () => 1, injectImmediately: true }), 2500).catch((e: Error) => e);
     if (probe instanceof Error) {
       tabTransport.delete(tabId);
+      if (probe.message === 'PPSC_ATTEMPT_TIMEOUT') SleepingTabs.mark(tabId);
       trail.push(`inject tab ${tabId}: ${probe.message === 'PPSC_ATTEMPT_TIMEOUT' ? 'tab unresponsive (frozen or still loading) — click the tab once' : probe.message} (${ms()} ms)`);
       return null;
     }
@@ -711,7 +734,7 @@ async function handle(msg: BackgroundMessage, sender: chrome.runtime.MessageSend
     case 'ping':
       return 'pong';
     case 'dv.fetch':
-      return dvFetch(msg);
+      return stayAwake(dvFetch(msg));
     case 'dv.abort':
       return dvAbort(msg.requestId);
     case 'imp.rule.set':

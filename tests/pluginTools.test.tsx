@@ -5,6 +5,7 @@ import { PluginRegistrationService as Reg, planUpdate, validateImage, validateSt
 import { AssemblyBackupService } from '../src/shared/services/plugins/AssemblyBackupService';
 import { createZip, readZip } from '../src/shared/services/codegen/zip';
 import { base64ToBytes } from '../src/shared/utils/encoding';
+import { preciseTimestamp } from '../src/shared/utils/browser';
 import { setTransport } from '../src/shared/services/clientFactory';
 import { StorageKeys, StorageService } from '../src/shared/storage/StorageService';
 import { useAppStore } from '../src/ui/state/appStore';
@@ -46,6 +47,31 @@ describe('reading a DLL', () => {
 });
 
 describe('updating an assembly', () => {
+  /** Dataverse never answers the update; `finished` tells whether it did the work all the same. */
+  const silent = async (finished: boolean) => {
+    const info = { ...(await readAssembly(dll)), publicKeyToken: '' };
+    let sent = false;
+    const s = setup((_p, m) => {
+      if (m === 'PATCH') { sent = true; return { status: 0, timedOut: true }; }
+      if (m === 'GET') return json(sent && finished ? { version: info.version, modifiedon: '2026-12-30T10:05:00Z' } : { version: '1.2.0.0', modifiedon: '2026-12-01T10:00:00Z' });
+      return created(9);
+    });
+    return { ...s, run: Reg.update(s.client, asm(), dll, info, planUpdate(asm(), [type('Gone', 21)], info), []) };
+  };
+  it('gives Dataverse minutes, and accepts an update that finished without an answer', async () => {
+    const s = await silent(true);
+    expect(await s.run).toEqual({ failed: [] });
+    expect(s.t.calls.find((c) => c.method === 'PATCH')!.timeoutMs).toBe(280_000);
+  });
+  it('says that the result is not known, and leaves the classes alone, while the update may still run', async () => {
+    const s = await silent(false);
+    await expect(s.run).rejects.toThrow(/result is not known.*Unregistered for this update: Gone/);
+    expect(s.log().filter((l) => l.startsWith('POST'))).toEqual([]);
+  });
+  it('names the saved DLL with the local time down to the microsecond', () => {
+    expect(preciseTimestamp(new Date(2026, 0, 2, 3, 4, 5, 67), 8)).toBe('2026-01-02-03-04-05-067008');
+    expect(preciseTimestamp()).toMatch(/^\d{4}(-\d{2}){5}-\d{6}$/);
+  });
   it('blocks another assembly, another key, managed and packaged ones, and lost classes that have steps', async () => {
     const info = await readAssembly(dll);
     const same = asm({ publicKeyToken: info.publicKeyToken.toUpperCase() });
@@ -61,8 +87,8 @@ describe('updating an assembly', () => {
     const { client, log, t } = setup((_p, m) => (m === 'PATCH' ? dvError(400, 'refused') : created(9)));
     const plan = planUpdate(asm(), [type('Gone', 21)], info);
     await expect(Reg.update(client, asm(), dll, info, plan, plan.added)).rejects.toThrow('refused');
-    expect(log()).toEqual([`DELETE plugintypes(${guid(21)})`, `PATCH pluginassemblies(${guid(1)})`, 'POST plugintypes']);
-    expect(body(t, 2)).toMatchObject({ plugintypeid: guid(21), typename: 'Gone' });
+    expect(log()).toEqual([`DELETE plugintypes(${guid(21)})`, `GET pluginassemblies(${guid(1)})?$select=version,modifiedon`, `PATCH pluginassemblies(${guid(1)})`, 'POST plugintypes']);
+    expect(body(t, 3)).toMatchObject({ plugintypeid: guid(21), typename: 'Gone' });
   });
 });
 
@@ -123,7 +149,7 @@ const world = (p: string) => {
   if (p.startsWith(`pluginassemblies(${guid(1)})`)) return json({ content: PLUGIN_DLL_BASE64 });
   if (p.startsWith('pluginassemblies(')) return json({ content: null });
   if (p.startsWith('plugintypes?')) return json({ value: [{ plugintypeid: guid(20), typename: 'Contoso.AccountPlugin' }] });
-  if (p.startsWith('sdkmessageprocessingsteps?')) return json({ value: [{ sdkmessageprocessingstepid: guid(30), name: 'On update', stage: 40, mode: 1, rank: 1, statecode: 0, configuration: 'key=secret', _plugintypeid_value: guid(20), _sdkmessageid_value: guid(40), sdkmessageid: { name: 'Update' }, sdkmessagefilterid: { primaryobjecttypecode: 'account' }, _sdkmessageprocessingstepsecureconfigid_value: guid(50) }] });
+  if (p.startsWith('sdkmessageprocessingsteps?')) return json({ value: [{ sdkmessageprocessingstepid: guid(30), name: 'On update', stage: 40, mode: 1, rank: 1, statecode: 0, configuration: 'key=secret', _plugintypeid_value: guid(20), _sdkmessageid_value: guid(40), _sdkmessagefilterid_value: guid(41), sdkmessageid: { name: 'Update' }, sdkmessagefilterid: { primaryobjecttypecode: 'account' }, _sdkmessageprocessingstepsecureconfigid_value: guid(50) }] });
   if (p.startsWith('sdkmessageprocessingstepimages?')) return json({ value: [{ sdkmessageprocessingstepimageid: guid(60), name: 'Pre', entityalias: 'pre', imagetype: 0, attributes: 'name', messagepropertyname: 'Target', _sdkmessageprocessingstepid_value: guid(30) }] });
   return json({ value: [] });
 };
@@ -172,6 +198,40 @@ describe('plug-in screens', () => {
     expect(t.calls.some((c) => c.method !== 'GET')).toBe(false);
     fireEvent.click((await screen.findAllByRole('button', { name: 'Disable step' })).at(-1)!);
     await waitFor(() => expect(t.calls.filter((c) => c.method === 'PATCH').map((c) => JSON.parse(c.bodyText!))).toEqual([{ statecode: 1, statuscode: 2 }]));
+  });
+  it('names the assembly, the step and the image with its step in every message', async () => {
+    let refuse = false;
+    const env = makeEnv();
+    setTransport(new MockTransport((r) => (r.method === 'GET' ? world(decodeURIComponent(r.url).split('/api/data/v9.2/')[1]) : refuse ? dvError(400, 'refused') : created(9))));
+    await StorageService.set(StorageKeys.environments, [env]);
+    useAppStore.setState({ environments: [env], activeEnvId: env.id, notifications: [] });
+    render(<PluginRegistration />);
+    fireEvent.click(await screen.findByText('Contoso.Plugins'));
+    await screen.findByRole('group', { name: 'Update of account' });
+    const titles = () => useAppStore.getState().notifications.map((n) => n.title);
+    const save = async (button: string | RegExp, said: RegExp) => {
+      fireEvent.click(await screen.findByRole('button', { name: button }));
+      const dialog = await screen.findByRole('dialog');
+      fireEvent.click(within(dialog).getByRole('button', { name: /^(Save|Register|Update)/ }));
+      await waitFor(() => expect(titles().join('\n')).toMatch(new RegExp(said.source, 'm')));
+    };
+    await save('Edit step', /^Step “.+” was updated$/);
+    await save(/^Edit image/, /^Image “.+” of step “.+” was updated$/);
+    refuse = true;
+    await save('Edit step', /^Step “.+” was not updated$/);
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    await save(/^Edit image/, /^Image “.+” of step “.+” was not updated$/);
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: /Register assembly/ }));
+    const file = new File([dll as BlobPart], 'x.dll');
+    Object.defineProperty(file, 'arrayBuffer', { value: async () => dll.slice().buffer });
+    fireEvent.change(await screen.findByLabelText('Assembly file'), { target: { files: [file] } });
+    await screen.findByLabelText('Contoso.AccountPlugin');
+    fireEvent.click(screen.getByRole('button', { name: 'Register' }));
+    await waitFor(() => expect(titles()).toContain('Assembly “Contoso.Plugins” was not registered'));
+    refuse = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Register' }));
+    await waitFor(() => expect(titles()).toContain('Assembly “Contoso.Plugins” 1.2.3.4 was registered'));
   });
   it('shows what is switched off in red, and long column lists on request', () => {
     render(<><StateBadge on={false} /><NameChips names="a, b,c" max={2} /><NameChips names="" empty="Any column" /></>);

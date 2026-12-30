@@ -6,6 +6,7 @@ import {
   SecurityRoleService, getAllAsMe, mapRole, maxDepth, groupRolePrivileges, PRIV_VERBS,
   type Depth, type PrivVerb, type Principal, type RoleInfo, type RoleMatrix, type TablePermission, type TableRoleRow,
 } from './SecurityRoleService';
+import { mapLimit } from '../../utils/parallel';
 
 /**
  * Who has which security roles, and what those roles let them do.
@@ -205,10 +206,11 @@ export const UserSecurityService = {
       getAllAsMe<{ teamid: string; name: string }>(client, `systemusers(${id})/teammembership_association?$select=teamid,name`, 5000),
     ]);
     const grants: UserRoleGrant[] = direct.map((role) => ({ role, via: 'direct' as const }));
-    for (const t of teamRows) {
+    const viaTeams = await mapLimit(teamRows, async (t) => {
       const team = { id: clean(t.teamid), name: t.name };
-      for (const role of await SecurityRoleService.principalRoles(client, { kind: 'team', id: team.id })) grants.push({ role, via: { team } });
-    }
+      return (await SecurityRoleService.principalRoles(client, { kind: 'team', id: team.id })).map((role): UserRoleGrant => ({ role, via: { team } }));
+    });
+    grants.push(...viaTeams.flat());
     grants.sort((a, b) => a.role.name.localeCompare(b.role.name));
     return { grants, tables: await UserSecurityService.mergedAccess(client, grants.map((g) => g.role), onProgress) };
   },

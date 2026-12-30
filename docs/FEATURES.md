@@ -88,6 +88,8 @@ Other features: new names start with the fixed publisher prefix of the chosen so
 
 **Role Tables**: pick a security role and see every table it has permissions on (same matrix), with filters for custom tables and full access, a tab for non-table privileges, and CSV/JSON export. Click a table to see every role with permissions on it.
 
+**Table Automation Explorer**: plug-in steps, processes, cloud flows, form scripts, Custom APIs and relationships of a table, as lists, a tree and a graph, with CSV/JSON export. *Field dependencies* shows what uses one column, including the JavaScript of the table's forms and views and, on request, of its command bar (classic and modern): where each script runs, the line numbers and the code, with constants followed across files and a list of the scripts that were searched.
+
 **User Security Explorer**: for one user, every security role (direct and through teams) and the table permissions they add up to (highest level per privilege, with the roles that give it); or every user with their roles, filterable by role, with CSV/JSON export.
 
 **Users with Table Access ⚡**: for a table, every user who can reach it (directly or through a team) with each privilege and access level, the roles that give it, filters and CSV/JSON export.

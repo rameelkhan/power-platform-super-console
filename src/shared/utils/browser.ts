@@ -40,6 +40,12 @@ export function readFileAsText(file: File): Promise<string> {
   });
 }
 
+/** Local date and time down to the microsecond: yyyy-MM-dd-HH-mm-ss-ffffff. */
+export function preciseTimestamp(d = new Date(), micros = Math.floor((performance.now() % 1) * 1000)): string {
+  const p = (n: number, size = 2) => String(n).padStart(size, '0');
+  return [p(d.getFullYear(), 4), p(d.getMonth() + 1), p(d.getDate()), p(d.getHours()), p(d.getMinutes()), p(d.getSeconds()), p(d.getMilliseconds(), 3) + p(micros, 3)].join('-');
+}
+
 export function timestampForFile(d = new Date()): string {
   return d.toISOString().replace(/[:.]/g, '-').slice(0, 19);
 }

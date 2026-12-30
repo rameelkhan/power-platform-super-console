@@ -52,11 +52,11 @@ function Registration({ env, client }: { env: DataverseEnvironment; client: Data
   const shown = types?.map((t) => ({ ...t, visible: !wanted || t.typeName.toLowerCase().includes(wanted) ? t.steps : t.steps.filter((s) => [s.name, s.message, s.table].some((v) => v.toLowerCase().includes(wanted))) }))
     .filter((t) => !wanted || t.visible.length || t.typeName.toLowerCase().includes(wanted));
 
-  const act = useAction(async (done: string, fn: () => Promise<unknown>) => {
-    try { await fn(); notify({ tone: 'success', title: done }); }
+  const act = useAction(async (what: string, done: string, fn: () => Promise<unknown>) => {
+    try { await fn(); notify({ tone: 'success', title: `${what} was ${done}` }); }
     // Also after a failure: part of it may have been done.
     finally { loaded.reload(); }
-  }, 'The change was not completed');
+  }, (what, done) => `${what} was not ${done}`);
 
   const finish = (message: string) => { setOpen(null); notify({ tone: 'success', title: message }); loaded.reload(); };
 
@@ -67,23 +67,23 @@ function Registration({ env, client }: { env: DataverseEnvironment; client: Data
       message: `This deletes the assembly, ${all.length} class(es) and ${steps} step(s) with their images from ${env.name}. It cannot be undone. Use Plugin Assembly Backup first to keep the DLL and a list of the steps.`,
     });
     if (!ok) return;
-    await act.run(`${a.name} was unregistered`, async () => { await Reg.unregister(client, all, a); setSelectedId(''); });
+    await act.run(`Assembly “${a.name}”`, 'unregistered', async () => { await Reg.unregister(client, all, a); setSelectedId(''); });
     assemblies.reload();
   };
   const removeType = async (t: PluginType) => {
-    if (await confirm({ title: `Unregister ${t.typeName}?`, destructive: true, confirmLabel: 'Unregister class', message: `This deletes the class and its ${t.steps.length} step(s) with their images. It cannot be undone.` })) await act.run('The class was unregistered', () => Reg.unregister(client, [t]));
+    if (await confirm({ title: `Unregister ${t.typeName}?`, destructive: true, confirmLabel: 'Unregister class', message: `This deletes the class and its ${t.steps.length} step(s) with their images. It cannot be undone.` })) await act.run(`Class “${t.typeName}”`, 'unregistered', () => Reg.unregister(client, [t]));
   };
   const removeStep = async (s: PluginStep) => {
-    if (await confirm({ title: 'Unregister this step?', destructive: true, confirmLabel: 'Unregister step', message: `${s.name}: the step, its ${s.images.length} image(s) and its secure configuration are deleted. Disable it instead if you may need it again.` })) await act.run('The step was unregistered', () => Reg.deleteStep(client, s));
+    if (await confirm({ title: 'Unregister this step?', destructive: true, confirmLabel: 'Unregister step', message: `${s.name}: the step, its ${s.images.length} image(s) and its secure configuration are deleted. Disable it instead if you may need it again.` })) await act.run(`Step “${s.name}”`, 'unregistered', () => Reg.deleteStep(client, s));
   };
   const toggle = async (s: PluginStep) => {
     if (s.enabled && !(await confirm({ title: 'Disable this step?', destructive: true, confirmLabel: 'Disable step', message: `${s.name} no longer runs until it is enabled again.` }))) return;
-    await act.run(s.enabled ? 'The step was disabled' : 'The step was enabled', () => Reg.setEnabled(client, s, !s.enabled));
+    await act.run(`Step “${s.name}”`, s.enabled ? 'disabled' : 'enabled', () => Reg.setEnabled(client, s, !s.enabled));
   };
-  const removeImage = async (i: StepImage) => {
-    if (await confirm({ title: `Unregister image ${i.name}?`, destructive: true, confirmLabel: 'Unregister image', message: `Code that reads the alias “${i.alias}” no longer finds it.` })) await act.run('The image was unregistered', () => Reg.deleteImage(client, i));
+  const removeImage = async (s: PluginStep, i: StepImage) => {
+    if (await confirm({ title: `Unregister image ${i.name}?`, destructive: true, confirmLabel: 'Unregister image', message: `Code that reads the alias “${i.alias}” no longer finds it.` })) await act.run(`Image “${i.name}” of step “${s.name}”`, 'unregistered', () => Reg.deleteImage(client, i));
   };
-  const download = useAction(async (a: PluginAssembly) => { const f = await AssemblyBackupService.file(client, a); downloadBlob(f.name, new Blob([f.bytes as BlobPart])); }, 'The file could not be downloaded');
+  const download = useAction(async (a: PluginAssembly) => { const f = await AssemblyBackupService.file(client, a); downloadBlob(f.name, new Blob([f.bytes as BlobPart])); }, (a) => `Assembly “${a.name}” was not downloaded`);
   const busy = act.busy;
 
   return (
@@ -154,7 +154,7 @@ function Registration({ env, client }: { env: DataverseEnvironment; client: Data
                                 <FactList items={[['Columns', <NameChips key="c" names={i.attributes} />]]} />
                               </div>
                               <IconButton label={`Edit image ${i.name}`} disabled={busy || s.managed} onClick={() => setOpen({ kind: 'image', step: s, image: i })}><Pencil /></IconButton>
-                              <IconButton label={`Unregister image ${i.name}`} disabled={busy || s.managed} onClick={() => void removeImage(i)}><Trash2 /></IconButton>
+                              <IconButton label={`Unregister image ${i.name}`} disabled={busy || s.managed} onClick={() => void removeImage(s, i)}><Trash2 /></IconButton>
                             </li>
                           ))}
                         </ul>
@@ -169,12 +169,13 @@ function Registration({ env, client }: { env: DataverseEnvironment; client: Data
         </div>
       </div>
       {open?.kind === 'assembly' && <AssemblyDialog client={client} current={open.update ? current : undefined} types={types ?? []} solutions={solutions.data ?? []} onClose={() => { setOpen(null); loaded.reload(); }}
-        onDone={(id, failed) => {
+        onDone={(id, failed, info) => {
           setOpen(null); setSelectedId(id); assemblies.reload(); loaded.reload();
-          notify(failed.length ? { tone: 'warning', title: `${failed.length} class(es) were not registered`, message: failed.join('\n') } : { tone: 'success', title: open.update ? 'The assembly was updated' : 'The assembly was registered' });
+          const done = `Assembly “${info.name}” ${info.version} was ${open.update ? 'updated' : 'registered'}`;
+          notify(failed.length ? { tone: 'warning', title: `${done}, but ${failed.length} class(es) were not registered`, message: failed.join('\n') } : { tone: 'success', title: done });
         }} />}
-      {open?.kind === 'step' && <StepDialog client={client} type={open.type} step={open.step} copy={open.copy} solutions={solutions.data ?? []} onClose={() => setOpen(null)} onDone={() => finish('The step was saved')} />}
-      {open?.kind === 'image' && <ImageDialog client={client} step={open.step} image={open.image} onClose={() => setOpen(null)} onDone={() => finish('The image was saved')} />}
+      {open?.kind === 'step' && <StepDialog client={client} type={open.type} step={open.step} copy={open.copy} solutions={solutions.data ?? []} onClose={() => setOpen(null)} onDone={(name) => finish(`Step “${name}” was ${open.step && !open.copy ? 'updated' : 'registered'}`)} />}
+      {open?.kind === 'image' && <ImageDialog client={client} step={open.step} image={open.image} onClose={() => setOpen(null)} onDone={(name) => finish(`Image “${name}” of step “${open.step.name}” was ${open.image ? 'updated' : 'registered'}`)} />}
       {dialog}
     </div>
   );

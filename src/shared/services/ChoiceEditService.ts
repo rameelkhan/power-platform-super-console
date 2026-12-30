@@ -5,6 +5,7 @@ import type { DataverseUpdateExecutionOptions, ODataCollection } from '../types/
 import { languageName } from '../utils/format';
 import { ChoiceService, type ChoiceOption, type ChoiceSet } from './ChoiceService';
 import { MetadataService } from './MetadataService';
+import { mapLimit } from '../utils/parallel';
 
 export type Texts = Record<number, string>;
 
@@ -228,18 +229,14 @@ export const ChoiceEditService = {
 
   /** How many records use the values, per column. Dataverse stops counting at 5,000. */
   async usage(client: DataverseClient, columns: ChoiceColumnRef[], values: number[]): Promise<UsageCount[]> {
-    const out: UsageCount[] = [];
-    for (const col of columns) {
-      out.push(...await Promise.all(values.map(async (value): Promise<UsageCount> => {
-        const column = `${col.table}.${col.column}`;
-        try {
-          const r = await client.get<ODataCollection<unknown> & { '@odata.count'?: number }>(`${col.entitySet}?$select=${col.idColumn}&$filter=${encodeURIComponent(usesValue(col, value))}&$count=true&$top=1`);
-          const count = Math.max(r['@odata.count'] ?? 0, r.value.length);
-          return { value, column, count, more: count >= COUNT_LIMIT };
-        } catch (e) { return { value, column, error: describeError(e).message }; }
-      })));
-    }
-    return out;
+    return mapLimit(columns.flatMap((col) => values.map((value) => ({ col, value }))), async ({ col, value }): Promise<UsageCount> => {
+      const column = `${col.table}.${col.column}`;
+      try {
+        const r = await client.get<ODataCollection<unknown> & { '@odata.count'?: number }>(`${col.entitySet}?$select=${col.idColumn}&$filter=${encodeURIComponent(usesValue(col, value))}&$count=true&$top=1`);
+        const count = Math.max(r['@odata.count'] ?? 0, r.value.length);
+        return { value, column, count, more: count >= COUNT_LIMIT };
+      } catch (e) { return { value, column, error: describeError(e).message }; }
+    });
   },
 
   /** Columns whose default value is one of these values. Only a hint: a column that cannot be read is left out. */

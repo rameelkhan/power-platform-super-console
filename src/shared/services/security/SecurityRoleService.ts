@@ -3,6 +3,7 @@ import { odataString } from '../../dataverse/DataverseClient';
 import { normalizeGuid } from '../../utils/guid';
 import { MetadataService } from '../MetadataService';
 import { UserService } from '../UserService';
+import { mapLimit } from '../../utils/parallel';
 
 /**
  * Security-role services shared by the role tools:
@@ -389,12 +390,14 @@ export const SecurityRoleService = {
 
     const roleIds = Array.from(new Set(rows.map((r) => r.roleId)));
     const roles = new Map<string, RoleInfo>();
-    for (const part of chunk(roleIds, 15)) {
-      onProgress?.(`Reading role details (${roles.size}/${roleIds.length})…`);
+    let read = 0;
+    onProgress?.(`Reading role details (0/${roleIds.length})…`);
+    await mapLimit(chunk(roleIds, 15), async (part) => {
       const f = part.map((id) => `roleid eq ${id}`).join(' or ');
       const r = await client.get<{ value: any[] }>(`roles?$select=${ROLE_SELECT}&$filter=${encodeURIComponent(f)}`, AS_ME);
       for (const x of r.value ?? []) roles.set(clean(x.roleid), mapRole(x));
-    }
+      onProgress?.(`Reading role details (${read += part.length}/${roleIds.length})…`);
+    });
     return { rows: groupTablePermissions(table, rows, roles), method };
   },
 };

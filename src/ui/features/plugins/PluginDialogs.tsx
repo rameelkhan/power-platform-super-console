@@ -8,7 +8,7 @@ import {
   IMAGE_TYPES, PluginRegistrationService as Reg, STAGES, defaultStepName, planUpdate, validateImage, validateStep,
   type PluginAssembly, type PluginStep, type PluginType, type StepDraft, type StepImage,
 } from '../../../shared/services/plugins/PluginRegistrationService';
-import { downloadBlob } from '../../../shared/utils/browser';
+import { downloadBlob, preciseTimestamp } from '../../../shared/utils/browser';
 import { Button, Checkbox, Field, Input, Select, Textarea } from '../../components/ui/primitives';
 import { EntityPicker } from '../../components/TablePicker';
 import { Notice, SearchInput } from '../../components/common';
@@ -31,7 +31,7 @@ export function SolutionSelect({ value, onChange, solutions }: { value: string; 
 
 /** Register a new assembly, or replace the DLL of a registered one. */
 export function AssemblyDialog({ client, current, types, solutions, onClose, onDone }: {
-  client: DataverseClient; current?: PluginAssembly; types: PluginType[]; solutions: MoverSolution[]; onClose: () => void; onDone: (id: string, failed: string[]) => void;
+  client: DataverseClient; current?: PluginAssembly; types: PluginType[]; solutions: MoverSolution[]; onClose: () => void; onDone: (id: string, failed: string[], info: AssemblyInfo) => void;
 }) {
   const [file, setFile] = React.useState<{ name: string; bytes: Uint8Array; info: AssemblyInfo } | null>(null);
   const [problem, setProblem] = React.useState('');
@@ -56,14 +56,14 @@ export function AssemblyDialog({ client, current, types, solutions, onClose, onD
     const classes = offered.filter((c) => chosen.has(c.typeName));
     if (!current) {
       const r = await Reg.register(client, file.bytes, file.info, classes, { solution });
-      onDone(r.id, r.failed);
+      onDone(r.id, r.failed, file.info);
       return;
     }
     // Without the backup the update does not start.
-    if (backup) { const old = await AssemblyBackupService.file(client, current); downloadBlob(`${current.name}_${current.version}.dll`, new Blob([old.bytes as BlobPart])); }
+    if (backup) { const old = await AssemblyBackupService.file(client, current); downloadBlob(`${current.name}_${current.version}_${preciseTimestamp()}.dll`, new Blob([old.bytes as BlobPart])); }
     const r = await Reg.update(client, current, file.bytes, file.info, plan!, classes);
-    onDone(current.id, r.failed);
-  }, current ? 'The assembly was not updated' : 'The assembly was not registered');
+    onDone(current.id, r.failed, file.info);
+  }, `Assembly “${current?.name ?? file?.info.name ?? ''}” was not ${current ? 'updated' : 'registered'}`);
 
   return (
     <Dialog open onOpenChange={(v) => !v && !save.busy && onClose()} wide title={current ? `Update ${current.name}` : 'Register new assembly'}
@@ -124,7 +124,7 @@ function ColumnPicker({ client, table, value, onChange, label, all }: { client: 
 }
 
 export function StepDialog({ client, type, step, copy, solutions, onClose, onDone }: {
-  client: DataverseClient; type: PluginType; step?: PluginStep; /** Start a new step from this one. */ copy?: boolean; solutions: MoverSolution[]; onClose: () => void; onDone: () => void;
+  client: DataverseClient; type: PluginType; step?: PluginStep; /** Start a new step from this one. */ copy?: boolean; solutions: MoverSolution[]; onClose: () => void; onDone: (name: string) => void;
 }) {
   const editing = !!step && !copy;
   const [d, setD] = React.useState<StepDraft>(() => ({
@@ -141,7 +141,7 @@ export function StepDialog({ client, type, step, copy, solutions, onClose, onDon
   const setTable = (table: string) => change({ table, filterId: tables.data?.find((t) => t.table === table.trim().toLowerCase())?.filterId });
   const problems = validateStep(d);
   if (d.table && !d.filterId) problems.push(`${d.message || 'This message'} is not available on “${d.table}”.`);
-  const save = useAction(async () => { await Reg.saveStep(client, d, solution); onDone(); }, 'The step was not saved');
+  const save = useAction(async () => { await Reg.saveStep(client, d, solution); onDone(d.name.trim()); }, `Step “${d.name.trim()}” was not ${editing ? 'updated' : 'registered'}`);
 
   return (
     <Dialog open onOpenChange={(v) => !v && !save.busy && onClose()} wide title={editing ? 'Edit step' : 'Register new step'} description={type.typeName}
@@ -186,7 +186,7 @@ export function defaultImageName(type: number, images: Pick<StepImage, 'name' | 
   return name;
 }
 
-export function ImageDialog({ client, step, image, onClose, onDone }: { client: DataverseClient; step: PluginStep; image?: StepImage; onClose: () => void; onDone: () => void }) {
+export function ImageDialog({ client, step, image, onClose, onDone }: { client: DataverseClient; step: PluginStep; image?: StepImage; onClose: () => void; onDone: (name: string) => void }) {
   const [d, setD] = React.useState(() => {
     const type = image?.type ?? (step.message.startsWith('Create') ? 1 : 0);
     const name = defaultImageName(type, step.images);
@@ -198,7 +198,7 @@ export function ImageDialog({ client, step, image, onClose, onDone }: { client: 
     setD({ ...d, type, ...(!image && d.name === was ? { name: now } : {}), ...(!image && d.alias === was ? { alias: now } : {}) });
   };
   const problems = validateImage(d, step);
-  const save = useAction(async () => { await Reg.saveImage(client, step, d); onDone(); }, 'The image was not saved');
+  const save = useAction(async () => { await Reg.saveImage(client, step, d); onDone(d.name.trim()); }, `Image “${d.name.trim()}” of step “${step.name}” was not ${image ? 'updated' : 'registered'}`);
   return (
     <Dialog open onOpenChange={(v) => !v && !save.busy && onClose()} title={image ? 'Edit image' : 'Register new image'} description={step.name}
       footer={<><Button variant="outline" disabled={save.busy} onClick={onClose}>Cancel</Button><Button disabled={save.busy || !!problems.length} onClick={() => void save.run()}>{image ? 'Save image' : 'Register image'}</Button></>}

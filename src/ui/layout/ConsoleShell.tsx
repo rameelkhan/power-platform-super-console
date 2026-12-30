@@ -320,8 +320,8 @@ export function ConsoleShell() {
                 {!history.length && <div className="p-3 text-xs text-muted-foreground">No notifications yet</div>}
                 {history.map((n) => (
                   <div key={n.id} className="border-b border-border px-3 py-2 text-xs last:border-b-0">
-                    <div className="flex items-center gap-2"><Badge variant={n.tone === 'error' ? 'destructive' : n.tone === 'success' ? 'success' : n.tone === 'warning' ? 'warning' : 'secondary'}>{n.tone}</Badge><span className="truncate font-medium">{n.title}</span><span className="ml-auto shrink-0 font-mono text-[12px] text-muted-foreground">{new Date(n.at).toLocaleTimeString()}</span></div>
-                    {n.message && <div className="mt-1 whitespace-pre-wrap text-muted-foreground">{n.message}</div>}
+                    <div className="flex items-start gap-2"><Badge variant={n.tone === 'error' ? 'destructive' : n.tone === 'success' ? 'success' : n.tone === 'warning' ? 'warning' : 'secondary'}>{n.tone}</Badge><span className="min-w-0 font-medium [overflow-wrap:anywhere]">{n.title}</span><span className="ml-auto shrink-0 font-mono text-[12px] text-muted-foreground">{new Date(n.at).toLocaleTimeString()}</span></div>
+                    {n.message && <div className="mt-1 whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">{n.message}</div>}
                   </div>
                 ))}
               </div>

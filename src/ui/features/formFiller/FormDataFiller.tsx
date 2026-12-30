@@ -17,6 +17,7 @@ import { EmptyState, ErrorState, LoadingState, Notice, PanelHeader } from '../..
 import { useConfirm } from '../../components/Dialog';
 import { cn } from '../../lib/cn';
 import type { AttributeMetadata } from '../../../shared/types/dataverse';
+import { mapLimit } from '../../../shared/utils/parallel';
 
 interface FormInfo { entityName: string; recordId: string | null; formType: number; fields: (FormFieldDescriptor & { hasControl: boolean; canUpdate: boolean; canCreate: boolean })[]; error?: string }
 
@@ -195,10 +196,10 @@ export default function FormDataFiller({ compact }: FeatureProps) {
       const gen = new DataGenerator();
       const targets = Array.from(new Set(eligible.filter((f) => selected.has(f.name) && f.type === 'lookup').flatMap((f) => f.targets ?? [])));
       const candidates: Record<string, { id: string; name: string; entityType: string }[]> = {};
-      for (const t of targets) {
+      await mapLimit(targets, async (t) => {
         const r = await RecordService.randomRecord(client, t).catch(() => null);
         candidates[t] = r ? [{ id: r.id, name: r.name, entityType: t }] : [];
-      }
+      });
       const out: Record<string, GeneratedValue> = {};
       for (const f of eligible) if (selected.has(f.name)) out[f.name] = gen.valueFor(f, candidates);
       setGenerated(out);

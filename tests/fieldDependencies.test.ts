@@ -56,7 +56,7 @@ describe('FieldDependencyService', () => {
 
   it('collects confirmed and inferred usages across components', async () => {
     MetadataService.clearCache();
-    const r = await FieldDependencyService.analyze(makeClient(makeEnv(), transport()), d, 'adv_status');
+    const { result: r } = await FieldDependencyService.analyze(makeClient(makeEnv(), transport()), d, 'adv_status');
     const by = (kind: string) => r.rows.filter((x) => x.kind === kind);
     expect(r.displayName).toBe('Approval status');
     expect(by('form').map((x) => [x.name, x.confidence])).toEqual([['Main', 'confirmed']]);
@@ -74,7 +74,7 @@ describe('FieldDependencyService', () => {
 
   it('still returns the other sources when Dataverse dependency records are denied', async () => {
     MetadataService.clearCache();
-    const r = await FieldDependencyService.analyze(makeClient(makeEnv(), transport(true)), d, 'adv_status');
+    const { result: r } = await FieldDependencyService.analyze(makeClient(makeEnv(), transport(true)), d, 'adv_status');
     expect(r.sources[0]).toMatchObject({ ok: false });
     expect(r.sources[0].error).toMatch(/Access denied/);
     expect(r.rows.some((x) => x.kind === 'form')).toBe(true);

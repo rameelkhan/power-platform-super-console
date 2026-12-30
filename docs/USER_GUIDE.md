@@ -1,6 +1,6 @@
 # Power Platform Super Console (PPSC): User Guide
 
-PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.30.1**. PPSC puts the tools you normally reach through several portals, the Web API and scripts in a rail and a side panel next to your form, and in one full workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
+PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.30.2**. PPSC puts the tools you normally reach through several portals, the Web API and scripts in a rail and a side panel next to your form, and in one full workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
 
 > **How to read this guide**
 > Part 1 gets you running in five minutes. Part 2 explains how the screens and safety features work. Part 3 is a tool-by-tool reference. Part 4 covers deployment tools (Site Transfer, Data Migrator) and connection strings. Part 5 is troubleshooting and FAQ.
@@ -195,6 +195,8 @@ To change them press **Customize** and click the star on a tile to add or remove
 - **Right-click menu** on a Dynamics page, under *Power Platform Super Console*: Copy record ID, Copy table logical name, Copy record URL, Logical Names (Toggle), Open All Attributes, Toggle GOD Mode and Open Form Inspector.
 - **Text size and spacing** (**Settings**): normal, large or extra large text, and comfortable or compact spacing.
 - **Toolbar button opens** (**Settings**): *Side panel* (default), or a popup: *Auto* (from your screen), *Custom size* (width 360–800, height 420–600, the browser's limit) or *Resizable window*, which remembers its size and position.
+
+**Notifications**: a long message is cut to a few lines. Point at it to see the full text; it stays open while the pointer is on it. The bell at the top right keeps the latest messages in full.
 
 ## 2.8 CSV exports
 
@@ -567,10 +569,23 @@ Power Automate and Maker links need the Power Platform environment ID (set it in
 | Workflows & processes, Power Automate flows | What runs, when, and whether it is on |
 | JavaScript / form events | Libraries and handlers per form |
 | Custom APIs / actions, Relationships | APIs bound to or using the table, and its relationships |
-| Field dependencies | Pick a column to see every form, view, process, step, flow and script that uses it |
+| Field dependencies | Pick a column (the picker works like the table picker) to see every form, view, process, step, flow and script that uses it, with the lines of code; the command bar on request |
 | Dependencies, Graph | Relationship chains, as a tree or a zoomable diagram |
 
 Each source is read when you open its tab; use **Load all remaining** before judging impact, because the combined views only include what has loaded. A failed source has its own **Retry**. Tables export to CSV or JSON. Flows outside solutions are not visible to this tool.
+
+**Scripts in Field dependencies.** PPSC collects the JavaScript that the table really uses and searches its code for the column:
+
+- **Forms**: libraries, event handlers and HTML web resources of every form of the table.
+- **Command bar** (on request): click actions and enable rules of classic buttons, and modern commands that run JavaScript.
+- **Views**: icon scripts of view columns, and events of the editable grid.
+- Libraries that these scripts list as a dependency, and script files that an HTML page loads.
+
+Each script shows where it runs (form and event, button, view), the line numbers and the code. **JS editor** opens it in JavaScript Manager. A constant is followed too: with `Status: "new_status"` in one file, `AccountConstant.Status` in another file is found. A script is **confirmed** when its handler or icon belongs to the column or when it lists the column as a dependency; a match in the code alone is **inferred**.
+
+The **command bar** is not read by itself, because Dataverse can need up to 3 minutes for it the first time. A line above the list says so; select the blue **Read command bar** button to add its buttons, rules and scripts. You can keep working with the list meanwhile.
+
+Open **Scripts searched** under the list to see which scripts were searched, skipped (Microsoft's own) or not readable before you decide that nothing uses a column.
 
 ### Table Icon Manager
 Gives custom tables their own icon in model-driven apps.
@@ -954,10 +969,11 @@ Creates a **modern theme** (colours, font, logo, app header) for model-driven ap
 Registers and maintains plug-ins without the desktop Plug-in Registration Tool. Pick an assembly on the left to see its classes, steps and images. Microsoft's assemblies are hidden until you tick **Show Microsoft assemblies**.
 
 - **Register assembly**: drop the DLL in the green area or click to choose it. PPSC reads its name, version, key and plug-in classes in the browser (the code is not run), you tick the classes to register, and can add everything to a solution. It is registered in the sandbox and stored in the database.
-- **Update**: replaces the DLL (drop the new one in the blue area) and keeps the steps. PPSC first checks that it is the same assembly with the same key, lists new classes, and stops if a class that still has steps is missing. By default the current DLL is downloaded first.
+- **Update**: replaces the DLL (drop the new one in the blue area) and keeps the steps. PPSC first checks that it is the same assembly with the same key, lists new classes, and stops if a class that still has steps is missing. By default the current DLL is downloaded first, as `Name_Version_yyyy-MM-dd-HH-mm-ss-ffffff.dll` in your local time. The update may take up to about 5 minutes; keep the console open.
 - **Steps**: add, edit, copy, enable, disable or unregister. Set the message, table, stage, mode, order, filtering columns, the user it runs as, and both configurations. To change the message or table of a step, copy it and unregister the old one.
 - **What you see per step**: message and table, stage, mode and order, the columns that trigger it (**Runs when changed**), and each image with its alias and columns. A disabled step has a red **Disabled** label.
 - **Images**: add, edit or unregister pre- and post-images; only valid combinations can be saved. A new image is named *PreImage* or *PostImage* to match its type; change the name or alias if your code expects another one.
+- **Messages** after every change, whether it worked or not, name the assembly, class or step; for an image also the step it belongs to.
 - **Unregister** a class or a whole assembly together with its steps, after confirmation (you type the assembly name).
 
 A stored secure configuration is never shown; leave the field empty to keep it. Managed assemblies are read-only, but you can add your own steps to them.

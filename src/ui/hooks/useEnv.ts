@@ -66,7 +66,7 @@ export function useAsync<T>(fn: (() => Promise<T>) | null, deps: unknown[]): Asy
 }
 
 /** Wrap an async action with busy state + error notification. */
-export function useAction<A extends unknown[], R>(fn: (...args: A) => Promise<R>, errorTitle = 'Operation failed') {
+export function useAction<A extends unknown[], R>(fn: (...args: A) => Promise<R>, errorTitle: string | ((...args: A) => string) = 'Operation failed') {
   const [busy, setBusy] = useState(false);
   const notifyError = useAppStore((s) => s.notifyError);
   const run = useCallback(
@@ -75,7 +75,7 @@ export function useAction<A extends unknown[], R>(fn: (...args: A) => Promise<R>
       try {
         return await fn(...args);
       } catch (e) {
-        notifyError(errorTitle, e);
+        notifyError(typeof errorTitle === 'string' ? errorTitle : errorTitle(...args), e);
         return undefined;
       } finally {
         setBusy(false);

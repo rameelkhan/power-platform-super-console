@@ -336,8 +336,10 @@ export const PortalSecurityService = {
     const out: { model: EditorModel; id: string; name: string; label: string }[] = [];
     const seen = new Set<string>();
     // The enhanced and standard models are one mspp_ model: list a site once (the mspp_ entry wins, it carries the same site id).
-    for (const s of [...sources].sort((a, b) => (a.model === 'enhanced' ? 1 : 0) - (b.model === 'enhanced' ? 1 : 0))) {
-      for (const w of await PortalService.websites(client, s.model).catch(() => [])) {
+    const ordered = [...sources].sort((a, b) => (a.model === 'enhanced' ? 1 : 0) - (b.model === 'enhanced' ? 1 : 0));
+    const found = await Promise.all(ordered.map((s) => PortalService.websites(client, s.model).catch(() => [])));
+    for (const [i, s] of ordered.entries()) {
+      for (const w of found[i]) {
         if (seen.has(w.id)) continue;
         seen.add(w.id);
         out.push({ model: s.model, id: w.id, name: w.name, label: s.model === 'adx' ? s.label : 'Power Pages (mspp_)' });

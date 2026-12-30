@@ -1,8 +1,9 @@
 import * as React from 'react';
-import { Copy, Download, ExternalLink, Loader2, Minus, Plus, Search, Table2, Braces } from 'lucide-react';
+import { Check, Copy, Download, ExternalLink, Loader2, Minus, PanelTop, Plus, Search, Table2, Braces } from 'lucide-react';
 import type { DataverseClient } from '../../../shared/dataverse/DataverseClient';
 import type { AutomationDiscovery } from '../../../shared/services/automation/AutomationDiscoveryService';
-import { FieldDependencyService, type FieldDependencyResult } from '../../../shared/services/automation/FieldDependencyService';
+import { FieldDependencyService, type FieldDependencyAnalysis, type FieldDependencyResult, type FieldDependencyRow } from '../../../shared/services/automation/FieldDependencyService';
+import { HIT_LABEL } from '../../../shared/services/automation/ScriptUsageService';
 import { layoutGraph, pathIds } from '../../../shared/services/automation/GraphLayout';
 import type { DepGraph, DepNode, NodeType } from '../../../shared/services/automation/DependencyIntelligenceService';
 import { componentLinks, TARGET_LABEL, type ComponentLink, type ComponentRef, type LinkContext } from '../../../shared/services/automation/ComponentLinks';
@@ -15,17 +16,18 @@ import { downloadText, timestampForFile } from '../../../shared/utils/browser';
 import { useAppStore } from '../../state/appStore';
 import { Button, Card, Select } from '../../components/ui/primitives';
 import { NameChips, Notice, SearchInput } from '../../components/common';
+import { FieldPicker, type PickerTable } from '../../components/TablePicker';
 import { cn } from '../../lib/cn';
 
 // ---------------- colour codes ----------------
 
 /** One colour per component kind, used by chips, the graph and the legend. */
 export const KIND_COLOR: Record<string, string> = {
-  table: '#3b82f6', form: '#eab308', view: '#84cc16', chart: '#a3e635', column: '#14b8a6', relationship: '#0ea5e9', webresource: '#ec4899', handler: '#f472b6',
+  table: '#3b82f6', form: '#eab308', view: '#84cc16', chart: '#a3e635', column: '#14b8a6', relationship: '#0ea5e9', webresource: '#ec4899', script: '#ec4899', handler: '#f472b6', button: '#d946ef',
   step: '#f97316', image: '#fb923c', plugintype: '#a855f7', assembly: '#8b5cf6', process: '#10b981', flow: '#06b6d4', customapi: '#ef4444', component: '#94a3b8',
 };
 export const KIND_LABEL: Record<string, string> = {
-  table: 'Table', form: 'Form', view: 'View', chart: 'Chart', column: 'Column', relationship: 'Relationship', webresource: 'Web resource', handler: 'Form script', step: 'Plug-in step', image: 'Step image',
+  table: 'Table', form: 'Form', view: 'View', chart: 'Chart', column: 'Column', relationship: 'Relationship', webresource: 'Web resource', script: 'JavaScript', handler: 'Form script', button: 'Command bar', step: 'Plug-in step', image: 'Step image',
   plugintype: 'Plug-in type', assembly: 'Assembly', process: 'Workflow / process', flow: 'Cloud flow', customapi: 'Custom API', component: 'Other component',
 };
 const GOOD = '#22c55e', WARN = '#f59e0b', BAD = '#ef4444', MUTED = '#94a3b8', INFO = '#38bdf8';
@@ -177,31 +179,96 @@ export function ResultPanel<T extends object>({ title, rows, columns, json, file
 
 // ---------------- field dependencies ----------------
 
+const LINES = 4;
+/** The lines of a script that use the column, the first few until asked for all. */
+function ScriptLines({ row }: { row: FieldDependencyRow }) {
+  const [all, setAll] = React.useState(false);
+  const hits = row.hits ?? [];
+  return (
+    <div className="space-y-1">
+      <div>{row.usage}</div>
+      {hits.length > 0 && (
+        <ul className="min-w-[26rem] max-w-[640px] space-y-px rounded border border-border/60 bg-muted/30 px-2 py-1">
+          {(all ? hits : hits.slice(0, LINES)).map((h) => (
+            <li key={`${h.line}|${h.kind}`} className="flex gap-2 text-[12px]" title={`${HIT_LABEL[h.kind]}${h.via ? `: ${h.via}` : ''}`}>
+              <span className="w-10 shrink-0 text-right font-mono text-muted-foreground">{h.line}</span>
+              <code className={cn('min-w-0 break-all font-mono', h.kind === 'comment' && 'italic text-muted-foreground')}>{h.code}</code>
+            </li>
+          ))}
+        </ul>
+      )}
+      {hits.length > LINES && <Button size="xs" variant="ghost" onClick={() => setAll(!all)}>{all ? 'Show fewer lines' : `Show all ${hits.length} lines`}</Button>}
+    </div>
+  );
+}
+
+function ScriptPlaces({ where }: { where: string[] }) {
+  const shown = where.slice(0, 5);
+  return (
+    <ul className="text-[12px] font-normal text-muted-foreground">
+      {shown.map((w) => <li key={w}>{w}</li>)}
+      {where.length > shown.length && <li><details><summary className="cursor-pointer">{where.length - shown.length} more</summary><ul>{where.slice(shown.length).map((w) => <li key={w}>{w}</li>)}</ul></details></li>}
+    </ul>
+  );
+}
+
+/** Says that the command bar is not part of the result yet, and reads it when asked. */
+function CommandBarNote({ state, reading, onRead, error }: { state: FieldDependencyResult['commandBar']; reading: boolean; onRead: () => void; error?: string }) {
+  const [seconds, setSeconds] = React.useState(0);
+  React.useEffect(() => {
+    if (!reading) return undefined;
+    const t0 = Date.now(); setSeconds(0);
+    const t = setInterval(() => setSeconds(Math.round((Date.now() - t0) / 1000)), 1000);
+    return () => clearInterval(t);
+  }, [reading]);
+  if (state === 'read') return <div role="status" className="flex items-center gap-1.5 text-[13px] text-success"><Check className="size-4" /> The command bar is included.</div>;
+  return (
+    <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-primary/40 bg-primary/5 px-3 py-2 text-[13px]">
+      <PanelTop aria-hidden className="size-5 shrink-0 text-primary" />
+      <div className="min-w-0 flex-1 basis-72">
+        <div className="font-medium">{state === 'failed' ? 'The command bar could not be read completely' : 'The command bar is not included'}</div>
+        <div className="text-xs text-muted-foreground">{state === 'failed' && error ? error : 'Its buttons, rules and scripts may also use this column. Reading it can take up to 3 minutes the first time; you can keep working with this list.'}</div>
+      </div>
+      <Button size="sm" variant="primary" disabled={reading} onClick={onRead}>{reading ? <><Loader2 className="animate-spin" /> Reading… {seconds} s</> : <><PanelTop /> {state === 'failed' ? 'Try again' : 'Read command bar'}</>}</Button>
+    </div>
+  );
+}
+
 export function FieldDependenciesView({ client, d }: { client: DataverseClient; d: AutomationDiscovery }) {
-  const [attrs, setAttrs] = React.useState<{ name: string; display: string; type: string }[]>([]);
-  const [q, setQ] = React.useState('');
+  const [columns, setColumns] = React.useState<PickerTable[]>();
   const [field, setField] = React.useState('');
   const [busy, setBusy] = React.useState('');
   const [err, setErr] = React.useState('');
   const [res, setRes] = React.useState<FieldDependencyResult | null>(null);
+  const [more, setMore] = React.useState<FieldDependencyAnalysis['readCommandBar']>();
+  const [reading, setReading] = React.useState(false);
+  // An answer for a column that is no longer chosen is dropped.
+  const runId = React.useRef(0);
   React.useEffect(() => {
-    setAttrs([]); setRes(null); setField('');
-    void MetadataService.getAttributes(client, d.entity).then((a) => setAttrs(a.filter((x) => !x.IsLogical && !x.AttributeOf).map((x) => ({ name: x.LogicalName, display: labelText(x.DisplayName), type: x.AttributeTypeName?.Value?.replace(/Type$/, '') ?? x.AttributeType })).sort((x, y) => (x.display || x.name).localeCompare(y.display || y.name))), (e) => setErr(String((e as Error).message)));
+    runId.current++;
+    setColumns(undefined); setRes(null); setField(''); setBusy(''); setErr(''); setReading(false);
+    void MetadataService.getAttributes(client, d.entity).then((a) => setColumns(a.filter((x) => !x.IsLogical && !x.AttributeOf).map((x) => ({ logicalName: x.LogicalName, displayName: labelText(x.DisplayName), custom: !!x.IsCustomAttribute, note: x.AttributeTypeName?.Value?.replace(/Type$/, '') ?? x.AttributeType }))), (e) => setErr(String((e as Error).message)));
   }, [client, d.entity]);
-  const list = attrs.filter((a) => matchesQuery(q, a.display, a.name, a.type));
   const run = async (name = field) => {
     if (!name) return;
-    setBusy('Analysing…'); setErr(''); setRes(null);
-    try { setRes(await FieldDependencyService.analyze(client, d, name, setBusy)); } catch (e) { setErr((e as Error).message); } finally { setBusy(''); }
+    const id = ++runId.current;
+    const now = () => id === runId.current;
+    setBusy('Analysing…'); setErr(''); setRes(null); setReading(false);
+    try {
+      const r = await FieldDependencyService.analyze(client, d, name, (m) => { if (now()) setBusy(m); });
+      if (now()) { setRes(r.result); setMore(() => r.readCommandBar); }
+    } catch (e) { if (now()) setErr((e as Error).message); } finally { if (now()) setBusy(''); }
+  };
+  const readCommandBar = async () => {
+    if (!more) return;
+    const id = runId.current;
+    setReading(true);
+    try { const r = await more(); if (id === runId.current) setRes(r); } finally { if (id === runId.current) setReading(false); }
   };
   return (
     <div className="space-y-3 p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <SearchInput value={q} onChange={setQ} placeholder="Find a column by display or logical name" className="w-72" />
-        <Select value={field} onChange={(e) => { setField(e.target.value); void run(e.target.value); }} className="w-80 font-mono" aria-label="Column">
-          <option value="">{list.length} column(s) — pick one…</option>
-          {list.map((a) => <option key={a.name} value={a.name}>{a.display ? `${a.display} — ` : ''}{a.name} ({a.type})</option>)}
-        </Select>
+        <FieldPicker key={d.entity} table={d.entity} columns={columns} error={!!err && !columns} value={field} clearable={false} placeholder="Choose a column…" className="max-w-sm" onChange={(v) => { setField(v); void run(v); }} />
         <Button size="sm" onClick={() => void run()} disabled={!field || !!busy}>{busy ? <Loader2 className="animate-spin" /> : <Search />} Find dependencies</Button>
         {busy && <span className="text-xs text-muted-foreground">{busy}</span>}
       </div>
@@ -214,21 +281,26 @@ export function FieldDependenciesView({ client, d }: { client: DataverseClient; 
             {Array.from(new Set(res.rows.map((r) => r.kind))).map((k) => <span key={k} className="inline-flex items-center gap-1"><KindChip kind={k} /><span className="text-muted-foreground">{res.rows.filter((r) => r.kind === k).length}</span></span>)}
             {!res.rows.length && <Chip color={MUTED}>no dependencies found</Chip>}
           </div>
+          <CommandBarNote state={res.commandBar} reading={reading} onRead={() => void readCommandBar()} error={res.sources.find((x) => x.source.startsWith('Command bar') && !x.ok)?.error} />
           <ResultPanel
             title="Components that use this column"
             fileName={`${res.entity}-${res.attribute}-dependencies`}
             rows={res.rows}
             json={res}
             columns={[
-              { key: 'type', header: 'Component', render: (r) => <span className="inline-flex flex-col gap-0.5"><KindChip kind={r.kind} /><span className="text-[12px] text-muted-foreground">{r.type}</span></span>, text: (r) => `${r.type} ${KIND_LABEL[r.kind]}` },
-              { key: 'name', header: 'Name', render: (r) => <span className="font-medium">{r.name}{r.detail && <div className="text-[12px] font-normal text-muted-foreground">{r.detail}</div>}</span>, text: (r) => `${r.name} ${r.detail ?? ''}` },
-              { key: 'usage', header: 'How it uses the column' },
+              { key: 'type', header: 'Component', render: (r) => <span className="inline-flex flex-col gap-0.5"><KindChip kind={r.kind} />{r.type !== KIND_LABEL[r.kind] && <span className="text-[12px] text-muted-foreground">{r.type}</span>}</span>, text: (r) => `${r.type} ${KIND_LABEL[r.kind]}` },
+              { key: 'name', header: 'Name', render: (r) => <span className="font-medium">{r.name}{r.detail && <div className="text-[12px] font-normal text-muted-foreground">{r.detail}</div>}{r.where && <ScriptPlaces where={r.where} />}</span>, text: (r) => [r.name, r.detail, ...(r.where ?? [])].filter(Boolean).join(' | ') },
+              { key: 'usage', header: 'How it uses the column', render: (r) => <ScriptLines row={r} />, text: (r) => [r.usage, ...(r.hits ?? []).map((h) => `line ${h.line}: ${h.code}`)].join(' | ') },
               { key: 'confidence', header: 'Confidence', render: (r) => <ToneChip value={r.confidence} /> },
               { key: 'source', header: 'Read from', render: (r) => <span className="font-mono text-[12px] text-muted-foreground">{r.source}</span> },
+              { key: 'open', header: 'Open in', render: (r) => <LinkButtons className="whitespace-nowrap" links={r.kind === 'script' ? componentLinks({ origin: client.env.url }, { kind: 'webresource', name: r.name }) : []} />, text: () => '' },
             ]}
           />
           <details className="text-xs"><summary className="cursor-pointer text-muted-foreground">Sources checked ({res.sources.filter((s) => s.ok).length}/{res.sources.length} readable)</summary>
             <ul className="mt-1 space-y-0.5">{res.sources.map((s) => <li key={s.source} className="flex items-center gap-2"><Chip color={s.ok ? GOOD : BAD}>{s.ok ? `${s.count}` : 'failed'}</Chip>{s.source}{s.error && <span className="text-destructive">{s.error}</span>}</li>)}</ul>
+          </details>
+          <details className="text-xs"><summary className="cursor-pointer text-muted-foreground">Scripts searched ({res.scripts.searched.length}){res.scripts.missing.length + res.scripts.failed.length > 0 && ` · ${res.scripts.missing.length + res.scripts.failed.length} not readable`}{res.scripts.skipped.length > 0 && ` · ${res.scripts.skipped.length} from Microsoft skipped`}</summary>
+            <dl className="mt-1 space-y-1">{([['Searched', res.scripts.searched], ['Could not be read', res.scripts.failed], ['Used, but not in this environment', res.scripts.missing], ['Microsoft scripts, not searched', res.scripts.skipped]] as const).filter(([, l]) => l.length).map(([t, l]) => <div key={t}><dt className="font-medium">{t}</dt><dd className="break-all font-mono text-muted-foreground">{l.join(', ')}</dd></div>)}</dl>
           </details>
           <ul className="list-disc pl-5 text-xs text-muted-foreground">{res.notes.map((n) => <li key={n}>{n}</li>)}</ul>
         </>

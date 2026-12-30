@@ -4,6 +4,9 @@ import { MetadataService } from '../MetadataService';
 import { labelText } from '../../utils/format';
 import { classifyFlow, friendly, type AutomationDiscovery, type Confidence } from './AutomationDiscoveryService';
 import { COMPONENT_TYPES } from './DependencyIntelligenceService';
+import { CommandBarService } from '../CommandBarService';
+import { formScripts, hitSummary, modernScripts, ribbonScripts, ScriptReader, searchScripts, viewScripts, type RibbonColumnUse, type ScriptHit, type ScriptRef } from './ScriptUsageService';
+import { groupsOf, mapLimit } from '../../utils/parallel';
 
 /**
  * "Where is this column used?" across components.
@@ -11,12 +14,12 @@ import { COMPONENT_TYPES } from './DependencyIntelligenceService';
  * Confirmed sources: Dataverse's own dependency records (RetrieveDependentComponents),
  * form definitions (controls / event attributes), view definitions (columns, filters, sorts),
  * plug-in step filtering attributes and images, flow trigger filters, lookup relationships.
- * Inferred sources: text matches in flow definitions and form handler parameters.
- * NOT covered (Dataverse does not expose them as dependencies): JavaScript code bodies,
- * C# plug-in code, Power Fx, and flows outside solutions.
+ * Inferred sources: text matches in flow definitions, form handler parameters and the code of the scripts that the
+ * table's forms, views and command bar use (see ScriptUsageService).
+ * NOT covered (Dataverse does not expose them as dependencies): C# plug-in code, Power Fx, and flows outside solutions.
  */
 
-export type FieldComponentKind = 'form' | 'view' | 'process' | 'chart' | 'column' | 'relationship' | 'step' | 'image' | 'flow' | 'handler' | 'component';
+export type FieldComponentKind = 'form' | 'view' | 'process' | 'chart' | 'column' | 'relationship' | 'step' | 'image' | 'flow' | 'handler' | 'script' | 'button' | 'component';
 
 export interface FieldDependencyRow {
   id: string;
@@ -30,6 +33,9 @@ export interface FieldDependencyRow {
   /** Where PPSC read this from. */
   source: string;
   detail?: string;
+  /** Script rows: the places that use the script, and the lines that use the column. */
+  where?: string[];
+  hits?: ScriptHit[];
   meta?: Record<string, unknown>;
 }
 
@@ -37,7 +43,13 @@ export interface FieldDependencySourceStatus { source: string; ok: boolean; coun
 export interface FieldDependencyResult {
   entity: string; attribute: string; displayName: string; attributeId: string;
   rows: FieldDependencyRow[]; sources: FieldDependencySourceStatus[]; notes: string[];
+  /** Which scripts were searched, so "not found" can be judged. */
+  scripts: { searched: string[]; skipped: string[]; missing: string[]; failed: string[] };
+  /** The command bar is read on request only: Dataverse can need minutes to put it together. */
+  commandBar: 'not read' | 'read' | 'failed';
 }
+/** A result, and the way to add the command bar to it. */
+export interface FieldDependencyAnalysis { result: FieldDependencyResult; readCommandBar: () => Promise<FieldDependencyResult> }
 
 const clean = (g: string | undefined | null) => (g ?? '').replace(/[{}]/g, '').toLowerCase();
 const re = (name: string) => new RegExp(`(^|[^a-z0-9_])_?${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(_value)?([^a-z0-9_]|$)`, 'i');
@@ -85,7 +97,7 @@ async function sourceRun<T>(status: FieldDependencySourceStatus[], name: string,
 }
 
 export const FieldDependencyService = {
-  async analyze(client: DataverseClient, d: AutomationDiscovery, attribute: string, onProgress?: (m: string) => void): Promise<FieldDependencyResult> {
+  async analyze(client: DataverseClient, d: AutomationDiscovery, attribute: string, onProgress?: (m: string) => void): Promise<FieldDependencyAnalysis> {
     const entity = d.entity;
     const attrs = await MetadataService.getAttributes(client, entity);
     const attr = attrs.find((a) => a.LogicalName === attribute);
@@ -93,6 +105,7 @@ export const FieldDependencyService = {
     const rows: FieldDependencyRow[] = [];
     const sources: FieldDependencySourceStatus[] = [];
     const add = (r: Omit<FieldDependencyRow, 'id'>) => { const id = `${r.kind}|${r.name}|${r.usage}|${r.source}`; if (!rows.some((x) => x.id === id)) rows.push({ ...r, id }); };
+    const refs: ScriptRef[] = [];
     const attrById = new Map(attrs.map((a) => [clean(a.MetadataId), a]));
 
     // 1) Dataverse's own dependency records for the column.
@@ -103,12 +116,10 @@ export const FieldDependencyService = {
       const ids = (t: number) => deps.filter((x) => x.type === t).map((x) => x.id);
       const names = new Map<string, string>();
       const resolve = async (type: number, set: string, idCol: string, nameCol: string, extra = '') => {
-        const list = ids(type);
-        for (let i = 0; i < list.length; i += 15) {
-          const part = list.slice(i, i + 15);
+        await mapLimit(groupsOf(ids(type), 15), async (part) => {
           const rs = await client.getAll<any>(`${set}?$select=${idCol},${nameCol}${extra}&$filter=${part.map((id) => `${idCol} eq ${id}`).join(' or ')}`);
           for (const x of rs) names.set(`${type}:${clean(x[idCol])}`, x[nameCol] + (extra && x.category !== undefined ? ` (${PROCESS_CATEGORY[x.category] ?? ''})` : ''));
-        }
+        }, 3); // five kinds of components are read at the same time
       };
       await Promise.allSettled([
         resolve(26, 'savedqueries', 'savedqueryid', 'name'), resolve(60, 'systemforms', 'formid', 'name'), resolve(59, 'savedqueryvisualizations', 'savedqueryvisualizationid', 'name'),
@@ -134,6 +145,7 @@ export const FieldDependencyService = {
       const forms = await client.getAll<{ formid: string; name: string; type: number; formxml?: string }>(`systemforms?$select=formid,name,type,formxml&$filter=objecttypecode eq ${odataString(entity)}`, { pageSize: 200, maxRecords: 500 });
       let n = 0;
       for (const f of forms) {
+        refs.push(...formScripts(f.formxml ?? '', f.name, clean(f.formid)));
         const u = formUsage(f.formxml ?? '', attribute);
         if (u.length) { n++; add({ kind: 'form', type: `Form (${({ 2: 'Main', 7: 'Quick create', 6: 'Quick view', 11: 'Card' } as Record<number, string>)[f.type] ?? `type ${f.type}`})`, name: f.name, usage: u.join('; '), confidence: 'confirmed', source: 'systemform.formxml', meta: { formId: f.formid } }); }
       }
@@ -146,6 +158,7 @@ export const FieldDependencyService = {
       const views = await client.getAll<{ savedqueryid: string; name: string; querytype: number; fetchxml?: string; layoutxml?: string }>(`savedqueries?$select=savedqueryid,name,querytype,fetchxml,layoutxml&$filter=returnedtypecode eq ${odataString(entity)}`, { pageSize: 200, maxRecords: 1000 });
       let n = 0;
       for (const v of views) {
+        refs.push(...viewScripts(v.layoutxml ?? '', v.name));
         const u = viewUsage(v.fetchxml ?? '', v.layoutxml ?? '', attribute);
         if (u.length) { n++; add({ kind: 'view', type: 'View', name: v.name, usage: u.join(', '), confidence: 'confirmed', source: 'savedquery.fetchxml / layoutxml', meta: { viewId: v.savedqueryid, queryType: v.querytype } }); }
       }
@@ -178,15 +191,69 @@ export const FieldDependencyService = {
     // 7) Lookup relationships that use the column.
     for (const r of d.relationships.items) if (r.attribute === attribute) add({ kind: 'relationship', type: 'Relationship', name: r.schemaName, usage: `${r.kind} relationship to ${r.relatedEntity} uses this column`, confidence: 'confirmed', source: 'EntityDefinitions relationships' });
 
-    const order: FieldComponentKind[] = ['form', 'view', 'process', 'chart', 'column', 'relationship', 'step', 'image', 'handler', 'flow', 'component'];
-    rows.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || a.name.localeCompare(b.name));
-    return {
-      entity, attribute, displayName: labelText(attr.DisplayName), attributeId: clean(attr.MetadataId), rows, sources,
-      notes: [
-        'Not covered: code inside JavaScript web resources, plug-in assemblies and Power Fx; flows outside solutions. Search those with the JavaScript Manager or your source repository.',
-        `Plug-in steps without filtering attributes run on every change and are not listed per column (${d.steps.items.filter((s) => !s.filteringAttributes.length && /Update/i.test(s.message)).length} such Update step(s) on ${entity}).`,
-        'Business rules and classic workflows are listed only when Dataverse records a dependency; their definitions are not text-searched.',
-      ],
+    // 8) JavaScript: the code of every script that the forms, views and command bar of the table use.
+    const reader = new ScriptReader(client);
+    const buttonRow = (source: string) => (b: RibbonColumnUse) => add({ kind: 'button', type: 'Command bar button', name: b.button, usage: b.usage, confidence: b.confirmed ? 'confirmed' : 'inferred', source });
+    onProgress?.('Scripts of forms and views…');
+    await sourceRun(sources, 'Editable grid events (customcontroldefaultconfig)', async () => {
+      const grids = await client.getAll<{ eventsxml?: string }>(`customcontroldefaultconfigs?$select=eventsxml&$filter=primaryentitytypecode eq ${odataString(entity)}`);
+      const scripts = grids.flatMap((g) => formScripts(g.eventsxml ?? '', '', '')).map((s) => ({ ...s, where: s.where.replace('Form “”', 'Editable grid of the table') }));
+      refs.push(...scripts);
+      return scripts.filter((s) => s.column === attribute);
+    }, []);
+    await reader.add(refs);
+
+    const columns = new Set(attrs.map((a) => a.LogicalName));
+    const order: FieldComponentKind[] = ['form', 'view', 'script', 'handler', 'button', 'process', 'chart', 'column', 'relationship', 'step', 'image', 'flow', 'component'];
+    const result = (commandBar: FieldDependencyResult['commandBar']): FieldDependencyResult => {
+      const found = searchScripts([...reader.files.values()], attribute, columns);
+      const scripts: FieldDependencyRow[] = [];
+      for (const [key, file] of reader.files) {
+        const hits = found.get(key) ?? [];
+        const uses = reader.uses.get(key) ?? [];
+        const tied = uses.some((u) => u.column === attribute);
+        const listed = file.columns.some((c) => c.column === attribute && c.table === entity);
+        if (!hits.length && !tied && !listed) continue;
+        const usage = [listed && 'the script lists the column as a dependency', tied && 'runs for this column', hits.length > 0 && hitSummary(hits)].filter(Boolean).join('; ');
+        scripts.push({ id: `script|${key}`, kind: 'script', type: file.type === 1 ? 'HTML web resource' : 'JavaScript', name: file.name, usage, confidence: tied || listed ? 'confirmed' : 'inferred', source: 'webresource.content', where: uses.map((u) => u.where), hits, meta: { webResourceId: file.id } });
+      }
+      const failed = [...reader.failed];
+      return {
+        entity, attribute, displayName: labelText(attr.DisplayName), attributeId: clean(attr.MetadataId),
+        rows: [...rows, ...scripts].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || a.name.localeCompare(b.name)),
+        sources: [...sources, { source: 'JavaScript code (webresource.content)', ok: !failed.length, count: scripts.length, error: failed.length ? `${failed.length} script(s) could not be read: ${failed[0][1]}` : undefined }],
+        scripts: { searched: [...reader.files.values()].map((f) => f.name).sort(), skipped: [...reader.skipped].sort(), missing: reader.missing.sort(), failed: failed.map(([n]) => n).sort() },
+        commandBar,
+        notes: [
+          ...(commandBar === 'read' ? [] : ['The command bar was not read: buttons, their rules and their scripts may also use this column.']),
+          'Scripts are searched as text. A column name that is put together while the script runs, or a library that a script loads by itself, is not found. The same column name on another table also counts, so check the line.',
+          'Not covered: plug-in assemblies, Power Fx, code components (PCF) and flows outside solutions.',
+          `Plug-in steps without filtering attributes run on every change and are not listed per column (${d.steps.items.filter((s) => !s.filteringAttributes.length && /Update/i.test(s.message)).length} such Update step(s) on ${entity}).`,
+          'Business rules and classic workflows are listed only when Dataverse records a dependency; their definitions are not text-searched.',
+        ],
+      };
     };
+
+    // 9) The command bar, classic and modern, when the user asks for it. After a failure it can be asked again.
+    const base = sources.length;
+    const readCommandBar = async () => {
+      sources.length = base;
+      await Promise.all([
+        sourceRun(sources, 'Command bar: modern commands (appaction)', async () => {
+          const { scripts, buttons } = modernScripts(await CommandBarService.modern(client, entity), attribute);
+          await reader.add(scripts);
+          buttons.forEach(buttonRow('appaction'));
+          return buttons;
+        }, []),
+        sourceRun(sources, 'Command bar: classic buttons (RetrieveEntityRibbon)', async () => {
+          const { scripts, buttons } = ribbonScripts((await CommandBarService.ribbonXml(client, entity, 'All')).xml, attribute);
+          await reader.add(scripts);
+          buttons.forEach(buttonRow('ribbon'));
+          return buttons;
+        }, []),
+      ]);
+      return result(sources.slice(base).every((x) => x.ok) ? 'read' : 'failed');
+    };
+    return { result: result('not read'), readCommandBar };
   },
 };

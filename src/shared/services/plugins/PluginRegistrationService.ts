@@ -1,9 +1,10 @@
 /** Plug-in assemblies, their classes, steps and images: read, register, update and unregister through the Web API. */
 import { headerValue, odataString, type DataverseClient } from '../../dataverse/DataverseClient';
-import { describeError } from '../../dataverse/errors';
+import { describeError, RequestTimeoutError } from '../../dataverse/errors';
 import { isGuid, newId, normalizeGuid } from '../../utils/guid';
 import { bytesToBase64 } from '../../utils/encoding';
 import type { AssemblyClass, AssemblyInfo } from './DotNetAssembly';
+import { groupsOf, mapLimit } from '../../utils/parallel';
 
 export interface PluginAssembly {
   id: string; name: string; version: string; culture: string; publicKeyToken: string; isolation: number; sourceType: number;
@@ -85,14 +86,18 @@ export function planUpdate(current: PluginAssembly, types: PluginType[], next: A
 const ASM = 'pluginassemblyid,name,version,culture,publickeytoken,isolationmode,sourcetype,ismanaged,description,modifiedon';
 const MICROSOFT_KEYS = ['31bf3856ad364e35', 'b77a5c561934e089', 'b03f5f7f11d50a3a'];
 
-/** Rows whose lookup is one of many ids, in several requests. */
+/** Rows whose lookup is one of many ids, in several requests, a few at the same time. */
 async function byIds(client: DataverseClient, set: string, query: string, column: string, ids: string[], signal?: AbortSignal): Promise<Row[]> {
-  const out: Row[] = [];
-  for (let i = 0; i < ids.length; i += 15) out.push(...await client.getAll<Row>(`${set}?${query}&$filter=${ids.slice(i, i + 15).map((x) => `${column} eq ${x}`).join(' or ')}`, { signal }));
-  return out;
+  return (await mapLimit(groupsOf(ids, 15), (part) => client.getAll<Row>(`${set}?${query}&$filter=${part.map((x) => `${column} eq ${x}`).join(' or ')}`, { signal }))).flat();
 }
 
 export const inSolution = (solution?: string): Record<string, string> => (solution ? { 'MSCRM.SolutionUniqueName': solution } : {});
+
+/**
+ * Dataverse checks and loads the DLL before it answers, which can take minutes on a busy environment. Just under five
+ * minutes, because the browser stops an extension's background worker when one task lasts longer than that.
+ */
+const WRITE_MS = 280_000;
 
 export const PluginRegistrationService = {
   async assemblies(client: DataverseClient, signal?: AbortSignal): Promise<PluginAssembly[]> {
@@ -137,7 +142,7 @@ export const PluginRegistrationService = {
     return client.create('plugintypes', {
       ...(id ? { plugintypeid: id } : {}), typename: cls.typeName, name: cls.typeName, friendlyname: newId(), 'pluginassemblyid@odata.bind': `/pluginassemblies(${assembly.id})`,
       ...(cls.kind === 'workflow' ? { workflowactivitygroupname: `${assembly.name} (${assembly.version})` } : {}),
-    }, { headers: inSolution(solution), operation: `Register plug-in type ${cls.typeName}` });
+    }, { headers: inSolution(solution), timeoutMs: WRITE_MS, operation: `Register plug-in type ${cls.typeName}` });
   },
 
   /** Registers each class; one that is refused does not stop the others. */
@@ -150,7 +155,7 @@ export const PluginRegistrationService = {
   async register(client: DataverseClient, bytes: Uint8Array, info: AssemblyInfo, classes: AssemblyClass[], opts: { solution?: string; description?: string } = {}): Promise<{ id: string; failed: string[] }> {
     const id = await client.create('pluginassemblies', {
       name: info.name, version: info.version, culture: info.culture, publickeytoken: info.publicKeyToken, isolationmode: 2, sourcetype: 0, content: bytesToBase64(bytes), description: opts.description || null,
-    }, { headers: inSolution(opts.solution), timeoutMs: 300_000, operation: `Register assembly ${info.name}` });
+    }, { headers: inSolution(opts.solution), timeoutMs: WRITE_MS, operation: `Register assembly ${info.name}` });
     return { id, failed: await this.addTypes(client, { ...info, id }, classes, opts.solution) };
   },
 
@@ -161,10 +166,23 @@ export const PluginRegistrationService = {
   async update(client: DataverseClient, current: PluginAssembly, bytes: Uint8Array, info: AssemblyInfo, plan: UpdatePlan, add: AssemblyClass[]): Promise<{ failed: string[] }> {
     if (plan.problems.length) throw new Error(plan.problems.join(' '));
     const gone: PluginType[] = [];
+    let unknown = false;
+    const stamp = () => client.get<Row>(`pluginassemblies(${g(current.id)})?$select=version,modifiedon`).then((r) => (r?.modifiedon ? { version: r.version, on: r.modifiedon } : undefined)).catch(() => undefined);
     try {
-      for (const x of plan.removed) { await client.delete(`plugintypes(${x.id})`, { operation: `Unregister plug-in type ${x.typeName}` }); gone.push(x); }
-      await client.updateRecord('pluginassemblies', current.id, { content: bytesToBase64(bytes), version: info.version }, undefined, { operation: `Update assembly ${current.name}` });
+      for (const x of plan.removed) { await client.delete(`plugintypes(${x.id})`, { timeoutMs: WRITE_MS, operation: `Unregister plug-in type ${x.typeName}` }); gone.push(x); }
+      const before = await stamp();
+      try {
+        await client.updateRecord('pluginassemblies', current.id, { content: bytesToBase64(bytes), version: info.version }, undefined, { timeoutMs: WRITE_MS, operation: `Update assembly ${current.name}` });
+      } catch (e) {
+        if (!(e instanceof RequestTimeoutError)) throw e;
+        // No answer is not a refusal: Dataverse may have finished, or may still be busy with it.
+        const now = await stamp();
+        unknown = !(before && now && now.on !== before.on && now.version === info.version);
+        if (unknown) throw e;
+      }
     } catch (e) {
+      // While the update may still be running, putting the old classes back could make it fail.
+      if (unknown) throw new Error(`Dataverse did not answer within ${Math.round(WRITE_MS / 60_000)} minutes, so the result is not known: the update may still finish. Wait a few minutes, refresh the list and check the version and the date before you try again.${gone.length ? ` Unregistered for this update: ${gone.map((x) => x.typeName).join(', ')}.` : ''}`);
       const lost: string[] = [];
       for (const x of gone) await this.addType(client, current, { typeName: x.typeName, kind: x.workflow ? 'workflow' : 'plugin' }, undefined, x.id).catch(() => lost.push(x.typeName));
       throw lost.length ? new Error(`${describeError(e).message} These classes were unregistered and could not be put back: ${lost.join(', ')}.`) : e;
@@ -175,8 +193,8 @@ export const PluginRegistrationService = {
   /** Steps, then classes, then the assembly: Dataverse refuses to delete a class that still has steps. */
   async unregister(client: DataverseClient, types: PluginType[], assembly?: PluginAssembly): Promise<void> {
     for (const x of types) for (const s of x.steps) await this.deleteStep(client, s);
-    for (const x of types) await client.delete(`plugintypes(${x.id})`, { operation: `Unregister plug-in type ${x.typeName}` });
-    if (assembly) await client.delete(`pluginassemblies(${assembly.id})`, { operation: `Unregister assembly ${assembly.name}` });
+    for (const x of types) await client.delete(`plugintypes(${x.id})`, { timeoutMs: WRITE_MS, operation: `Unregister plug-in type ${x.typeName}` });
+    if (assembly) await client.delete(`pluginassemblies(${assembly.id})`, { timeoutMs: WRITE_MS, operation: `Unregister assembly ${assembly.name}` });
   },
 
   async messages(client: DataverseClient): Promise<{ id: string; name: string }[]> {

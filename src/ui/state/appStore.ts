@@ -51,7 +51,13 @@ export interface AppState {
   notify: (n: Omit<Notification, 'id' | 'at'>) => void;
   notifyError: (title: string, e: unknown) => void;
   dismiss: (id: string) => void;
+  /** Keeps a notification on the screen while it is read. */
+  hold: (id: string) => void;
+  /** Lets it go again a moment later. */
+  release: (id: string) => void;
 }
+
+const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
 let unsubscribe: (() => void) | null = null;
 
@@ -153,7 +159,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   notify(n) {
     const item: Notification = { ...n, id: newId(), at: Date.now() };
     set({ notifications: [...get().notifications, item].slice(-5), history: [item, ...get().history].slice(0, 100) });
-    if (!n.sticky) setTimeout(() => get().dismiss(item.id), n.tone === 'error' ? 9000 : 4000);
+    if (!n.sticky) timers.set(item.id, setTimeout(() => get().dismiss(item.id), n.tone === 'error' ? 9000 : 4000));
   },
 
   notifyError(title, e) {
@@ -161,7 +167,16 @@ export const useAppStore = create<AppState>((set, get) => ({
     get().notify({ tone: 'error', title, message: `${d.title}: ${d.message}${d.hint ? `\n${d.hint}` : ''}` });
   },
 
+  hold(id) { clearTimeout(timers.get(id)); },
+  release(id) {
+    if (!timers.has(id)) return; // stays until it is dismissed
+    clearTimeout(timers.get(id));
+    timers.set(id, setTimeout(() => get().dismiss(id), 3000));
+  },
+
   dismiss(id) {
+    clearTimeout(timers.get(id));
+    timers.delete(id);
     set({ notifications: get().notifications.filter((n) => n.id !== id) });
   },
 }));

@@ -189,7 +189,7 @@ export function explainRibbon(xml: string, f: RuleFacts): BarButton[] {
 
 export interface AppAction {
   appactionid: string; name?: string; uniquename?: string; buttonlabeltext?: string; hidden?: boolean; isdisabled?: boolean; visibilitytype?: number; visibilityformulafunctionname?: string;
-  onclickeventtype?: number; onclickeventjavascriptfunctionname?: string; location?: number; context?: number; _appmoduleid_value?: string | null; _parentappactionid_value?: string | null;
+  onclickeventtype?: number; onclickeventjavascriptfunctionname?: string; onclickeventjavascriptparameters?: string; _onclickeventjavascriptwebresourceid_value?: string | null; location?: number; context?: number; _appmoduleid_value?: string | null; _parentappactionid_value?: string | null;
 }
 const MODERN_AT: Record<BarLocation, number[]> = { Form: [0], HomepageGrid: [1], SubGrid: [2, 3] };
 
@@ -283,7 +283,7 @@ export const CommandBarService = {
    * The classic definition. Kept (compressed) in the browser's memory for an hour, for the side panel and the console alike.
    * A read that is still running is shared, so closing and reopening the tool does not start it again.
    */
-  async ribbonXml(client: DataverseClient, table: string, location: BarLocation, fresh = false): Promise<{ xml: string; at: number }> {
+  async ribbonXml(client: DataverseClient, table: string, location: BarLocation | 'All', fresh = false): Promise<{ xml: string; at: number }> {
     const key = `${client.env.id}|${table}|${location}`;
     const kept = fresh ? undefined : (await StorageService.get<KeptRibbon[]>(StorageKeys.ribbons, [], 'session')).find((r) => r.key === key && Date.now() - r.at < RIBBON_KEEP_MS);
     let job = kept ? Promise.resolve(kept) : reading.get(key);
@@ -301,7 +301,7 @@ export const CommandBarService = {
     return { xml: await readZippedXml(base64ToBytes(zip)), at };
   },
   async modern(client: DataverseClient, table: string): Promise<AppAction[]> {
-    const select = 'appactionid,name,uniquename,buttonlabeltext,hidden,isdisabled,visibilitytype,visibilityformulafunctionname,onclickeventtype,onclickeventjavascriptfunctionname,location,context,_appmoduleid_value,_parentappactionid_value';
+    const select = 'appactionid,name,uniquename,buttonlabeltext,hidden,isdisabled,visibilitytype,visibilityformulafunctionname,onclickeventtype,onclickeventjavascriptfunctionname,onclickeventjavascriptparameters,_onclickeventjavascriptwebresourceid_value,location,context,_appmoduleid_value,_parentappactionid_value';
     return (await client.get<ODataCollection<AppAction>>(`appactions?$select=${select}&$filter=statecode eq 0 and (context eq 0 or contextvalue eq ${odataString(table)})&$orderby=sequence`)).value;
   },
   /** What the rules ask about the user. Each part may fail; the rules that need it are then "not certain". */

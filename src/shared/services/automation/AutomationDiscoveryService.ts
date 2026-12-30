@@ -1,6 +1,7 @@
 import type { DataverseClient } from '../../dataverse/DataverseClient';
 import { odataString } from '../../dataverse/DataverseClient';
 import { MetadataService } from '../MetadataService';
+import { groupsOf, mapLimit } from '../../utils/parallel';
 
 /**
  * Discovery of everything that runs against a table. Each source is read
@@ -58,16 +59,13 @@ const API_BINDING = ['Global', 'Entity', 'EntityCollection'] as const;
 const PARAM_TYPES = ['Boolean', 'DateTime', 'Decimal', 'Entity', 'EntityCollection', 'EntityReference', 'Float', 'Integer', 'Money', 'Picklist', 'String', 'StringArray', 'Guid'];
 
 const clean = (g: string | undefined | null) => (g ?? '').replace(/[{}]/g, '').toLowerCase();
-const chunk = <T,>(a: T[], n: number) => { const o: T[][] = []; for (let i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; };
 
 /** Retrieve rows whose lookup/id column is in a set of ids, in URL-safe chunks. */
 async function byIds<T>(client: DataverseClient, set: string, select: string, column: string, ids: string[], extra = ''): Promise<T[]> {
-  const out: T[] = [];
-  for (const part of chunk(Array.from(new Set(ids.filter(Boolean))), 15)) {
+  return (await mapLimit(groupsOf(Array.from(new Set(ids.filter(Boolean))), 15), (part) => {
     const filter = part.map((id) => `${column} eq ${id}`).join(' or ');
-    out.push(...(await client.getAll<T>(`${set}?$select=${select}&$filter=(${filter})${extra}`, { pageSize: 500, maxRecords: 5000 })));
-  }
-  return out;
+    return client.getAll<T>(`${set}?$select=${select}&$filter=(${filter})${extra}`, { pageSize: 500, maxRecords: 5000 });
+  })).flat();
 }
 
 async function source<T>(fn: () => Promise<T[]>): Promise<Sourced<T>> {
@@ -150,7 +148,7 @@ export type SourceId = 'steps' | 'processes' | 'flows' | 'forms' | 'customApis' 
 export const SOURCE_IDS: SourceId[] = ['relationships', 'steps', 'processes', 'flows', 'forms', 'customApis'];
 export const SOURCE_LABEL: Record<SourceId, string> = { steps: 'Plug-in steps', processes: 'Workflows & processes', flows: 'Power Automate flows', forms: 'JavaScript / form events', customApis: 'Custom APIs / actions', relationships: 'Relationships' };
 
-const FORM_NOTE = 'Form events come from the published form XML. Ribbon/command-bar JavaScript is not read (classic RibbonDiffXml is not exposed through the Web API in a reliable way).';
+const FORM_NOTE = 'Form events come from the published form XML. Field dependencies also searches the scripts of views and, on request, of the command bar for one column.';
 
 async function loadSteps(client: DataverseClient, entity: string): Promise<Sourced<PluginStep>> {
   return source<PluginStep>(async () => {
@@ -158,11 +156,12 @@ async function loadSteps(client: DataverseClient, entity: string): Promise<Sourc
         `sdkmessageprocessingsteps?$select=sdkmessageprocessingstepid,name,stage,mode,rank,filteringattributes,statecode,supporteddeployment,ismanaged,configuration,_sdkmessageprocessingstepsecureconfigid_value,_plugintypeid_value&$expand=sdkmessageid($select=name),sdkmessagefilterid($select=primaryobjecttypecode,secondaryobjecttypecode)&$filter=sdkmessagefilterid/primaryobjecttypecode eq ${odataString(entity)}`,
         { pageSize: 500, maxRecords: 5000 },
       );
+      const imagesRead = byIds<any>(client, 'sdkmessageprocessingstepimages', 'sdkmessageprocessingstepimageid,name,entityalias,imagetype,attributes,_sdkmessageprocessingstepid_value', '_sdkmessageprocessingstepid_value', rows.map((r) => r.sdkmessageprocessingstepid)).catch(() => []);
       const typeIds = rows.map((r) => r._plugintypeid_value).filter(Boolean);
       const types = await byIds<any>(client, 'plugintypes', 'plugintypeid,typename,friendlyname,_pluginassemblyid_value', 'plugintypeid', typeIds).catch(() => []);
       const asmIds = types.map((t) => t._pluginassemblyid_value).filter(Boolean);
       const asms = await byIds<any>(client, 'pluginassemblies', 'pluginassemblyid,name,version', 'pluginassemblyid', asmIds).catch(() => []);
-      const images = await byIds<any>(client, 'sdkmessageprocessingstepimages', 'sdkmessageprocessingstepimageid,name,entityalias,imagetype,attributes,_sdkmessageprocessingstepid_value', '_sdkmessageprocessingstepid_value', rows.map((r) => r.sdkmessageprocessingstepid)).catch(() => []);
+      const images = await imagesRead;
       const tById = new Map(types.map((t) => [clean(t.plugintypeid), t]));
       const aById = new Map(asms.map((a) => [clean(a.pluginassemblyid), a]));
       return rows.map((r): PluginStep => {
@@ -219,11 +218,7 @@ async function loadForms(client: DataverseClient, entity: string): Promise<{ for
     const wrNames = Array.from(new Set(libs.map((l) => l.name)));
     let wr: any[] = [];
     if (wrNames.length) {
-      wr = await (async () => {
-        const out: any[] = [];
-        for (const part of chunk(wrNames, 10)) out.push(...(await client.getAll<any>(`webresourceset?$select=webresourceid,name,displayname,webresourcetype&$filter=(${part.map((n) => `name eq ${odataString(n)}`).join(' or ')})`, { pageSize: 200, maxRecords: 1000 }).catch(() => [])));
-        return out;
-      })();
+      wr = (await mapLimit(groupsOf(wrNames, 10), (part) => client.getAll<any>(`webresourceset?$select=webresourceid,name,displayname,webresourcetype&$filter=(${part.map((n) => `name eq ${odataString(n)}`).join(' or ')})`, { pageSize: 200, maxRecords: 1000 }).catch(() => []))).flat();
     }
     const wrByName = new Map(wr.map((w) => [w.name, w]));
     const formLibraries: Sourced<FormLibrary> = { items: libs.map((l) => ({ ...l, displayName: wrByName.get(l.name)?.displayname, webResourceId: wrByName.get(l.name) ? clean(wrByName.get(l.name).webresourceid) : undefined })), error: formsSrc.error };
@@ -240,9 +235,11 @@ async function loadCustomApis(client: DataverseClient, entity: string): Promise<
       const extra = extraIds.length ? await byIds<any>(client, 'customapis', 'customapiid,uniquename,name,displayname,boundentitylogicalname,bindingtype,isfunction,isprivate,statecode,_plugintypeid_value', 'customapiid', extraIds).catch(() => []) : [];
       const all = [...bound.map((b) => ({ r: b, relation: 'bound' as const })), ...extra.map((r) => ({ r, relation: 'parameter' as const }))];
       const ids = all.map((a) => a.r.customapiid);
-      const reqs = await byIds<any>(client, 'customapirequestparameters', 'uniquename,type,logicalentityname,isoptional,_customapiid_value', '_customapiid_value', ids).catch(() => []);
-      const resps = await byIds<any>(client, 'customapiresponseproperties', 'uniquename,type,logicalentityname,_customapiid_value', '_customapiid_value', ids).catch(() => []);
-      const ptypes = await byIds<any>(client, 'plugintypes', 'plugintypeid,typename', 'plugintypeid', all.map((a) => a.r._plugintypeid_value)).catch(() => []);
+      const [reqs, resps, ptypes] = await Promise.all([
+        byIds<any>(client, 'customapirequestparameters', 'uniquename,type,logicalentityname,isoptional,_customapiid_value', '_customapiid_value', ids).catch(() => []),
+        byIds<any>(client, 'customapiresponseproperties', 'uniquename,type,logicalentityname,_customapiid_value', '_customapiid_value', ids).catch(() => []),
+        byIds<any>(client, 'plugintypes', 'plugintypeid,typename', 'plugintypeid', all.map((a) => a.r._plugintypeid_value)).catch(() => []),
+      ]);
       const ptById = new Map(ptypes.map((p) => [clean(p.plugintypeid), p.typename]));
       return all.map(({ r, relation }): CustomApiInfo => ({
         id: clean(r.customapiid), uniqueName: r.uniquename, name: r.displayname || r.name, boundEntity: r.boundentitylogicalname ?? undefined, binding: API_BINDING[r.bindingtype] ?? 'Global', isFunction: !!r.isfunction, isPrivate: !!r.isprivate,

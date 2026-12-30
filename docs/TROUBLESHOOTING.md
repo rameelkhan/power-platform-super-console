@@ -3,6 +3,7 @@
 | Symptom | Cause / fix |
 |---|---|
 | Requests slow / WhoAmI never returns | Open **Connection Diagnostics** (stethoscope icon in the popup, or System → Connection Diagnostics). It tests the content-script, injected and direct paths separately with timings. Typical fixes: reload the CRM tab once after installing/updating PPSC; click a frozen background tab (or exclude `*.dynamics.com` from Chrome Memory Saver); sign in again on a 401. Timeouts are no longer retried, and each attempt has its own time limit. |
+| Every tool is slow at times | The browser may have put the CRM tab to sleep (Memory Saver / Energy Saver). PPSC then sends its requests without that tab and tries it again after a minute, or as soon as you open it; the first request can still take about 4 seconds per sleeping tab. Click the CRM tab once, or exclude `*.dynamics.com` in chrome://settings/performance. A solution import or publish can also make Dataverse itself slow for a while. |
 | The toolbar button still opens the old popup, or the rail is missing | Reload the Dynamics 365 tab after an update. Check **Settings**: *Toolbar button opens* and *Rail*. The rail only shows on Dynamics 365 pages of a saved environment. |
 | "The Dynamics 365 page is busy or asleep" | The page did not answer for 6 seconds, so PPSC did not add more work to it. Click the tab, let it finish loading, and try again. |
 | Find on Form says it stopped before it had read every field | The form is very slow. Try Debug Switches → *Form scripts* in a new tab: scripts that react to every read are a common cause. |
@@ -12,6 +13,8 @@
 | Audit restore: "Someone changed the record" | The record was saved after you opened the window. Select **Read it again** and check the values. |
 | Popup too small / want to resize | Popup size follows your screen resolution (Chrome caps popups at 800×600). Use the **Pop out** button for a freely resizable window (size and position remembered), or Settings → Popup size → *Custom* / *Resizable window*. |
 | "No environment selected" | Open a Dynamics 365 / model-driven app tab (it is detected automatically), or add the org in **Environments**. |
+| Field dependencies does not list a script that uses the column | Open **Scripts searched** under the list. If the script is not there, no form, view or button of this table uses it and no such script lists it as a dependency. If it is there, the code does not contain the column name in a form that a text search can find. |
+| Field dependencies does not list a command bar button | The command bar is read on request: select **Read command bar** above the list and allow up to 3 minutes the first time. If it fails, select **Try again**. |
 | Command Bar Inspector keeps "Reading the classic buttons and their rules" | Dataverse prepares them for the whole table; allow up to 3 minutes. The buttons of the open page are usable meanwhile, and the answer is kept for an hour. If it ends without an answer, select **Try again**. |
 | HTTP 401 / "session expired" | Refresh the CRM tab and sign in again. For Entra environments, sign in again in Environments. |
 | Network error with no tab open | The direct fallback was blocked by cookie policy. Open a signed-in tab of the environment. |
@@ -43,6 +46,7 @@
 | Site Transfer: "Links between records could not be created" | A web role may lack a table permission or page access rule in the target. Open *Show records* for the names and reason, fix it and move again. |
 | Solution Import Status says "Solution History could not be read" | Your role cannot read `msdyn_solutionhistory`; import jobs are still shown, without versions and queued imports. |
 | Plugin Registration Manager: "This file is not a .NET assembly" | The file is not a .NET DLL or is incomplete. Choose the DLL from the build output, not the `.nupkg` |
+| Plugin Registration Manager: "the result is not known" | Dataverse did not answer within about 5 minutes and may still be working on it. Wait a few minutes, refresh the list and check the version and date before you try again. Opening a CRM tab of the environment helps when the tabs are asleep |
 | Plugin Registration Manager: Update is blocked | The dialog says why: another assembly or key, managed, part of a package, or a class with steps is missing from the new DLL |
 | Plugin Assembly Backup: "Dataverse returned no content" | Dataverse does not give out the DLL of some managed assemblies. Get it from the vendor or the solution file |
 | Solution Component Mover: "Copied, still in the source" | The target has the component but it was not removed from the source; the reason is in Details. Nothing is lost |

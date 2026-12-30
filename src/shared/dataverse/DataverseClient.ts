@@ -299,7 +299,7 @@ export class DataverseClient {
     recordId: string,
     payload: Record<string, unknown>,
     options?: Readonly<DataverseUpdateExecutionOptions>,
-    extra: { signal?: AbortSignal; operation?: string } = {},
+    extra: { signal?: AbortSignal; operation?: string; timeoutMs?: number } = {},
   ): Promise<DataverseUpdateResult> {
     const id = recordId.replace(/[{}]/g, '').toLowerCase();
     const frozen = options ? Object.freeze(structuredCloneSafe(options)) : undefined;
@@ -311,6 +311,7 @@ export class DataverseClient {
       headers: frozen?.concurrencyBehavior === 'if-match' ? {} : { 'If-Match': '*' },
       execution: frozen,
       signal: extra.signal,
+      timeoutMs: extra.timeoutMs,
       operation: extra.operation ?? `Update ${entitySetName}`,
     });
     const sent = buildExecutionHeaders('PATCH', frozen);
