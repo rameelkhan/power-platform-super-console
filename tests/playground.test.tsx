@@ -97,7 +97,7 @@ describe('Playground collections', () => {
     fireEvent.change(screen.getByLabelText('Body type'), { target: { value: 'file' } });
     expect(screen.getByLabelText('HTTP method')).toHaveValue('PATCH');
     fireEvent.change(screen.getByLabelText('File to upload'), { target: { files: [new File(['x'], 'case.pdf')] } });
-    expect(await screen.findByText(/case\.pdf ·/)).toBeInTheDocument();
+    expect(await screen.findByText('case.pdf')).toBeInTheDocument();
   });
 
   it('keeps the typed text and the parameters in step', async () => {

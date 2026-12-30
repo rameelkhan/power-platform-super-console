@@ -29,8 +29,10 @@ export interface TraceFilter {
   exceptionText?: string;
   messageName?: string;
   entity?: string;
+  /** ISO, included. */
   from?: string;
-  to?: string;
+  /** ISO, not included. */
+  before?: string;
   onlyExceptions?: boolean;
 }
 
@@ -49,7 +51,7 @@ export function buildTraceFilter(f: TraceFilter): string {
   if (f.messageName) parts.push(`messagename eq ${odataString(f.messageName)}`);
   if (f.entity) parts.push(`primaryentity eq ${odataString(f.entity)}`);
   if (f.from) parts.push(`createdon ge ${new Date(f.from).toISOString()}`);
-  if (f.to) parts.push(`createdon le ${new Date(f.to).toISOString()}`);
+  if (f.before) parts.push(`createdon lt ${new Date(f.before).toISOString()}`);
   if (f.onlyExceptions) parts.push(`exceptiondetails ne null and exceptiondetails ne ''`);
   return parts.join(' and ');
 }

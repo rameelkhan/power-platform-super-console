@@ -8,7 +8,7 @@ import { PolymorphicLookupService } from '../../../shared/services/PolymorphicLo
 import { Badge, Button, Checkbox, Input, Select } from '../../components/ui/primitives';
 import { EmptyState, ErrorState, LoadingState, Notice, PanelHeader, SearchInput } from '../../components/common';
 import { DataTable, type Column } from '../../components/DataTable';
-import { EntityPicker } from '../../components/EnvironmentWidgets';
+import { EntityPicker } from '../../components/TablePicker';
 import { useConfirm } from '../../components/Dialog';
 import { useAction, useActiveEnv, useAsync, useClient } from '../../hooks/useEnv';
 
@@ -102,7 +102,7 @@ function Manager({ env, client }: { env: DataverseEnvironment; client: Dataverse
         </>} />
       <div className="flex flex-wrap items-center gap-3 border-b border-border bg-panel/50 px-4 py-2 text-xs">
         {/* Another table starts a new selection, so no column of a table out of sight is changed. */}
-        <div className="w-60"><EntityPicker value={table} onChange={(v) => { setTable(v); setSelected(new Set()); }} placeholder="Table (empty = all)" tables={tables} /></div>
+        <div className="w-60"><EntityPicker value={table} onChange={(v) => { setTable(v); setSelected(new Set()); }} placeholder="All tables" tables={tables} /></div>
         <SearchInput value={search} onChange={setSearch} placeholder="Search columns…" className="w-64" />
         <Select className="w-44" aria-label="Column type" value={type} onChange={(e) => setType(e.target.value)}><option value="">File and image columns</option><option value="File">File columns</option><option value="Image">Image columns</option></Select>
         <Checkbox checked={hideLocked} onChange={setHideLocked} label="Hide locked columns" />

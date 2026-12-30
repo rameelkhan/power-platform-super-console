@@ -8,11 +8,12 @@ import { MetadataService } from '../../../shared/services/MetadataService';
 import { Badge, Button, Card, Field, Input, Select, Textarea } from '../../components/ui/primitives';
 import { EmptyState, ErrorState, LoadingState, Notice, PanelHeader, SearchInput } from '../../components/common';
 import { JsonViewer } from '../../components/JsonViewer';
+import { DatePicker } from '../../components/DatePicker';
 import { useConfirm } from '../../components/Dialog';
 import { cn } from '../../lib/cn';
 
 const HINT: Record<string, string> = {
-  Boolean: 'true or false', Integer: 'whole number', Picklist: 'option value (number)', Decimal: 'number', Float: 'number', Money: 'number', DateTime: 'e.g. 2026-12-18 10:30', Guid: 'GUID', StringArray: 'comma separated',
+  Boolean: 'true or false', Integer: 'whole number', Picklist: 'option value (number)', Decimal: 'number', Float: 'number', Money: 'number', DateTime: 'date and time', Guid: 'GUID', StringArray: 'comma separated',
   EntityReference: 'table:guid', Entity: 'JSON object', EntityCollection: 'JSON array', String: 'text',
 };
 
@@ -86,6 +87,7 @@ export default function ActionTester({ compact }: FeatureProps) {
     const v = inputs[p.name] ?? '';
     const set = (x: string) => setInputs((m) => ({ ...m, [p.name]: x }));
     if (p.kind === 'Boolean') return <Select value={v} onChange={(e) => set(e.target.value)} aria-label={p.name}><option value="">—</option><option value="true">true</option><option value="false">false</option></Select>;
+    if (p.kind === 'DateTime') return <DatePicker withTime value={v} onChange={set} ariaLabel={p.name} className="w-full" />;
     if (p.kind === 'Entity' || p.kind === 'EntityCollection') return <Textarea rows={3} value={v} onChange={(e) => set(e.target.value)} className="font-mono text-xs" aria-label={p.name} placeholder={p.kind === 'Entity' ? '{ "name": "Contoso" }' : '[ { "name": "A" } ]'} spellCheck={false} />;
     return <Input value={v} onChange={(e) => set(e.target.value)} aria-label={p.name} placeholder={p.kind === 'EntityReference' && p.entity ? `${p.entity}:guid (or just the guid)` : HINT[p.kind]} className={cn(['Guid', 'EntityReference'].includes(p.kind) && 'font-mono')} />;
   };

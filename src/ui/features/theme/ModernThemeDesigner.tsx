@@ -11,6 +11,7 @@ import { downloadText, readFileAsText } from '../../../shared/utils/browser';
 import { Badge, Button, Card, Checkbox, Field, Input, Select, Tabs, tabPanel } from '../../components/ui/primitives';
 import { CopyButton, EmptyState, ErrorState, Notice, PanelHeader, PrefixedInput } from '../../components/common';
 import { useConfirm } from '../../components/Dialog';
+import { FileDrop } from '../../components/FileDrop';
 import { useAppStore } from '../../state/appStore';
 import { useAction, useActiveEnv, useAsync, useClient } from '../../hooks/useEnv';
 
@@ -79,7 +80,7 @@ function Designer({ env, client }: { env: DataverseEnvironment; client: Datavers
     const o = await ModernThemeService.open(client, r.webresourceid);
     load(o.theme, true); setOpened(o); setOpenName('');
   }, 'The theme could not be opened');
-  const fromFile = useAction(async (f?: File) => { if (f && await discard()) { load(parseTheme(await readFileAsText(f)), false); setOpened(null); } }, 'The file could not be opened');
+  const fromFile = useAction(async (f: File) => { if (await discard()) { load(parseTheme(await readFileAsText(f)), false); setOpened(null); } }, 'The file could not be opened');
 
   const save = useAction(async (alsoApply: boolean) => {
     if (alsoApply && !settingName) return;
@@ -143,8 +144,8 @@ function Designer({ env, client }: { env: DataverseEnvironment; client: Datavers
                 <Field label="Open a theme (XML web resource)" className="min-w-64 flex-1"><Input list="ppsc-theme-list" value={openName} aria-label="Open theme" placeholder={resources.loading ? 'Reading…' : 'Type to search'} onChange={(e) => setOpenName(e.target.value)} /></Field>
                 <datalist id="ppsc-theme-list">{resources.data?.map((r) => <option key={r.webresourceid} value={r.name}>{r.displayname}</option>)}</datalist>
                 <Button variant="outline" disabled={busy || !openName.trim()} onClick={() => void open.run(openName.trim())}>Open</Button>
-                <Field label="Or from a file"><Input type="file" accept=".xml" aria-label="Theme file" className="w-56" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void fromFile.run(f); }} /></Field>
               </div>
+              <FileDrop compact tone="success" label="Theme file" accept={['.xml']} title="Or drop a theme file here, or click to choose it" hint="Theme (.xml)" busy={fromFile.busy} disabled={busy} onFile={(f) => void fromFile.run(f)} />
               <Field label="Solution" error={solutions.error ? 'The solutions could not be read.' : undefined}><Select value={solution} aria-label="Solution" onChange={(e) => setSolution(e.target.value)}><option value="">{opened ? 'Do not add to a solution' : 'Select a solution'}</option>{solutions.data?.map((s) => <option key={s.uniqueName} value={s.uniqueName}>{s.friendlyName} ({s.prefix}_)</option>)}</Select></Field>
               {opened ? <div className="text-[13px]">Editing <b>{opened.resource.name}</b> {dirty && <Badge variant="warning">Not saved</Badge>}</div> : (
                 <div className="grid gap-2 sm:grid-cols-2">

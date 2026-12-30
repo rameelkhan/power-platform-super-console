@@ -201,6 +201,8 @@ export interface OptionMetadata {
   Description?: Label;
   Color?: string | null;
   State?: number;
+  ExternalValue?: string | null;
+  IsHidden?: boolean;
 }
 
 export interface OptionSetMetadata {
@@ -209,6 +211,7 @@ export interface OptionSetMetadata {
   DisplayName?: Label;
   Description?: Label;
   IsGlobal?: boolean;
+  IsCustomizable?: ManagedBoolean;
   OptionSetType?: string;
   Options?: OptionMetadata[];
   TrueOption?: OptionMetadata;

@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { DatePicker } from '../../components/DatePicker';
+import { DateConditionFilter } from '../../components/DateConditionFilter';
+import { ANY_DATE, dateProblem, dayRange, type DateCondition } from '../../../shared/utils/dateCondition';
 import { ArrowRight, Download, Loader2, Pause, Play, RefreshCw, Square, Truck } from 'lucide-react';
 import type { FeatureProps } from '../types';
 import { useAppStore } from '../../state/appStore';
@@ -10,7 +11,7 @@ import { RunController, sourceRecords } from '../../../shared/services/migration
 import { MigrationMetadata } from '../../../shared/services/migration/MigrationMetadata';
 import { problemLogs, moveCsv, moveProblems } from '../../../shared/services/portal/MoveProblems';
 import type { AttributeInfo, MigrationRecord, MigrationReport, TableConfig, TableRunSummary } from '../../../shared/services/migration/types';
-import { DEFAULT_MOVER_OPTIONS, GROUP_LABEL, filterRecords, parentLabels, PortalMover, hasDateFilter, type AvailableTable, type DateFilter, type FetchedRecord, type MoveScope, type MoverGroup, type MoverOptions, type RecordFilter } from '../../../shared/services/portal/PortalMoverService';
+import { DEFAULT_MOVER_OPTIONS, GROUP_LABEL, filterRecords, parentLabels, recordDay, PortalMover, hasDateFilter, type AvailableTable, type DateFilter, type FetchedRecord, type MoveScope, type MoverGroup, type MoverOptions, type RecordFilter } from '../../../shared/services/portal/PortalMoverService';
 import { MODEL_LABEL, PortalService, type PortalModel, type PortalWebsite } from '../../../shared/services/portal/PortalService';
 import { TempConnectionClient } from '../../../shared/services/connection/TempConnectionClient';
 import { downloadText, timestampForFile } from '../../../shared/utils/browser';
@@ -55,13 +56,17 @@ export default function PortalRecordsMover(_: FeatureProps) {
   const [disconnectAfter, setDisconnectAfter] = React.useState(true);
   const [selError, setSelError] = React.useState('');
   // date range + fetched records (the user can untick individual records after fetching)
-  const [dates, setDates] = React.useState<DateFilter>({ field: 'modifiedon' });
+  const [dateField, setDateField] = React.useState<DateFilter['field']>('modifiedon');
+  const [when, setWhen] = React.useState<DateCondition>(ANY_DATE);
   const [fetched, setFetched] = React.useState<Record<string, { rows: FetchedRecord[]; truncated: boolean; note?: string } | 'error'>>({});
   const [fetchErrors, setFetchErrors] = React.useState<Record<string, string>>({});
   const [excluded, setExcluded] = React.useState<Record<string, Set<string>>>({});
   const [fetching, setFetching] = React.useState(false);
   const [active, setActive] = React.useState<string>('');
   const [recFilter, setRecFilter] = React.useState<RecordFilter>({});
+  // Plain dates, as Dataverse takes them for every table, also the virtual ones.
+  // Worked out once per choice, so "today" is still the same day when a move follows a fetch after midnight.
+  const dates = React.useMemo((): DateFilter => ({ field: dateField, ...dayRange(when) }), [dateField, when]);
   const activeDates = hasDateFilter(dates) ? dates : undefined;
 
   // run state
@@ -386,11 +391,10 @@ export default function PortalRecordsMover(_: FeatureProps) {
                   <Field label="Website"><Select value={`${model}:${websiteId}`} onChange={(e) => { const [m, ...r] = e.target.value.split(':'); setModel(m as PortalModel); setWebsiteId(r.join(':')); }} className="w-64" aria-label="Website">{websites.map((w) => <option key={w.id} value={`${model}:${w.id}`}>{w.name}</option>)}{!websites.length && <option value="">No websites</option>}</Select></Field>
                   {models.length > 1 && <Field label="Data model"><Select value={model} onChange={(e) => setModel(e.target.value as PortalModel)} className="w-56" aria-label="Data model">{models.map((m) => <option key={m} value={m}>{MODEL_LABEL[m]}</option>)}</Select></Field>}
                   <div className="h-8 w-px bg-border" />
-                  <Field label="Filter by"><Select value={dates.field} onChange={(e) => setDates({ ...dates, field: e.target.value as DateFilter['field'] })} className="w-36" aria-label="Date field"><option value="modifiedon">Modified on</option><option value="createdon">Created on</option></Select></Field>
-                  <Field label="From"><DatePicker value={dates.from ?? ''} onChange={(v) => setDates({ ...dates, from: v || undefined })} ariaLabel="From date" className="w-44" /></Field>
-                  <Field label="To"><DatePicker value={dates.to ?? ''} onChange={(v) => setDates({ ...dates, to: v || undefined })} ariaLabel="To date" className="w-44" /></Field>
-                  <Button size="sm" disabled={fetching || !pickedDefs.length} onClick={() => void fetchRecords()}>{fetching ? <Loader2 className="animate-spin" /> : <RefreshCw />} Fetch records</Button>
-                  {hasDateFilter(dates) && <Button size="sm" variant="ghost" onClick={() => setDates({ field: dates.field })}>Clear dates</Button>}
+                  <Field label="Filter by"><Select value={dateField} onChange={(e) => setDateField(e.target.value as DateFilter['field'])} className="w-36" aria-label="Date field"><option value="modifiedon">Modified on</option><option value="createdon">Created on</option></Select></Field>
+                  <Field label="Date"><DateConditionFilter value={when} onChange={setWhen} label="Date" /></Field>
+                  <Button size="sm" disabled={fetching || !pickedDefs.length || !!dateProblem(when)} onClick={() => void fetchRecords()}>{fetching ? <Loader2 className="animate-spin" /> : <RefreshCw />} Fetch records</Button>
+                  {when.op !== 'any' && <Button size="sm" variant="ghost" onClick={() => setWhen(ANY_DATE)}>Clear dates</Button>}
                   <span className="ml-auto flex gap-1"><Button size="xs" variant="outline" onClick={() => setGroup('all', true)}>Select all tables</Button><Button size="xs" variant="outline" onClick={() => setGroup('all', false)}>None</Button></span>
                   {fetchProgress && (
                     <div className="w-full" role="progressbar" aria-valuenow={fetchProgress.done} aria-valuemax={fetchProgress.total}>
@@ -450,7 +454,8 @@ export default function PortalRecordsMover(_: FeatureProps) {
                         const parents = parentLabels(def);
                         const span = 4 + parents.length;
                         const tick = (on: boolean) => { const n = new Set(excluded[active] ?? []); for (const r of rows) { if (on) n.delete(r.id); else n.add(r.id); } setExcluded({ ...excluded, [active]: n }); };
-                        const filterCell = (label: string, value: string | undefined, set: (v: string) => void) => <th scope="col" className="px-2 pb-1.5 font-normal"><Input value={value ?? ''} onChange={(e) => set(e.target.value)} placeholder="Filter" className="h-6 min-w-20 text-xs" aria-label={`Filter ${label}`} /></th>;
+                        const filterCell = (label: string, value: string | undefined, set: (v: string) => void) => <th scope="col" className="px-2 pb-1.5 align-top font-normal"><Input value={value ?? ''} onChange={(e) => set(e.target.value)} placeholder="Filter" className="h-6 min-w-20 text-xs" aria-label={`Filter ${label}`} /></th>;
+                        const dateCell = (label: string, value: DateCondition | undefined, set: (v: DateCondition) => void) => <th scope="col" className="w-36 px-2 pb-1.5 align-top font-normal"><DateConditionFilter compact value={value ?? ANY_DATE} onChange={set} label={`Filter ${label}`} /></th>;
                         const ex = excluded[active] ?? new Set<string>();
                         return (
                           <>
@@ -472,8 +477,8 @@ export default function PortalRecordsMover(_: FeatureProps) {
                                     <th scope="col" />
                                     {filterCell('Name', recFilter.name, (v) => setRecFilter({ ...recFilter, name: v }))}
                                     {parents.map((p, i) => <React.Fragment key={p}>{filterCell(p, recFilter.parents?.[i], (v) => setRecFilter({ ...recFilter, parents: parents.map((_, k) => (k === i ? v : recFilter.parents?.[k] ?? '')) }))}</React.Fragment>)}
-                                    {filterCell('Created', recFilter.createdon, (v) => setRecFilter({ ...recFilter, createdon: v }))}
-                                    {filterCell('Modified', recFilter.modifiedon, (v) => setRecFilter({ ...recFilter, modifiedon: v }))}
+                                    {dateCell('Created', recFilter.createdon, (v) => setRecFilter({ ...recFilter, createdon: v }))}
+                                    {dateCell('Modified', recFilter.modifiedon, (v) => setRecFilter({ ...recFilter, modifiedon: v }))}
                                   </tr>
                                 </thead>
                                 <tbody>
@@ -482,8 +487,8 @@ export default function PortalRecordsMover(_: FeatureProps) {
                                       <td className="px-3 py-1"><input type="checkbox" aria-label={`Keep ${r.name}`} className="accent-[hsl(var(--primary))]" checked={!ex.has(r.id)} onChange={(e) => toggleRecord(active, r.id, e.target.checked)} /></td>
                                       <td className="px-2">{r.name}</td>
                                       {parents.map((p, i) => <td key={p} className="px-2">{r.parents?.[i] || <span className="text-muted-foreground">—</span>}</td>)}
-                                      <td className="px-2 font-mono text-muted-foreground">{r.createdon?.slice(0, 10) ?? ''}</td>
-                                      <td className="px-2 font-mono text-muted-foreground">{r.modifiedon?.slice(0, 10) ?? ''}</td>
+                                      <td className="px-2 font-mono text-muted-foreground">{recordDay(r.createdon)}</td>
+                                      <td className="px-2 font-mono text-muted-foreground">{recordDay(r.modifiedon)}</td>
                                     </tr>
                                   ))}
                                   {!rows.length && <tr><td colSpan={span} className="p-6 text-center text-xs text-muted-foreground">{f.rows.length ? 'Nothing matches the filters.' : `No records${hasDateFilter(dates) ? ' in this date range' : ''}.`}</td></tr>}
@@ -513,7 +518,7 @@ export default function PortalRecordsMover(_: FeatureProps) {
                     </div>
                   </details>
                   <span className="text-[13px] text-muted-foreground"><b className="text-foreground">{pickedDefs.length}</b> tables · about <b className="text-foreground">{total.toLocaleString()}</b> records</span>
-                  <Button className="ml-auto" disabled={!pickedDefs.length || !website || running || checking || sameEnv} onClick={() => void run()}>{checking ? <Loader2 className="animate-spin" /> : <Play />} {checking ? 'Checking…' : 'Move'} {total ? `~${total.toLocaleString()} records` : ''}</Button>
+                  <Button className="ml-auto" disabled={!pickedDefs.length || !!dateProblem(when) || !website || running || checking || sameEnv} onClick={() => void run()}>{checking ? <Loader2 className="animate-spin" /> : <Play />} {checking ? 'Checking…' : 'Move'} {total ? `~${total.toLocaleString()} records` : ''}</Button>
                 </Card>
               </>
             ) : !loadingSel && !selError ? <EmptyState title="Connect both environments first" /> : null}

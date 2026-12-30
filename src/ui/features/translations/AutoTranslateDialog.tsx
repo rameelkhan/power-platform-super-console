@@ -37,6 +37,9 @@ export function AutoTranslateDialog({
   baseLanguage,
   valueOf,
   onApply,
+  place = 'the current filter',
+  saveStep = 'Preview & save',
+  selectedCount = selectedIds.size,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -49,6 +52,12 @@ export function AutoTranslateDialog({
   baseLanguage: number;
   valueOf: (item: TranslationItem, lcid: number) => string;
   onApply: (r: RunResult) => void;
+  /** What `rows` are, in words. */
+  place?: string;
+  /** The button that saves the reviewed labels. */
+  saveStep?: string;
+  /** Rows ticked, when a row on the screen has more than one label. */
+  selectedCount?: number;
 }) {
   const chromeOk = chromeTranslatorSupported();
   const [scope, setScope] = React.useState<AutoScope>('untranslated');
@@ -126,9 +135,9 @@ export function AutoTranslateDialog({
   };
 
   const scopeOptions: { value: AutoScope; label: string; hint: string; disabled?: boolean }[] = [
-    { value: 'untranslated', label: 'Untranslated only', hint: `Empty labels in the ${rows.length.toLocaleString()} rows of the current filter` },
-    { value: 'all', label: 'All', hint: `Every label in the current filter, overwriting existing translations` },
-    { value: 'selected', label: `Selected rows (${selectedIds.size})`, hint: 'Rows ticked in the table, overwriting existing translations', disabled: !selectedIds.size },
+    { value: 'untranslated', label: 'Untranslated only', hint: `Empty labels in the ${rows.length.toLocaleString()} rows of ${place}` },
+    { value: 'all', label: 'All', hint: `Every label in ${place}, overwriting existing translations` },
+    { value: 'selected', label: `Selected rows (${selectedCount})`, hint: 'Rows ticked in the table, overwriting existing translations', disabled: !selectedIds.size },
   ];
 
   return (
@@ -139,7 +148,7 @@ export function AutoTranslateDialog({
         onOpenChange(v);
       }}
       title="Auto-translate labels"
-      description="Machine translations go into your unsaved edits. Review them, then use Preview & save"
+      description={`Machine translations go into your unsaved edits. Review them, then use ${saveStep}`}
       footer={
         <>
           {progress && <span className="mr-auto flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="size-4 animate-spin" />{progress}</span>}

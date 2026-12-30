@@ -1,6 +1,6 @@
 import type { DataverseClient } from '../dataverse/DataverseClient';
 import { odataString } from '../dataverse/DataverseClient';
-import type { Label, ODataCollection, OptionMetadata, OptionSetMetadata } from '../types/dataverse';
+import type { Label, ManagedBoolean, ODataCollection, OptionMetadata, OptionSetMetadata } from '../types/dataverse';
 import { labelText } from '../utils/format';
 
 export interface ChoiceOption {
@@ -8,8 +8,11 @@ export interface ChoiceOption {
   label: string;
   labels: Record<number, string>;
   description?: string;
+  descriptions?: Record<number, string>;
   color?: string | null;
   state?: number;
+  externalValue?: string;
+  hidden?: boolean;
 }
 
 export interface ChoiceSet {
@@ -23,12 +26,35 @@ export interface ChoiceSet {
   globalName?: string;
   options: ChoiceOption[];
   metadataId?: string;
+  /** Yes/No choice: exactly two options, also when it is global. */
+  twoOptions?: boolean;
+  /** Why the choice cannot be changed. */
+  locked?: string;
+}
+
+const lockedReason = (m: { IsCustomizable?: ManagedBoolean } | null | undefined, what: string) => (m?.IsCustomizable?.Value === false ? `The publisher of this ${what} does not allow changes.` : undefined);
+
+function mapGlobal(o: OptionSetMetadata): ChoiceSet {
+  return {
+    key: `global:${o.Name}`,
+    name: o.Name,
+    displayName: labelText(o.DisplayName) || o.Name,
+    isGlobal: true,
+    kind: 'Global',
+    globalName: o.Name,
+    options: optionsOf(o),
+    metadataId: o.MetadataId,
+    twoOptions: !!o.TrueOption,
+    locked: lockedReason(o, 'choice'),
+  };
 }
 
 function mapOption(o: OptionMetadata): ChoiceOption {
   const labels: Record<number, string> = {};
   for (const l of o.Label?.LocalizedLabels ?? []) labels[l.LanguageCode] = l.Label;
-  return { value: o.Value, label: labelText(o.Label), labels, description: labelText(o.Description), color: o.Color, state: o.State };
+  const descriptions: Record<number, string> = {};
+  for (const l of o.Description?.LocalizedLabels ?? []) descriptions[l.LanguageCode] = l.Label;
+  return { value: o.Value, label: labelText(o.Label), labels, description: labelText(o.Description), descriptions, color: o.Color, state: o.State, externalValue: o.ExternalValue || undefined, hidden: o.IsHidden || undefined };
 }
 
 export function optionsOf(os: OptionSetMetadata | undefined): ChoiceOption[] {
@@ -42,6 +68,36 @@ interface ChoiceAttr {
   DisplayName?: Label;
   OptionSet?: OptionSetMetadata;
   GlobalOptionSet?: OptionSetMetadata | null;
+  IsCustomizable?: ManagedBoolean;
+}
+
+const CASTS: [ChoiceSet['kind'], string][] = [
+  ['Picklist', 'PicklistAttributeMetadata'],
+  ['MultiSelectPicklist', 'MultiSelectPicklistAttributeMetadata'],
+  ['State', 'StateAttributeMetadata'],
+  ['Status', 'StatusAttributeMetadata'],
+  ['Boolean', 'BooleanAttributeMetadata'],
+];
+const columnQuery = (kind: ChoiceSet['kind']) => `$select=LogicalName,DisplayName,IsCustomizable&$expand=OptionSet${kind === 'Picklist' || kind === 'MultiSelectPicklist' ? ',GlobalOptionSet' : ''}`;
+
+function mapColumn(a: ChoiceAttr, kind: ChoiceSet['kind'], entity: string): ChoiceSet {
+  // Dataverse can also fill GlobalOptionSet for a local choice; only its IsGlobal flag tells them apart.
+  const isGlobal = a.GlobalOptionSet ? a.GlobalOptionSet.IsGlobal !== false : !!a.OptionSet?.IsGlobal;
+  const os = isGlobal ? a.GlobalOptionSet ?? a.OptionSet : a.OptionSet ?? a.GlobalOptionSet ?? undefined;
+  return {
+    key: `${entity}.${a.LogicalName}`,
+    name: a.LogicalName,
+    displayName: labelText(a.DisplayName) || a.LogicalName,
+    isGlobal,
+    kind,
+    entity,
+    attribute: a.LogicalName,
+    globalName: isGlobal ? os?.Name : undefined,
+    options: optionsOf(os),
+    metadataId: os?.MetadataId,
+    twoOptions: kind === 'Boolean',
+    locked: isGlobal ? lockedReason(os, 'choice') : lockedReason(a, 'column'),
+  };
 }
 
 export const ChoiceService = {
@@ -49,53 +105,31 @@ export const ChoiceService = {
     const r = await client.get<ODataCollection<OptionSetMetadata>>('GlobalOptionSetDefinitions');
     return r.value
       .filter((o) => o.Options || o.TrueOption)
-      .map((o) => ({
-        key: `global:${o.Name}`,
-        name: o.Name,
-        displayName: labelText(o.DisplayName) || o.Name,
-        isGlobal: true,
-        kind: 'Global' as const,
-        globalName: o.Name,
-        options: optionsOf(o),
-        metadataId: o.MetadataId,
-      }))
+      .map(mapGlobal)
       .sort((a, b) => a.name.localeCompare(b.name));
   },
 
   /** All choice-type columns on a table (local and global-bound). */
   async listForEntity(client: DataverseClient, entity: string): Promise<ChoiceSet[]> {
     const base = `EntityDefinitions(LogicalName=${odataString(entity)})/Attributes`;
-    const kinds: [ChoiceSet['kind'], string][] = [
-      ['Picklist', 'PicklistAttributeMetadata'],
-      ['MultiSelectPicklist', 'MultiSelectPicklistAttributeMetadata'],
-      ['State', 'StateAttributeMetadata'],
-      ['Status', 'StatusAttributeMetadata'],
-      ['Boolean', 'BooleanAttributeMetadata'],
-    ];
     const results = await Promise.all(
-      kinds.map(async ([kind, cast]) => {
-        const expand = kind === 'Picklist' || kind === 'MultiSelectPicklist' ? '$expand=OptionSet,GlobalOptionSet' : '$expand=OptionSet';
-        const r = await client.get<ODataCollection<ChoiceAttr>>(`${base}/Microsoft.Dynamics.CRM.${cast}?$select=LogicalName,DisplayName&${expand}`).catch(() => ({ value: [] as ChoiceAttr[] }));
-        return r.value.map((a): ChoiceSet => {
-          // Dataverse can also fill GlobalOptionSet for a local choice; only its IsGlobal flag tells them apart.
-          const isGlobal = a.GlobalOptionSet ? a.GlobalOptionSet.IsGlobal !== false : !!a.OptionSet?.IsGlobal;
-          const os = isGlobal ? a.GlobalOptionSet ?? a.OptionSet : a.OptionSet ?? a.GlobalOptionSet ?? undefined;
-          return {
-            key: `${entity}.${a.LogicalName}`,
-            name: a.LogicalName,
-            displayName: labelText(a.DisplayName) || a.LogicalName,
-            isGlobal,
-            kind,
-            entity,
-            attribute: a.LogicalName,
-            globalName: isGlobal ? os?.Name : undefined,
-            options: optionsOf(os),
-            metadataId: os?.MetadataId,
-          };
-        });
+      CASTS.map(async ([kind, cast]) => {
+        const r = await client.get<ODataCollection<ChoiceAttr>>(`${base}/Microsoft.Dynamics.CRM.${cast}?${columnQuery(kind)}`).catch(() => ({ value: [] as ChoiceAttr[] }));
+        return r.value.map((a) => mapColumn(a, kind, entity));
       }),
     );
     return results.flat().sort((a, b) => a.name.localeCompare(b.name));
+  },
+
+  /** Read one choice again, past the metadata cache of Dataverse. */
+  async read(client: DataverseClient, c: ChoiceSet): Promise<ChoiceSet> {
+    const headers = { Consistency: 'Strong' };
+    if (c.entity && c.attribute) {
+      const cast = CASTS.find(([kind]) => kind === c.kind)![1];
+      const a = await client.get<ChoiceAttr>(`EntityDefinitions(LogicalName=${odataString(c.entity)})/Attributes(LogicalName=${odataString(c.attribute)})/Microsoft.Dynamics.CRM.${cast}?${columnQuery(c.kind)}`, { headers });
+      return mapColumn(a, c.kind, c.entity);
+    }
+    return mapGlobal(await client.get<OptionSetMetadata>(`GlobalOptionSetDefinitions(Name=${odataString(c.name)})`, { headers }));
   },
 
   /**

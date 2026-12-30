@@ -17,7 +17,7 @@ import { MetadataService } from '../../../shared/services/MetadataService';
 import { labelText } from '../../../shared/utils/format';
 import { Badge, Button, Card, Checkbox, Field, Input, Select, Textarea } from '../../components/ui/primitives';
 import { EmptyState, ErrorState, LoadingState, LogicalNameBadge, Notice, PanelHeader, PrefixedInput, SearchInput } from '../../components/common';
-import { EntityPicker } from '../../components/EnvironmentWidgets';
+import { EntityPicker } from '../../components/TablePicker';
 import { DataTable } from '../../components/DataTable';
 import { useConfirm } from '../../components/Dialog';
 import { cn } from '../../lib/cn';
@@ -28,16 +28,6 @@ const CASCADE_OPTIONS: { value: CascadeDelete; label: string }[] = [
   { value: 'RemoveLink', label: 'Remove link (clear the lookup)' },
   { value: 'Restrict', label: 'Restrict (block delete of the referenced row)' },
 ];
-
-/** Datalist-backed table input restricted to tables valid for the lookup. */
-function TargetInput({ value, onChange, options, id, placeholder }: { value: string; onChange: (v: string) => void; options: { name: string; label: string }[]; id: string; placeholder?: string }) {
-  return (
-    <>
-      <Input list={id} className="font-mono" value={value} onChange={(e) => onChange(e.target.value.trim().toLowerCase())} placeholder={placeholder ?? 'Referenced table…'} aria-label="Referenced table" />
-      <datalist id={id}>{options.map((o) => <option key={o.name} value={o.name}>{o.label}</option>)}</datalist>
-    </>
-  );
-}
 
 export default function PolymorphicLookupManager({ params }: FeatureProps) {
   const client = useClient();
@@ -59,7 +49,6 @@ export default function PolymorphicLookupManager({ params }: FeatureProps) {
   const entities = useAsync(client ? () => MetadataService.listEntities(client) : null, [client]);
   const lookups = useAsync(client && table ? () => PolymorphicLookupService.listLookups(client, table) : null, [client, table, tick]);
   const validTargets = useAsync(client && table ? () => PolymorphicLookupService.validTargets(client, table) : null, [client, table]);
-  const listId = React.useId();
 
   React.useEffect(() => setPanel(null), [table]);
 
@@ -241,7 +230,6 @@ export default function PolymorphicLookupManager({ params }: FeatureProps) {
                 lookup={current}
                 prefix={prefix}
                 targetOptions={targetOptions.filter((o) => !current.targets.some((t) => t.referencedEntity === o.name))}
-                listId={listId}
                 busy={!!busy}
                 labelOf={labelOf}
                 onRemove={(t) => void removeTarget(current, t)}
@@ -285,12 +273,11 @@ export default function PolymorphicLookupManager({ params }: FeatureProps) {
 
 // ---------------------------------------------------------------- detail
 
-function LookupDetail({ table, lookup, prefix, targetOptions, listId, busy, labelOf, onRemove, onDelete, onAdd, onSave }: {
+function LookupDetail({ table, lookup, prefix, targetOptions, busy, labelOf, onRemove, onDelete, onAdd, onSave }: {
   table: string;
   lookup: LookupColumn;
   prefix: string;
   targetOptions: { name: string; label: string }[];
-  listId: string;
   busy: boolean;
   labelOf: (n: string) => string;
   onRemove: (t: LookupColumn['targets'][number]) => void;
@@ -384,7 +371,7 @@ function LookupDetail({ table, lookup, prefix, targetOptions, listId, busy, labe
           <div className="text-xs font-medium text-muted-foreground">Add a table to this lookup</div>
           <div className="grid gap-2 md:grid-cols-[1fr_1fr_220px_auto] md:items-end">
             <Field label="Referenced table" error={entity && !entityValid ? 'Not a valid target (or already referenced).' : undefined}>
-              <TargetInput id={listId} value={entity} onChange={setEntity} options={targetOptions} />
+              <EntityPicker label="Referenced table" value={entity} onChange={setEntity} tables={targetOptions.map((o) => ({ logicalName: o.name }))} />
             </Field>
             <Field label="Relationship schema name" error={!prefix ? 'Choose a solution in the toolbar to get the prefix.' : relName && !validSchemaName(relName) ? 'Use letters, digits and underscores.' : undefined}><PrefixedInput label="Relationship schema name" prefix={prefix} rest={relRest} onChange={(v) => { setRelTouched(true); setRelRest(v); }} /></Field>
             <Field label="When the referenced row is deleted">
@@ -430,7 +417,6 @@ function CreateLookupForm({ table, prefix, solution, targetOptions, existingAttr
   const [requiredLevel, setRequiredLevel] = React.useState<'None' | 'Recommended' | 'ApplicationRequired'>('None');
   const [targets, setTargets] = React.useState<{ entity: string; rest: string; cascadeDelete: CascadeDelete; touched?: boolean }[]>([]);
   const [pick, setPick] = React.useState('');
-  const pickId = React.useId();
 
   React.useEffect(() => {
     if (!schemaTouched) setSchemaRest(displayName.replace(/[^A-Za-z0-9]/g, ''));
@@ -478,7 +464,7 @@ function CreateLookupForm({ table, prefix, solution, targetOptions, existingAttr
       <Card className="space-y-2 p-3">
         <div className="text-xs font-medium text-muted-foreground">Referenced tables ({targets.length})</div>
         <div className="flex gap-2">
-          <div className="w-72"><TargetInput id={pickId} value={pick} onChange={setPick} options={targetOptions.filter((o) => !targets.some((t) => t.entity === o.name))} /></div>
+          <div className="w-72"><EntityPicker label="Referenced table" value={pick} onChange={setPick} tables={targetOptions.filter((o) => !targets.some((t) => t.entity === o.name)).map((o) => ({ logicalName: o.name }))} /></div>
           <Button size="sm" variant="outline" disabled={!targetOptions.some((o) => o.name === pick) || targets.some((t) => t.entity === pick)} onClick={add}><Plus /> Add</Button>
         </div>
         {targets.map((t, i) => (

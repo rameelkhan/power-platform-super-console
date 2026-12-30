@@ -10,7 +10,7 @@ import { isGuid, normalizeGuid } from '../../../shared/utils/guid';
 import { matchesQuery } from '../../../shared/utils/search';
 import { Badge, Button, Checkbox, Field, Input, Tabs, tabPanel } from '../../components/ui/primitives';
 import { EmptyState, ErrorState, Notice, PanelHeader, SearchInput } from '../../components/common';
-import { EntityPicker } from '../../components/EnvironmentWidgets';
+import { EntityPicker } from '../../components/TablePicker';
 import { DataTable } from '../../components/DataTable';
 import { PrincipalPicker, RolePicker, useDebounced } from '../security/shared';
 

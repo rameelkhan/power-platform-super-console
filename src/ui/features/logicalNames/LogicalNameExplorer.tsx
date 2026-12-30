@@ -12,7 +12,7 @@ import { labelText } from '../../../shared/utils/format';
 import { Badge, Button, Tabs, tabPanel } from '../../components/ui/primitives';
 import { CopyButton, EmptyState, ErrorState, LoadingState, PanelHeader, SearchInput } from '../../components/common';
 import { DataTable } from '../../components/DataTable';
-import { EntityPicker } from '../../components/EnvironmentWidgets';
+import { EntityPicker } from '../../components/TablePicker';
 import { cn } from '../../lib/cn';
 
 type Tab = 'tables' | 'columns' | 'relationships' | 'choices' | 'forms' | 'webresources' | 'form';
@@ -105,7 +105,7 @@ export default function LogicalNameExplorer({ compact, params }: FeatureProps) {
                 { value: 'webresources', label: 'Web resources' },
               ]) as { value: Tab; label: string }[]}
         />
-        {(needsEntity || tab === 'choices') && <div className="w-48"><EntityPicker value={entity} onChange={setEntity} placeholder={tab === 'choices' ? 'Table (empty = global)' : 'Table'} /></div>}
+        {(needsEntity || tab === 'choices') && <div className="w-48"><EntityPicker value={entity} onChange={setEntity} placeholder={tab === 'choices' ? 'Global choices' : 'Choose a table…'} /></div>}
         <SearchInput value={q} onChange={setQ} placeholder="Search display or logical name" className="w-64" />
         {compact && <Button size="xs" variant="ghost" onClick={() => setLogicalFirst(!logicalFirst)}>{logicalFirst ? 'Display names' : 'Logical names'}</Button>}
       </div>

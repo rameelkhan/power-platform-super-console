@@ -13,8 +13,9 @@ import { ExportService } from '../../../shared/services/ExportService';
 import { downloadText, readFileAsText } from '../../../shared/utils/browser';
 import { Badge, Button, Card, Checkbox, Input, Select } from '../../components/ui/primitives';
 import { Capped, CopyButton, EmptyState, ErrorState, Notice, PanelHeader, SearchInput } from '../../components/common';
-import { EntityPicker } from '../../components/EnvironmentWidgets';
+import { EntityPicker } from '../../components/TablePicker';
 import { Dialog } from '../../components/Dialog';
+import { FileDropZone } from '../../components/FileDrop';
 import { CodeEditor } from '../../components/editors';
 import { cn } from '../../lib/cn';
 
@@ -114,7 +115,7 @@ function Builder({ model, onChange, attrNames }: { model: FxModel; onChange: (m:
         {model.links.map((l, i) => (
           <Card key={i} className="mb-1 space-y-1 p-2">
             <div className="flex flex-wrap items-center gap-1">
-              <EntityPicker value={l.name} onChange={(v) => setLink(i, { ...l, name: v })} placeholder="table" className="w-36" />
+              <EntityPicker value={l.name} onChange={(v) => setLink(i, { ...l, name: v })} placeholder="Table" className="w-36" />
               <Input value={l.from} onChange={(e) => setLink(i, { ...l, from: e.target.value })} placeholder="from" className="w-28 font-mono" aria-label="Link from" />
               <Input value={l.to} onChange={(e) => setLink(i, { ...l, to: e.target.value })} placeholder="to" className="w-28 font-mono" aria-label="Link to" />
               <Input value={l.alias ?? ''} onChange={(e) => setLink(i, { ...l, alias: e.target.value || undefined })} placeholder="alias" className="w-20" aria-label="Link alias" />
@@ -262,9 +263,10 @@ export default function FetchXmlBuilder({ compact, params, openTool }: FeaturePr
 
   const body = (
     <div className={cn('grid min-h-0 flex-1 gap-3 overflow-hidden', compact ? 'p-2' : 'p-3 lg:grid-cols-[minmax(380px,520px)_1fr]')}>
-      <div className="flex min-h-0 flex-col gap-2 overflow-auto">
+      <FileDropZone tone="success" accept={['.xml', '.txt']} title="Drop the file to open its query" className="flex min-h-0 flex-col" onFile={(f) => void importFile(f)}>
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-auto">
         <div className="flex flex-wrap items-center gap-1">
-          <EntityPicker value={entity} onChange={(v) => { if (v !== entity) { update(emptyModel(v)); setRes(null); resetPaging(); } }} placeholder="Table…" className="w-44" />
+          <EntityPicker value={entity} onChange={(v) => { if (v !== entity) { update(emptyModel(v)); setRes(null); resetPaging(); } }} placeholder="Choose a table…" className="w-44" />
           <Button size="xs" variant={tab === 'builder' ? 'default' : 'outline'} onClick={() => setTab('builder')}>Builder</Button>
           <Button size="xs" variant={tab === 'xml' ? 'default' : 'outline'} onClick={() => setTab('xml')}>FetchXML</Button>
           <Button size="xs" variant="outline" title="Format" onClick={() => { try { setXml(formatXml(xml)); } catch (e) { notify({ tone: 'error', title: 'Cannot format', message: (e as Error).message }); } }}><Wand2 /> Format</Button>
@@ -287,7 +289,7 @@ export default function FetchXmlBuilder({ compact, params, openTool }: FeaturePr
             <Input list="fx-folders" value={saveFolder} onChange={(e) => setSaveFolder(e.target.value)} placeholder="Folder" className="w-28" aria-label="Query folder" />
             <datalist id="fx-folders">{folders.map((f) => <option key={f} value={f} />)}</datalist>
             <Button size="sm" variant="outline" onClick={() => void doSave()}><Save /> {currentId ? 'Update' : 'Save'}</Button>
-            <Button size="sm" variant="outline" onClick={() => fileRef.current?.click()}><Upload /> Import</Button>
+            <Button size="sm" variant="outline" title="Choose a .xml or .txt file, or drop it on the query" onClick={() => fileRef.current?.click()}><Upload /> Import</Button>
             <Button size="sm" variant="outline" onClick={() => downloadText(`${saveName || entity || 'query'}.xml`, xml, 'application/xml')}><Download /> Export</Button>
             <input ref={fileRef} type="file" accept=".xml,.txt" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = ''; }} />
           </div>
@@ -307,6 +309,7 @@ export default function FetchXmlBuilder({ compact, params, openTool }: FeaturePr
           {!saved.length && <div className="text-xs text-muted-foreground">No saved queries yet.</div>}
         </Card>
       </div>
+      </FileDropZone>
 
       <div className="flex min-h-0 flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">

@@ -1,6 +1,6 @@
 # Privacy Policy: Power Platform Super Console (PPSC)
 
-_Last updated: 29 December 2026_
+_Last updated: 30 December 2026_
 
 Power Platform Super Console ("PPSC", "the extension") is a browser extension for people who develop and administer Microsoft Dataverse, Dynamics 365 and Power Platform. This policy explains what data the extension handles, where it goes and how you control it.
 
@@ -30,7 +30,7 @@ Power Platform Super Console ("PPSC", "the extension") is a browser extension fo
 |---|---|---|
 | Your Dataverse / Dynamics 365 environments | The requests needed for the tool you use. When you move data or copy document templates, they go from the source environment to the target you choose | Whenever you use a tool |
 | Microsoft sign-in (login.microsoftonline.com, or the matching government or China cloud address) | Your sign-in details: the app registration and, for a connection string, the user name, password or client secret you entered | Only if you choose Entra sign-in or a connection string |
-| MyMemory (api.mymemory.translated.net), a third-party service | The label text to translate and the language pair | Only if you pick this engine in Translation Manager or Code Studio and give consent |
+| MyMemory (api.mymemory.translated.net), a third-party service | The label text to translate and the language pair | Only if you pick this engine in Translation Manager, Option Set Explorer or Code Studio and give consent |
 | The website whose address you enter for an icon | A plain download request for that file, without cookies, referrer or environment details. As with any download, the site sees your IP address | Only when you choose *From URL* in Table Icon Manager. If the site needs it, your browser first asks you to allow access to that one site; the access is removed after the download |
 
 Chrome's on-device translator, the other translation engine, processes text on your computer.

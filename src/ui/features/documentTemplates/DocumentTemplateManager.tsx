@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { ArrowRightLeft, Download, FileText, Pencil, RefreshCw, Trash2, Upload } from 'lucide-react';
+import { ArrowRightLeft, Download, FileText, Loader2, Pencil, RefreshCw, Trash2, Upload } from 'lucide-react';
 import type { FeatureProps } from '../types';
 import type { DataverseClient } from '../../../shared/dataverse/DataverseClient';
 import type { DataverseEnvironment } from '../../../shared/types/environment';
@@ -11,6 +11,8 @@ import { createZip } from '../../../shared/services/codegen/zip';
 import { downloadBlob, timestampForFile } from '../../../shared/utils/browser';
 import { RequestAbortedError } from '../../../shared/dataverse/errors';
 import { Badge, Button, Checkbox, Field, Input, Select, Tabs, tabPanel } from '../../components/ui/primitives';
+import { FileDrop } from '../../components/FileDrop';
+import { EntityPicker } from '../../components/TablePicker';
 import { EmptyState, ErrorState, LoadingState, Notice, PanelHeader, SearchInput } from '../../components/common';
 import { DataTable, type Column } from '../../components/DataTable';
 import { Dialog, useConfirm } from '../../components/Dialog';
@@ -81,7 +83,7 @@ function Manager({ env, client }: { env: DataverseEnvironment; client: Dataverse
   const busy = one.busy || zip.busy || state.busy || remove.busy;
 
   const columns: Column<DocumentTemplate>[] = [
-    { key: 'name', header: 'Name', value: (t) => t.name, render: (t) => <div><div className="font-medium">{t.name}</div>{t.description && <div className="text-xs text-muted-foreground">{t.description}</div>}</div> },
+    { key: 'name', header: 'Name', value: (t) => t.name, render: (t) => <div><button type="button" disabled={busy} title="Edit this template" className="rounded-sm text-left font-medium hover:text-primary hover:underline" onClick={() => setEdit(t)}>{t.name}</button>{t.description && <div className="text-xs text-muted-foreground">{t.description}</div>}</div> },
     { key: 'type', header: 'Type', value: (t) => (t.type === WORD ? 'Word' : 'Excel') },
     { key: 'table', header: 'Table', value: (t) => t.table, render: (t) => (t.table ? <code className="text-xs">{t.table}</code> : '—') },
     { key: 'status', header: 'Status', value: (t) => (t.draft ? 'Draft' : 'Activated'), render: (t) => <Badge variant={t.draft ? 'destructive' : 'success'}>{t.draft ? 'Draft' : 'Activated'}</Badge> },
@@ -89,8 +91,8 @@ function Manager({ env, client }: { env: DataverseEnvironment; client: Dataverse
     { key: 'modified', header: 'Modified', value: (t) => Date.parse(t.modifiedOn ?? '') || 0, render: (t) => (t.modifiedOn ? new Date(t.modifiedOn).toLocaleString() : '—') },
     { key: 'actions', header: '', sortable: false, render: (t) => (
       <div className="flex justify-end gap-1">
+        <Button size="xs" variant="outline" disabled={busy} className="border-primary/60 bg-primary/15 font-semibold text-primary hover:bg-primary/25" aria-label={`Edit ${t.name}`} onClick={() => setEdit(t)}><Pencil /> Edit</Button>
         <Button size="xs" variant="outline" disabled={busy} aria-label={`Download ${t.name}`} onClick={() => void one.run(t)}><Download /> Download</Button>
-        <Button size="xs" variant="outline" disabled={busy} aria-label={`Edit ${t.name}`} onClick={() => setEdit(t)}><Pencil /> Edit</Button>
       </div>) },
   ];
 
@@ -99,7 +101,7 @@ function Manager({ env, client }: { env: DataverseEnvironment; client: Dataverse
       <PanelHeader title="Document Template Manager" icon={<FileText className="size-4" />} subtitle={`${env.name} · manage Word and Excel templates and copy them to another environment`}
         actions={<>
           <Button size="sm" variant="outline" disabled={loaded.loading || busy} onClick={loaded.reload}><RefreshCw /> Refresh</Button>
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => setUploading(true)}><Upload /> Upload</Button>
+          <Button size="sm" variant="outline" disabled={busy} title="Add a Word or Excel template from your computer" onClick={() => setUploading(true)}><Upload /> Upload New</Button>
           {zip.busy ? <Button size="sm" variant="outline" onClick={() => abort.current?.abort()}>Cancel</Button> : <Button size="sm" variant="outline" disabled={!chosen.length || busy} onClick={() => void zip.run()}><Download /> Download ZIP</Button>}
           <Button size="sm" disabled={!chosen.length || busy} onClick={() => setCopying(true)}><ArrowRightLeft /> Copy to environment ({chosen.length})</Button>
         </>} />
@@ -107,7 +109,7 @@ function Manager({ env, client }: { env: DataverseEnvironment; client: Dataverse
       <div className="flex flex-wrap items-center gap-2 border-b border-border bg-panel/50 px-4 py-2 text-xs">
         <SearchInput value={search} onChange={setSearch} placeholder="Search templates…" className="w-64" />
         <Select className="w-32" aria-label="Type" value={type} onChange={(e) => setType(e.target.value)}><option value="">All types</option><option value="2">Word</option><option value="1">Excel</option></Select>
-        <Select className="w-48" aria-label="Table" value={table} onChange={(e) => setTable(e.target.value)}><option value="">All tables</option>{tables.map((t) => <option key={t}>{t}</option>)}</Select>
+        <div className="w-56"><EntityPicker value={table} onChange={setTable} placeholder="All tables" tables={tables.map((t) => ({ logicalName: t }))} /></div>
         <span className="text-muted-foreground" role="status">{progress}</span>
         <div className="ml-auto flex gap-1.5">
           <Button size="xs" variant="outline" disabled={busy || !chosen.some((t) => t.draft)} onClick={() => void state.run(false)}>Activate</Button>
@@ -131,16 +133,15 @@ const readBytes = async (f: File) => new Uint8Array(await f.arrayBuffer());
 
 function UploadDialog({ client, scope, onClose }: { client: DataverseClient; scope: TemplateScope; onClose: (done: boolean) => void }) {
   const notify = useAppStore((s) => s.notify);
-  const [file, setFile] = React.useState<{ bytes: Uint8Array; type: number; table: string } | null>(null);
+  const [file, setFile] = React.useState<{ bytes: Uint8Array; type: number; table: string; fileName: string } | null>(null);
   const [name, setName] = React.useState('');
   const [description, setDescription] = React.useState('');
   const [table, setTable] = React.useState('');
-  const pick = useAction(async (f?: File) => {
+  const pick = useAction(async (f: File) => {
     setFile(null);
-    if (!f) return;
     const bytes = await readBytes(f);
     const info = await DocumentTemplateService.inspect(bytes);
-    setFile({ bytes, ...info }); setName(f.name.replace(/\.(docx|xlsx)$/i, '')); setTable(info.table);
+    setFile({ bytes, ...info, fileName: f.name }); setName(f.name.replace(/\.(docx|xlsx)$/i, '')); setTable(info.table);
   }, 'The file cannot be used');
   const save = useAction(async () => {
     if (!file) return;
@@ -149,12 +150,13 @@ function UploadDialog({ client, scope, onClose }: { client: DataverseClient; sco
     onClose(true);
   }, 'The template was not uploaded');
   return (
-    <Dialog open onOpenChange={(v) => { if (!v && !save.busy) onClose(false); }} title={`Upload ${scope === 'personal' ? 'personal' : 'organization'} template`} footer={<><Button variant="outline" disabled={save.busy} onClick={() => onClose(false)}>Cancel</Button><Button disabled={!file || !name.trim() || !table.trim() || save.busy} onClick={() => void save.run()}>Upload</Button></>}>
+    <Dialog open onOpenChange={(v) => { if (!v && !save.busy) onClose(false); }} title={`Upload new ${scope === 'personal' ? 'personal' : 'organization'} template`} footer={<><Button variant="outline" disabled={save.busy} onClick={() => onClose(false)}>Cancel</Button><Button disabled={!file || !name.trim() || !table.trim() || pick.busy || save.busy} onClick={() => void save.run()}>{save.busy ? <Loader2 className="animate-spin" /> : <Upload />} {save.busy ? 'Uploading…' : 'Upload'}</Button></>}>
       <div className="space-y-3">
-        <Field label="Template file (.docx, .xlsx)"><Input type="file" accept=".docx,.xlsx" aria-label="Template file" disabled={save.busy} onChange={(e) => void pick.run(e.target.files?.[0])} /></Field>
+        <FileDrop tone="success" label="Template file" accept={['.docx', '.xlsx']} title="Drop a template here, or click to choose it" hint="Word (.docx) or Excel (.xlsx)" fileName={file?.fileName} fileHint={`${file?.type === WORD ? 'Word' : 'Excel'} template · click to choose another file`}
+          busy={pick.busy} disabled={save.busy} onFile={(f) => void pick.run(f)} />
         <Field label="Name"><Input value={name} maxLength={256} aria-label="Name" onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="Description"><Input value={description} maxLength={100} aria-label="Description" onChange={(e) => setDescription(e.target.value)} /></Field>
-        <Field label="Table (logical name)" hint={file?.table ? 'Read from the Word file.' : file ? 'The file does not say which table it belongs to.' : undefined}><Input value={table} disabled={!!file?.table} aria-label="Table name" onChange={(e) => setTable(e.target.value)} /></Field>
+        <Field label="Table" hint={file?.table ? 'Read from the Word file.' : file ? 'The file does not say which table it belongs to.' : undefined}><EntityPicker label="Table name" value={table} disabled={!!file?.table} onChange={setTable} /></Field>
       </div>
     </Dialog>
   );
@@ -165,6 +167,7 @@ function EditDialog({ client, template, onClose }: { client: DataverseClient; te
   const [name, setName] = React.useState(template.name);
   const [description, setDescription] = React.useState(template.description);
   const [file, setFile] = React.useState<File | null>(null);
+  const ext = `.${extension(template.type)}`;
   const save = useAction(async () => {
     let warning: string | undefined;
     // The file first: it can be refused, and then nothing has changed yet.
@@ -178,7 +181,11 @@ function EditDialog({ client, template, onClose }: { client: DataverseClient; te
       <div className="space-y-3">
         <Field label="Name"><Input value={name} maxLength={256} aria-label="Name" onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="Description"><Input value={description} maxLength={100} aria-label="Description" onChange={(e) => setDescription(e.target.value)} /></Field>
-        <Field label={`Replace the file (.${extension(template.type)}, optional)`} hint="The stored file is overwritten. Download it first if you want to keep it."><Input type="file" accept={`.${extension(template.type)}`} aria-label="New file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>
+        <div className="space-y-1">
+          <div className="flex items-center text-xs font-medium text-muted-foreground">Replace the file (optional){file && <Button size="xs" variant="ghost" className="ml-auto" disabled={save.busy} onClick={() => setFile(null)}>Keep the current file</Button>}</div>
+          <FileDrop tone="primary" label="New file" accept={[ext]} title={`Drop the new ${ext} file here, or click to choose it`} hint="The stored file is overwritten. Download it first if you want to keep it." fileName={file?.name} fileHint="Replaces the stored file when you save · click to choose another file"
+            disabled={save.busy} onFile={setFile} />
+        </div>
       </div>
     </Dialog>
   );

@@ -74,6 +74,7 @@ PPSC helps developers and administrators inspect, test and troubleshoot their ow
 > • Environment variables, plug-in trace logs, audit history, translations, option sets, JavaScript web resources
 > • Document Template Manager: copy Word and Excel templates between environments
 > • Table icons for custom tables, and a Modern Theme Designer for model-driven apps
+> • Add, change and remove the options of global and local choices, in every enabled language
 > • Change the maximum size of existing file and image columns
 > • Quick toggles, Find on Form and Debug Switches for the open form
 > • Explain why a command bar button is hidden; full column metadata

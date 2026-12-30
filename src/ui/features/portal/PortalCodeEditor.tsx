@@ -20,6 +20,7 @@ import { NavigationService } from '../../../shared/services/NavigationService';
 import { Badge, Button, Checkbox, Input, Select, Tabs } from '../../components/ui/primitives';
 import { Capped, EmptyState, ErrorState, LoadingState, Notice, PanelHeader, SearchInput } from '../../components/common';
 import { CodeEditor } from '../../components/editors';
+import { FileDrop, FileDropZone } from '../../components/FileDrop';
 import { cn } from '../../lib/cn';
 
 /** Ask the browser for access to the portal's origin (must run inside the click handler). */
@@ -297,9 +298,12 @@ export default function PortalCodeEditor({ compact }: FeatureProps) {
     } catch (e) { setError(e); }
   };
 
-  const replaceFile = async (f: File | undefined) => {
+  const replaceFile = async (f: File | undefined, dropped = false) => {
     if (!f || !rec) return;
-    if (dirty && !window.confirm('Replacing the file discards your unsaved edits. Continue?')) return;
+    // The upload starts at once, and a drop is easily made by mistake.
+    if (dropped && selectedFile) {
+      if (!window.confirm(`Replace “${selectedFile.filename}” with “${f.name}”? The stored file is overwritten.${dirty ? ' Your unsaved edits are discarded.' : ''}`)) return;
+    } else if (dirty && !window.confirm('Replacing the file discards your unsaved edits. Continue?')) return;
     setUploading(true); setError(null);
     try {
       await WebFileService.upload(client, opModel, rec.id, await readUploadFile(f), selectedFile);
@@ -388,7 +392,7 @@ export default function PortalCodeEditor({ compact }: FeatureProps) {
           )}
           {!rec && !creatingForm && !error && <EmptyState title="Choose an item to edit" message={isForm ? 'Choose an item to edit it, or use New to add one. Changes are saved straight to Dataverse.' : 'Templates, pages, files, snippets, scripts and site settings open in a code editor. Changes are saved straight to Dataverse.'} icon={<Globe2 className="size-8" />} />}
           {rec && !isForm && (
-            <>
+            <FileDropZone tone="primary" title={`Drop the file to replace ${selectedFile?.filename ?? ''}`} disabled={!isFile || !selectedFile || uploading || opening} className="flex min-h-0 flex-1 flex-col" onFile={(f) => void replaceFile(f, true)}>
               <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-1.5">
                 <span className="text-[13px] font-semibold">{rec.name}</span>
                 {dirty && <Badge variant="warning">unsaved</Badge>}
@@ -400,7 +404,7 @@ export default function PortalCodeEditor({ compact }: FeatureProps) {
                 )}
                 {isFile && <>
                   <input ref={replaceInput} type="file" className="sr-only" aria-label="Replace file" onChange={(e) => void replaceFile(e.target.files?.[0])} />
-                  <Button size="xs" variant="outline" disabled={uploading || opening} onClick={() => replaceInput.current?.click()}>{uploading ? <Loader2 className="animate-spin" /> : <Upload />} {selectedFile ? 'Replace file' : 'Upload file'}</Button>
+                  <Button size="xs" variant="outline" disabled={uploading || opening} title={selectedFile ? 'Choose a file, or drop it on the editor' : undefined} onClick={() => replaceInput.current?.click()}>{uploading ? <Loader2 className="animate-spin" /> : <Upload />} {selectedFile ? 'Replace file' : 'Upload file'}</Button>
                   {selectedFile && <Button size="xs" variant="ghost" onClick={() => void downloadSelected()}><Download /> Download</Button>}
                 </>}
                 <Button size="xs" variant="ghost" onClick={() => setIntelOpen(true)} title="IntelliSense: Liquid, FetchXML, Web API URLs, client API, your own typings"><Lightbulb /> IntelliSense</Button>
@@ -421,8 +425,9 @@ export default function PortalCodeEditor({ compact }: FeatureProps) {
               <div className="min-h-0 flex-1">
                 {opening ? <LoadingState label="Opening…" /> : isFile && !selectedFile?.renderable ? (
                   selectedFile ? <FilePreview client={client} model={opModel} recId={rec.id} item={selectedFile} /> : (
-                    <div className="space-y-1 p-4 text-sm text-muted-foreground" data-testid="no-preview">
-                      <div>This web file has no content yet. Use <b>Upload file</b> to add one.</div>
+                    <div className="space-y-2 p-4 text-sm text-muted-foreground" data-testid="no-preview">
+                      <div>This web file has no content yet.</div>
+                      <FileDrop tone="success" label="Content file" title="Drop a file here, or click to choose it" hint="It is uploaded at once." busy={uploading} onFile={(f) => void replaceFile(f)} />
                       <div className="text-xs">{storage === 'filecolumn' ? 'Content is stored in the web file’s file column (enhanced data model).' : 'Content is stored as an attachment (note) on the web file.'}</div>
                     </div>
                   )
@@ -430,7 +435,7 @@ export default function PortalCodeEditor({ compact }: FeatureProps) {
                   <CodeEditor key={editorKey} portal value={activeValue} language={language} onChange={(v) => setDraft((d) => ({ ...d, [isFile ? '__file' : field]: v }))} onSave={() => void save()} />
                 )}
               </div>
-            </>
+            </FileDropZone>
           )}
         </div>
       </div>

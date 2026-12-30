@@ -106,7 +106,7 @@ export function languageForFile(filename: string, mime?: string): EditorLanguage
 
 /** Columns that only some portal tables have (e.g. modifiedon): selected only when the table really has them. */
 async function optionalCols(client: DataverseClient, table: string, cols: string[]): Promise<string[]> {
-  const have = new Set((await MetadataService.getAttributes(client, table)).map((a) => a.LogicalName));
+  const have = await MetadataService.attributeNames(client, table);
   return cols.filter((c) => have.has(c));
 }
 
@@ -139,10 +139,9 @@ export const PortalService = {
     const list = await MetadataService.listEntities(client);
     const have = new Set(list.map((e) => e.LogicalName));
     const out: PortalComponentDef[] = [];
-    for (const c of COMPONENTS) {
-      const table = prefixed(model, c.table);
-      if (!have.has(table)) continue;
-      const attrs = new Set((await MetadataService.getAttributes(client, table)).map((a) => a.LogicalName));
+    // All tables at once: one after another, a slow environment made the whole tool wait for each of them.
+    const present = await Promise.all(COMPONENTS.filter((c) => have.has(prefixed(model, c.table))).map(async (c) => ({ c, attrs: await MetadataService.attributeNames(client, prefixed(model, c.table)) })));
+    for (const { c, attrs } of present) {
       const fields = c.fields.filter((f) => attrs.has(prefixed(model, f.col)));
       if (!c.attachment && !fields.length) continue;
       out.push({ ...c, fields, extra: (c.extra ?? []).filter((e) => attrs.has(prefixed(model, e))), hasWebsite: c.hasWebsite && attrs.has(prefixed(model, 'websiteid')) });

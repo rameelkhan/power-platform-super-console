@@ -5,15 +5,16 @@ import { useAppStore } from '../../state/appStore';
 import { useAsync, useClient } from '../../hooks/useEnv';
 import { MetadataService } from '../../../shared/services/MetadataService';
 import { KIND_LABELS, TranslationService, exportTranslationsCsv, validateTranslationImport, type TranslationChange, type TranslationItem, type TranslationKind, type ApplyResult } from '../../../shared/services/TranslationService';
-import { ExportService, ImportService } from '../../../shared/services/ExportService';
+import { ExportService } from '../../../shared/services/ExportService';
 import { UiLanguageService } from '../../../shared/services/UiLanguageService';
 import { languageName } from '../../../shared/utils/format';
 import { Badge, Button, Card, Checkbox, Input, Select } from '../../components/ui/primitives';
 import { EmptyState, ErrorState, LoadingState, Notice, PanelHeader, SearchInput } from '../../components/common';
-import { EntityPicker } from '../../components/EnvironmentWidgets';
+import { EntityPicker } from '../../components/TablePicker';
 import { Dialog } from '../../components/Dialog';
+import { FileDropDialog } from '../../components/FileDrop';
 import { cn } from '../../lib/cn';
-import { timestampForFile } from '../../../shared/utils/browser';
+import { readFileAsText, timestampForFile } from '../../../shared/utils/browser';
 import type { RunResult } from '../../../shared/services/AutoTranslateService';
 import { AutoTranslateDialog } from './AutoTranslateDialog';
 import { lcidToBcp47 } from '../../../shared/services/AutoTranslateService';
@@ -41,6 +42,7 @@ export default function TranslationManager(_: FeatureProps) {
   const [compareA, setCompareA] = React.useState<number | ''>('');
   const [compareB, setCompareB] = React.useState<number | ''>('');
   const [onlyMissing, setOnlyMissing] = React.useState(false);
+  const [importing, setImporting] = React.useState(false);
   const [preview, setPreview] = React.useState<{ changes: TranslationChange[]; errors: string[]; warnings: string[]; source: string } | null>(null);
   const [applying, setApplying] = React.useState(false);
   const [progress, setProgress] = React.useState('');
@@ -185,15 +187,12 @@ export default function TranslationManager(_: FeatureProps) {
               <Button
                 size="sm"
                 variant="outline"
-                onClick={async () => {
-                  const f = await ImportService.pickText('.csv,text/csv');
-                  if (!f) return;
-                  const v = validateTranslationImport(f.text, items, allLangs, base);
-                  setPreview({ ...v, source: f.name });
-                }}
+                onClick={() => setImporting(true)}
               >
                 <Upload /> Import CSV
               </Button>
+              <FileDropDialog open={importing} onClose={() => setImporting(false)} heading="Import translations" description="You see the changes first. Nothing is saved until you confirm them." tone="primary" label="Translations file" accept={['.csv']}
+                title="Drop the translated CSV here, or click to choose it" hint="The file from Export CSV (.csv)" onFile={(f) => void readFileAsText(f).then((text) => setPreview({ ...validateTranslationImport(text, items, allLangs, base), source: f.name }), (e) => notifyError('The file could not be read', e))} />
             </>
           )
         }

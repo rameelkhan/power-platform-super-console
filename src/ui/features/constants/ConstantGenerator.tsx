@@ -9,7 +9,7 @@ import type { NamingStyle } from '../../../shared/services/codegen/naming';
 import { downloadBlob, downloadText, timestampForFile } from '../../../shared/utils/browser';
 import { Badge, Button, Card, Checkbox, Input, Select, Tabs, tabPanel } from '../../components/ui/primitives';
 import { CopyButton, EmptyState, ErrorState, LoadingState, Notice, PanelHeader } from '../../components/common';
-import { EntityPicker } from '../../components/EnvironmentWidgets';
+import { EntityPicker } from '../../components/TablePicker';
 import { useAsync } from '../../hooks/useEnv';
 import { cn } from '../../lib/cn';
 
@@ -102,7 +102,7 @@ export default function ConstantGenerator({ compact }: FeatureProps) {
           {source === 'tables' ? (
             <>
               <div className="flex gap-1">
-                <EntityPicker value={draft} onChange={setDraft} placeholder="Add table (logical name)…" className="flex-1" />
+                <EntityPicker value={draft} onChange={setDraft} placeholder="Choose a table to add…" className="flex-1" />
                 <Button size="sm" variant="outline" disabled={!draft || picked.includes(draft)} onClick={() => { setPicked([...picked, draft]); setDraft(''); }}><Plus /> Add</Button>
               </div>
               <div className="flex flex-wrap gap-1">

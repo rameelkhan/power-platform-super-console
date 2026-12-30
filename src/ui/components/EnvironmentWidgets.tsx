@@ -1,15 +1,13 @@
 import * as React from 'react';
 import { AlertOctagon, Crosshair, Server, ShieldAlert, UserCheck, X } from 'lucide-react';
 import { useAppStore } from '../state/appStore';
-import { useActiveEnv, useActiveImpersonation, useAsync, useClient } from '../hooks/useEnv';
+import { useActiveEnv, useActiveImpersonation } from '../hooks/useEnv';
 import { Badge, Button, Input, Select } from './ui/primitives';
 import { cn } from '../lib/cn';
+import { EntityPicker } from './TablePicker';
 import { ImpersonationService } from '../../shared/services/ImpersonationService';
-import { MetadataService } from '../../shared/services/MetadataService';
 import { isGuid, normalizeGuid } from '../../shared/utils/guid';
 import { contrastText } from '../../shared/utils/banner';
-import { labelText } from '../../shared/utils/format';
-import type { EntityMetadataSummary } from '../../shared/types/dataverse';
 
 export function EnvironmentSelector({ compact, className }: { compact?: boolean; className?: string }) {
   const envs = useAppStore((s) => s.environments);
@@ -139,25 +137,6 @@ export function ProductionBanner({ compact }: { compact?: boolean }) {
           <Server className="size-4" /> Read-only{env.readOnly && !readOnly ? ' for this environment' : ''}: PPSC blocks every write request before it is sent
         </div>
       )}
-    </>
-  );
-}
-
-/** Searchable table picker backed by EntityDefinitions metadata. */
-export function EntityPicker({ value, onChange, placeholder = 'Table logical name…', className, autoFocus, tables }: { value: string; onChange: (v: string) => void; placeholder?: string; className?: string; autoFocus?: boolean; /** Suggest only these tables instead of all tables of the environment. */ tables?: { logicalName: string; displayName: string }[] }) {
-  const client = useClient();
-  const { data } = useAsync<EntityMetadataSummary[]>(client && !tables ? () => MetadataService.listEntities(client) : null, [client]);
-  const listId = React.useId();
-  return (
-    <>
-      <Input list={listId} value={value} onChange={(e) => onChange(e.target.value.trim().toLowerCase())} placeholder={placeholder} className={cn('font-mono', className)} autoFocus={autoFocus} aria-label="Table" />
-      <datalist id={listId}>
-        {(tables ?? (data ?? []).map((e) => ({ logicalName: e.LogicalName, displayName: labelText(e.DisplayName) }))).map((t) => (
-          <option key={t.logicalName} value={t.logicalName}>
-            {t.displayName}
-          </option>
-        ))}
-      </datalist>
     </>
   );
 }

@@ -91,11 +91,13 @@ describe('File & Image Size Manager screen', () => {
   it('filters by the picked table and starts a new selection for another table', async () => {
     const env = makeEnv(); const w = world(); setTransport(w.t);
     useAppStore.setState({ environments: [env], activeEnvId: env.id });
-    const { container } = render(<ColumnSizeManager />);
+    render(<ColumnSizeManager />);
     await screen.findAllByText('new_document');
     fireEvent.click(screen.getByLabelText('Hide locked columns'));
     expect(screen.getAllByText('ven_file').length).toBeGreaterThan(0);
-    expect(Array.from(container.querySelectorAll('datalist option'), (o) => o.getAttribute('value'))).toEqual(['new_request', 'ven_table']);
+    fireEvent.click(screen.getByLabelText('Table'));
+    expect(screen.getAllByRole('option').map((o) => o.id && o.querySelector('.font-mono')?.textContent).filter(Boolean)).toEqual(['new_request', 'ven_table']);
+    fireEvent.keyDown(screen.getByLabelText('Table'), { key: 'Escape' });
     const pick = (v: string) => fireEvent.change(screen.getByLabelText('Table'), { target: { value: v } });
     pick('new_request');
     expect(screen.queryByText('ven_file')).toBeNull();

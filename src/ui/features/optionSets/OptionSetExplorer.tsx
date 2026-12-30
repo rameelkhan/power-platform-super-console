@@ -1,18 +1,19 @@
 import * as React from 'react';
 import { matchesQuery } from '../../../shared/utils/search';
-import { Check, ClipboardCopy, Download, ListTree } from 'lucide-react';
+import { Check, ClipboardCopy, Download, ListTree, Pencil } from 'lucide-react';
 import type { FeatureProps } from '../types';
-import { useAsync, useClient } from '../../hooks/useEnv';
+import { useActiveEnv, useAsync, useClient } from '../../hooks/useEnv';
 import { ChoiceService, type ChoiceSet } from '../../../shared/services/ChoiceService';
 import { MetadataService } from '../../../shared/services/MetadataService';
 import { ExportService } from '../../../shared/services/ExportService';
 import { languageName } from '../../../shared/utils/format';
 import { Badge, Button, Card, Select, Tabs, tabPanel } from '../../components/ui/primitives';
 import { Capped, CopyButton, EmptyState, ErrorState, LoadingState, LogicalNameBadge, PanelHeader, SearchInput } from '../../components/common';
-import { EntityPicker } from '../../components/EnvironmentWidgets';
+import { EntityPicker } from '../../components/TablePicker';
 import { cn } from '../../lib/cn';
 import { useAppStore } from '../../state/appStore';
 import { choiceColumns, copyChoices, optionLabel } from './choiceTableCopy';
+import { ChoiceEditor } from './ChoiceEditor';
 
 /** Copy button with a short "Copied" confirmation. */
 function CopyTablesButton({ sets, lang, label = 'Copy', size = 'xs' }: { sets: ChoiceSet[]; lang: number | ''; label?: string; size?: 'xs' | 'sm' }) {
@@ -39,8 +40,14 @@ function CopyTablesButton({ sets, lang, label = 'Copy', size = 'xs' }: { sets: C
   );
 }
 
+/** Opens the editor; says why when the choice cannot be changed. */
+function EditButton({ c, blocked, onEdit }: { c: ChoiceSet; blocked?: string; onEdit: (c: ChoiceSet) => void }) {
+  const reason = blocked ?? c.locked;
+  return <Button size="xs" variant="outline" disabled={!!reason} title={reason ?? 'Add, change, reorder or remove options'} aria-label={`Edit options of ${c.displayName || c.name}`} onClick={() => onEdit(c)}><Pencil /> Edit options</Button>;
+}
+
 /** One choice rendered as a compact, copyable table (SideKick-style). */
-function ChoiceTable({ c, lang }: { c: ChoiceSet; lang: number | '' }) {
+function ChoiceTable({ c, lang, blocked, onEdit }: { c: ChoiceSet; lang: number | ''; blocked?: string; onEdit: (c: ChoiceSet) => void }) {
   const cols = choiceColumns(c);
   return (
     <Card className="overflow-hidden">
@@ -56,6 +63,7 @@ function ChoiceTable({ c, lang }: { c: ChoiceSet; lang: number | '' }) {
             Column: <code className="font-mono text-violet">{c.attribute ?? c.name}</code>
           </div>
         </div>
+        <EditButton c={c} blocked={blocked} onEdit={onEdit} />
         <CopyTablesButton sets={[c]} lang={lang} />
       </div>
       <table className="w-full text-[13px]">
@@ -84,16 +92,21 @@ function ChoiceTable({ c, lang }: { c: ChoiceSet; lang: number | '' }) {
 
 export default function OptionSetExplorer({ params, compact }: FeatureProps) {
   const client = useClient();
+  const env = useActiveEnv();
+  const readOnly = useAppStore((s) => s.settings.readOnlyMode) || !!env?.readOnly;
   const ctx = useAppStore((s) => s.pageContext);
   const initialEntity = params?.entity ?? ctx?.entityName ?? '';
   const [tab, setTab] = React.useState<'global' | 'local'>(initialEntity || compact ? 'local' : 'global');
   const [entity, setEntity] = React.useState(initialEntity);
   const [q, setQ] = React.useState('');
   const [sel, setSel] = React.useState<ChoiceSet | null>(null);
+  const [editing, setEditing] = React.useState<ChoiceSet | null>(null);
   const [lang, setLang] = React.useState<number | ''>('');
   const globals = useAsync(client && tab === 'global' ? () => ChoiceService.listGlobal(client) : null, [client, tab]);
   const locals = useAsync(client && tab === 'local' && entity ? () => ChoiceService.listForEntity(client, entity) : null, [client, tab, entity]);
   const langs = useAsync(client ? () => MetadataService.languages(client) : null, [client]);
+  // An editor of another environment must not stay open.
+  React.useEffect(() => { setEditing(null); setSel(null); }, [client]);
   if (!client) return <EmptyState title="No environment selected" />;
 
   const src = tab === 'global' ? globals : locals;
@@ -102,12 +115,21 @@ export default function OptionSetExplorer({ params, compact }: FeatureProps) {
     .filter((c) => !t || matchesQuery(t, c.name, c.displayName, c.attribute) || c.options.some((o) => o.label.toLowerCase().includes(t) || String(o.value) === t))
     .sort((a, b) => (a.displayName || a.name).localeCompare(b.displayName || b.name));
 
+  // Every enabled language must be known, or labels would be left out without notice.
+  const blocked = readOnly ? 'Read-only mode is on.' : langs.error ? 'The enabled languages could not be read.' : !langs.data ? 'Reading the enabled languages…' : undefined;
+  const states = (locals.data ?? []).find((c) => c.kind === 'State' && c.entity === editing?.entity)?.options.map((o) => ({ value: o.value, label: o.label })) ?? [];
+  const onSaved = (now: ChoiceSet) => {
+    const update = (c: ChoiceSet): ChoiceSet => (c.key === now.key ? now : now.isGlobal && c.isGlobal && c.globalName === now.globalName ? { ...c, options: now.options } : c);
+    src.setData(src.data?.map(update));
+    setSel((s) => s && update(s));
+  };
+
   const exportRows = (list: ChoiceSet[]) =>
     list.flatMap((c) => c.options.map((o) => ({ label: o.label, value: o.value, entity: c.entity ?? '', attribute: c.attribute ?? '', choice: c.name, kind: c.kind, global: c.isGlobal, globalName: c.globalName ?? '', ...Object.fromEntries(Object.entries(o.labels).map(([k, v]) => [`label_${k}`, v])) })));
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <PanelHeader icon={<ListTree className="size-5" />} title="Option Set Explorer" subtitle="Global and local choices with integer values and localized labels." actions={<div className="flex gap-2"><CopyTablesButton sets={tab === 'local' ? sets : sel ? [sel] : []} lang={lang} size="sm" label={tab === 'local' ? 'Copy all' : 'Copy table'} /><Button size="sm" variant="outline" disabled={!sets.length} onClick={() => ExportService.csv(`choices-${tab}${entity ? '-' + entity : ''}`, exportRows(sets))}><Download /> Export CSV</Button></div>} />
+      <PanelHeader icon={<ListTree className="size-5" />} title="Option Set Explorer" subtitle="Global and local choices: values, labels in every language, and editing." actions={<div className="flex gap-2"><CopyTablesButton sets={tab === 'local' ? sets : sel ? [sel] : []} lang={lang} size="sm" label={tab === 'local' ? 'Copy all' : 'Copy table'} /><Button size="sm" variant="outline" disabled={!sets.length} onClick={() => ExportService.csv(`choices-${tab}${entity ? '-' + entity : ''}`, exportRows(sets))}><Download /> Export CSV</Button></div>} />
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">
         <Tabs panelId="option-sets" value={tab} onChange={(v) => { setTab(v); setSel(null); }} className="border-0" items={[{ value: 'global', label: 'Global choices' }, { value: 'local', label: 'Table choices (local + bound)' }]} />
         {tab === 'local' && <div className="w-56"><EntityPicker value={entity} onChange={setEntity} /></div>}
@@ -120,7 +142,7 @@ export default function OptionSetExplorer({ params, compact }: FeatureProps) {
       <div className="contents" {...tabPanel('option-sets', tab)}>
       {tab === 'local' ? (
         <div className="min-h-0 flex-1 space-y-3 overflow-auto p-4">
-          {!entity ? <EmptyState title="Pick a table" message="Choose a table to see all of its choice columns (choices, multi-select, Yes/No, Status and Status Reason)." /> : src.loading ? <LoadingState /> : src.error ? <ErrorState error={src.error} onRetry={src.reload} /> : !sets.length ? <EmptyState title="No choices found" /> : <Capped items={sets} size={50}>{(c) => <ChoiceTable key={c.key} c={c} lang={lang} />}</Capped>}
+          {!entity ? <EmptyState title="Pick a table" message="Choose a table to see all of its choice columns (choices, multi-select, Yes/No, Status and Status Reason)." /> : src.loading ? <LoadingState /> : src.error ? <ErrorState error={src.error} onRetry={src.reload} /> : !sets.length ? <EmptyState title="No choices found" /> : <Capped items={sets} size={50}>{(c) => <ChoiceTable key={c.key} c={c} lang={lang} blocked={blocked} onEdit={setEditing} />}</Capped>}
         </div>
       ) : (
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(280px,380px)_1fr]">
@@ -140,7 +162,7 @@ export default function OptionSetExplorer({ params, compact }: FeatureProps) {
           {!sel ? <EmptyState title="Select a choice" /> : (
             <div className="space-y-3">
               <Card className="space-y-1 p-3 text-[13px]">
-                <div className="flex items-center gap-2 text-[15px] font-semibold">{sel.displayName}<span className="ml-auto"><CopyTablesButton sets={[sel]} lang={lang} /></span></div>
+                <div className="flex items-center gap-2 text-[15px] font-semibold">{sel.displayName}<span className="ml-auto flex gap-2"><EditButton c={sel} blocked={blocked} onEdit={setEditing} /><CopyTablesButton sets={[sel]} lang={lang} /></span></div>
                 <div>Logical name: <LogicalNameBadge name={sel.name} /></div>
                 {sel.entity && <div>Table / column: <code className="font-mono">{sel.entity}.{sel.attribute}</code></div>}
                 {sel.globalName && <div>Global choice: <LogicalNameBadge name={sel.globalName} /></div>}
@@ -167,6 +189,7 @@ export default function OptionSetExplorer({ params, compact }: FeatureProps) {
       </div>
       )}
       </div>
+      {editing && langs.data && <ChoiceEditor key={editing.key} client={client} choice={editing} languages={langs.data} states={states} onClose={() => setEditing(null)} onSaved={onSaved} />}
     </div>
   );
 }

@@ -64,6 +64,13 @@
 | Tab and section labels are empty in the other languages | Read the message above the table: it says which solution the labels came from, or why they could not be read. The table must be in an unmanaged solution; add it to a small one, tick **Switch my display language if needed**, and load again |
 | Playground upload: "Dataverse did not start an upload in parts" | The URL must end with the logical name of a file column, for example `accounts(<id>)/new_document` |
 | Playground upload: error 0x80044a02 | The file is larger than the maximum size set on the column. Raise it in **File & Image Size Manager** |
+| Option Set Explorer: **Edit options** is grey | Point at it for the reason: read-only mode, a choice locked by its publisher, or the enabled languages could not be read |
+| Option Set Explorer: "changed by someone else since you opened it" | Close the editor and open it again, then repeat your changes |
+| Option Set Explorer: "Dataverse accepted … but reports …" | The change was not kept. Open the editor again to see the current state; check that you are a System Customizer or System Administrator |
+| Option Set Explorer: "The new option … exists and the old option … was kept" | Some records could not be changed; the message gives the first reason. Fix it, move the rest with **Bulk Update from FetchXML**, then remove the old option |
+| Table picker: "The tables could not be read" | PPSC could not read the metadata; run **Connection Diagnostics**. You can still type the full logical name |
+| Table picker: a new table is missing | The list is read once; reload PPSC |
+| A new option or label does not show in the app | Reload the app without cache (**Clear Cookies & Cache**). For another language, the user's display language must be that language |
 | File & Image Size Manager: a larger file is still refused in the app | Reload the app without cache (**Clear Cookies & Cache**). Forms and apps do not handle files above 128 MB |
 | File & Image Size Manager: "Dataverse accepted the change but still reports …" | The new size was not kept. Refresh, check that you are a System Customizer or System Administrator, and try again |
 | Table Icon Manager: "already exists with other content" | The name is taken by another picture. The table is still selected: choose the icon again and type a **suffix** or select **Random** |

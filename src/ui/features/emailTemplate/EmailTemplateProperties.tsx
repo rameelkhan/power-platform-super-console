@@ -7,7 +7,7 @@ import { ExportService } from '../../../shared/services/ExportService';
 import { timestampForFile } from '../../../shared/utils/browser';
 import { Badge, Button, Select } from '../../components/ui/primitives';
 import { CopyButton, EmptyState, ErrorState, LoadingState, Notice, PanelHeader, SearchInput } from '../../components/common';
-import { EntityPicker } from '../../components/EnvironmentWidgets';
+import { EntityPicker } from '../../components/TablePicker';
 
 const SHOW_LIMIT = 1000;
 
@@ -60,7 +60,7 @@ export default function EmailTemplateProperties({ params, compact }: FeatureProp
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="space-y-2 border-b border-border px-4 py-2">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="w-64"><EntityPicker value={entity} onChange={setEntity} placeholder="Table logical name…" /></div>
+          <div className="w-64"><EntityPicker value={entity} onChange={setEntity} placeholder="Choose a table…" /></div>
           <Button variant="outline" onClick={add} disabled={!entity}>Add table</Button>
           <Button onClick={() => void run(entity && !picked.length ? [entity] : picked)} disabled={!!busy || (!picked.length && !entity)}>{busy ? <Loader2 className="animate-spin" /> : <Play />} Generate</Button>
           <span className="text-xs text-muted-foreground">or</span>

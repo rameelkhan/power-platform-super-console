@@ -7,7 +7,7 @@ import { UserSecurityService, type TableUserRow } from '../../../shared/services
 import { ExportService } from '../../../shared/services/ExportService';
 import { Badge, Button, Checkbox, Select } from '../../components/ui/primitives';
 import { EmptyState, ErrorState, LoadingState, PanelHeader, SearchInput } from '../../components/common';
-import { EntityPicker } from '../../components/EnvironmentWidgets';
+import { EntityPicker } from '../../components/TablePicker';
 import { DepthLegend, VerbCells, VerbHeaders } from './shared';
 
 const RANK: Record<Depth, number> = { None: 0, Basic: 1, Local: 2, Deep: 3, Global: 4 };
@@ -51,7 +51,7 @@ export default function TableUserAccess({ params, openTool, compact }: FeaturePr
   const body = (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">
-        <div className="w-64"><EntityPicker value={entity} onChange={setEntity} placeholder="Table (logical name)…" /></div>
+        <div className="w-64"><EntityPicker value={entity} onChange={setEntity} placeholder="Choose a table…" /></div>
         <Checkbox checked={includeDisabled} onChange={setIncludeDisabled} label="Include disabled users" />
         <Button onClick={() => void load(entity)} disabled={!entity || !!busy}>{busy ? <Loader2 className="animate-spin" /> : <Play />} Find users</Button>
         {busy && <span className="text-xs text-muted-foreground">{busy}</span>}

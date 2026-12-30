@@ -1,13 +1,13 @@
 import * as React from 'react';
 import { matchesQuery } from '../../../shared/utils/search';
 import {
-  ArrowDown, ArrowRightLeft, ArrowUp, CheckCircle2, Download, FileJson, GripVertical, Loader2, Pause, Play, Plug, RefreshCw, RotateCcw, Square, Trash2, Unplug, Upload, XCircle,
+  ArrowDown, ArrowRightLeft, ArrowUp, CheckCircle2, Download, FileJson, GripVertical, Loader2, Pause, Play, Plug, RefreshCw, RotateCcw, Square, Trash2, Unplug, XCircle,
 } from 'lucide-react';
 import type { FeatureProps } from '../types';
 import { useAppStore } from '../../state/appStore';
 import { useActiveEnv, useAsync } from '../../hooks/useEnv';
 import type { DataverseClient } from '../../../shared/dataverse/DataverseClient';
-import { ExportService, ImportService } from '../../../shared/services/ExportService';
+import { ExportService } from '../../../shared/services/ExportService';
 import { MetadataService } from '../../../shared/services/MetadataService';
 import { analyzeDependencies } from '../../../shared/services/migration/DependencyService';
 import { arrayRecords, failedRecords, MigrationEngine, RunController } from '../../../shared/services/migration/MigrationEngine';
@@ -19,13 +19,14 @@ import { validateMigrationFile, type FileValidation } from '../../../shared/serv
 import { TargetConnectionService, temporaryEnvironment, type ConnectionInfo } from '../../../shared/services/migration/TargetConnectionService';
 import type { MigrationPlan, MigrationRecord, MigrationReport, RecordLog, TableConfig, TableRunSummary } from '../../../shared/services/migration/types';
 import type { DataverseEnvironment } from '../../../shared/types/environment';
-import { downloadBlob, timestampForFile } from '../../../shared/utils/browser';
+import { downloadBlob, readFileAsText, timestampForFile } from '../../../shared/utils/browser';
 import { labelText } from '../../../shared/utils/format';
 import { Badge, Button, Card, Checkbox, Field, Input, Select } from '../../components/ui/primitives';
 import { EmptyState, ErrorState, KeyValueGrid, LoadingState, Notice, PanelHeader, SearchInput } from '../../components/common';
 import { EnvTypeBadge } from '../../components/EnvironmentWidgets';
 import { DataTable } from '../../components/DataTable';
 import { useConfirm } from '../../components/Dialog';
+import { FileDrop } from '../../components/FileDrop';
 import { cn } from '../../lib/cn';
 import { TempConnectionPanel, type TempConnectionHandle } from '../../components/TempConnectionPanel';
 import { TempConnectionClient } from '../../../shared/services/connection/TempConnectionClient';
@@ -189,10 +190,8 @@ export default function DataMigrator(_: FeatureProps) {
     }
   };
 
-  const loadFile = async () => {
-    const f = await ImportService.pickText('.json,application/json');
-    if (!f) return;
-    const validation = validateMigrationFile(f.text);
+  const loadFile = async (f: File) => {
+    const validation = validateMigrationFile(await readFileAsText(f));
     setFileInfo({ name: f.name, validation });
     if (!validation.ok || !validation.file) {
       notify({ tone: 'error', title: 'Invalid migration file', message: validation.issues.filter((i) => i.severity === 'error').slice(0, 3).map((i) => `${i.path}: ${i.message}`).join('\n') });
@@ -371,11 +370,11 @@ export default function DataMigrator(_: FeatureProps) {
                 </button>
               ))}
             </div>
+            <FileDrop tone="success" label="Migration file" accept={['.json']} title="Drop a data file or plan template here, or click to choose it" hint="JSON file (.json). It replaces the current plan."
+              fileName={fileInfo?.name} fileHint={fileInfo ? `${!fileInfo.validation.ok ? 'Not a valid migration file, nothing was loaded' : fileRecords ? `Loaded · ${Array.from(fileRecords.values()).reduce((n, r) => n + r.length, 0)} records` : 'Loaded · configuration only'} · click to choose another file` : undefined} onFile={(f) => void loadFile(f)} />
             <Card className="flex flex-wrap items-center gap-2 p-3">
-              <Button size="sm" variant="outline" onClick={() => void loadFile()}><Upload /> Load JSON (data file or plan template)</Button>
               <Button size="sm" variant="outline" disabled={!plan.tables.length} onClick={() => void doExport(false)}><FileJson /> Save plan template</Button>
               <Button size="sm" variant="ghost" onClick={async () => { if (await confirm({ title: 'Start a new, empty plan?', confirmLabel: 'New plan', message: 'The current configuration is discarded (save a plan template first if needed).' })) { setPlan(newPlan(plan.mode)); setFileRecords(null); setFileInfo(null); setReport(null); } }}>New plan</Button>
-              {fileInfo && <span className="text-xs text-muted-foreground">Loaded: <b>{fileInfo.name}</b>{fileRecords ? ` · ${Array.from(fileRecords.values()).reduce((n, r) => n + r.length, 0)} records` : ' · configuration only'}</span>}
             </Card>
             {fileInfo && fileInfo.validation.issues.length > 0 && (
               <Card className="p-3">

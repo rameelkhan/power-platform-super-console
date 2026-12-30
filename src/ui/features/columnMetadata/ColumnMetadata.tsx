@@ -11,7 +11,7 @@ import { labelText, prettyJson } from '../../../shared/utils/format';
 import { matchesQuery } from '../../../shared/utils/search';
 import { Badge, Button, Checkbox } from '../../components/ui/primitives';
 import { CopyButton, EmptyState, ErrorState, LoadingState, Notice, PanelHeader, SearchInput } from '../../components/common';
-import { EntityPicker } from '../../components/EnvironmentWidgets';
+import { EntityPicker } from '../../components/TablePicker';
 import { cn } from '../../lib/cn';
 import { choiceToHtml, choiceToText, copyRich, factsToHtml, factsToText } from '../optionSets/choiceTableCopy';
 
@@ -132,7 +132,7 @@ export default function ColumnMetadata({ params, compact, openTool }: FeaturePro
   const list = (
     <div className="flex min-h-0 flex-col">
       <div className="space-y-2 border-b border-border p-3">
-        <EntityPicker value={table} onChange={(v) => { setTable(v); setColumn(''); }} placeholder="Table" />
+        <EntityPicker value={table} onChange={(v) => { setTable(v); setColumn(''); }} placeholder="Choose a table…" />
         <SearchInput value={q} onChange={setQ} placeholder="Name, type, “secured” or “custom”" autoFocus={!!compact && !!table} />
         <Checkbox checked={logicalOnly} onChange={setLogicalOnly} label={<span title="Hides the columns that Dataverse adds by itself, such as createdbyname for createdby. CSV exports what is listed.">Logical columns only</span>} />
         <div role="status" className="text-xs text-muted-foreground">{valid && cols.data && !cols.loading ? `${rows.length} columns${hidden ? `, ${hidden} hidden` : ''}` : ''}</div>

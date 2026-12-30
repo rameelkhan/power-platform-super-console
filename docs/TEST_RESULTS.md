@@ -123,3 +123,30 @@ All 63 test files, 780 tests passed (same known Monaco "Errors"); lint without e
 
 ## Update 2026-12-29 (release 2026.12.29.2)
 All 63 test files, 780 tests passed (same 24 known Monaco "Errors"); lint without errors; `npm run package` built `release/ppsc-2026.12.29.2.zip` (264 files; archive and manifest version checked). Permissions and hosts are the same as in 2026.12.29.1. Mocked responses only; not run against a live environment.
+
+## Update 2026-12-30 (Option Set Explorer: editing options)
+All 64 test files, 807 tests passed (same 24 known Monaco "Errors"); lint without errors; `npm run build` completed. New suite `choiceEditor.test` (27 tests): add, change, order and remove for global and local choices, labels in every enabled language, cleared texts, status reasons and statuses, suggested values, the record count before a removal, value changes with the records moved (multi-select, status reasons, shifted and exchanged values, blocked records, cancel), partial failures, failed publish, changes by someone else, and read-only mode. Mocked responses, built from Microsoft's documentation. **Not yet run against a live environment.**
+
+## Update 2026-12-30 (table picker)
+All 65 test files, 817 tests passed (same 24 known Monaco "Errors"); lint without errors; `npm run build` completed. New suite `tablePicker.test` (10 tests): order of the matches, search by display name, keyboard, Escape and leaving, CRM tab and recent tables, custom filter, clearing, tables that cannot be read, a list given by a tool, dialogs, suggestions, and the disabled and required states. The built extension was also opened in a headless browser with sample data, in the dark and the light theme. **Not yet run against a live environment.**
+
+## Update 2026-12-30 (date conditions)
+All 66 test files, 827 tests passed (same 24 known Monaco "Errors"); lint without errors; `npm run build` completed. New suite `dateCondition.test` (10 tests, also run in the New York and Riyadh time zones): relative and fixed conditions as whole days and as minutes, week and year boundaries, missing or reversed dates, the queries sent, the boxes shown per condition, optional times, Yesterday / Tomorrow, `Esc` in a dialog, and how the Record Cloner stores each kind of date. Audit History, Plugin Trace Logs and Site Transfer were also opened in a headless browser with sample data. The full suite can time out when the computer is busy; `npx vitest run --maxWorkers=4 --minWorkers=1` avoids that. **Not yet run against a live environment.**
+
+## Update 2026-12-30 (Document Template Manager buttons)
+All 66 test files, 828 tests passed (same 24 known Monaco "Errors"); lint without errors; `npm run build` completed. One new test in `documentTemplates.test`: *Upload New*, *Edit* before *Download*, and editing by clicking the name. The screen was also viewed in a headless browser with sample data.
+
+## Update 2026-12-30 (Option Set Explorer: auto-translate)
+All 66 test files, 831 tests passed (same 24 known Monaco "Errors"); lint without errors; `npm run build` completed. Three new tests in `choiceEditor.test`: filling untranslated labels and descriptions with the *auto* mark and saving them, ticked and new options without removed ones, and consent for the web service / one language only. The screen was also viewed in a headless browser with sample data and a stand-in translator; no real translator was called. **Not yet run against a live environment.**
+
+## Update 2026-12-30 (Document Template Manager: Upload New)
+All 66 test files, 831 tests passed (same 24 known Monaco "Errors"); lint without errors; `npm run build` completed. The test of the template buttons now also drops files in the upload and edit windows, including files of the wrong type. The button and the window were viewed in a headless browser with sample data.
+
+## Update 2026-12-30 (Drop areas in nine tools)
+All 67 test files, 836 tests passed (same 24 known Monaco "Errors"); lint without errors; `npm run build` completed. New `fileDrop.test` (5 tests): file types, disabled state, dropping on an editor, the import window and an unusable migration file; the web file test now also refuses a dropped replacement after *Cancel*. The screens were viewed in a headless browser with sample data. **Not yet run against a live environment.**
+
+## Update 2026-12-30 (Power Pages Code Studio: faster loading)
+All 68 test files, 837 tests passed (same 24 known Monaco "Errors"); lint without errors; `npm run build` completed. The columns of all portal tables are now read at the same time, with one request per table instead of five. In a headless browser with sample data and 300 ms per request, the first list appeared after about 1.6 s (13 requests); the version of 2026-12-29 needed about 3.4 s (41 requests). New `portalLoad.test`. **Not yet timed against a live environment.**
+
+## Update 2026-12-30 (release 2026.12.30.1)
+All 68 test files, 837 tests passed (same 24 known Monaco "Errors"); lint without errors; `npm run package` built `release/ppsc-2026.12.30.1.zip` (266 files; archive and manifest version checked). **Not yet run against a live environment.**

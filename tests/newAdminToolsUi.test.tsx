@@ -287,6 +287,16 @@ describe('Power Pages Code Studio', () => {
     const editor = (await screen.findByLabelText('editor')) as HTMLTextAreaElement;
     await waitFor(() => expect(editor.value).toBe('body{color:red}'));
     expect(screen.getByRole('button', { name: /Replace file/ })).toBeInTheDocument();
+    // A file dropped on the editor replaces the stored one only after a yes.
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const drop = { dataTransfer: { types: ['Files'], files: [new File(['b{}'], 'new.css')] } };
+    fireEvent.dragOver(editor, drop);
+    expect(screen.getByText('Drop the file to replace site.css')).toBeInTheDocument();
+    fireEvent.drop(editor, drop);
+    expect(ask).toHaveBeenCalledWith('Replace “site.css” with “new.css”? The stored file is overwritten.');
+    expect(screen.queryByText('Uploaded “new.css”')).toBeNull();
+    expect(editor.value).toBe('body{color:red}');
+    ask.mockRestore();
   });
 
   it('lists web files from both the enhanced and the standard tables of one site and opens a standard one without error', async () => {

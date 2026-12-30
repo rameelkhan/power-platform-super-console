@@ -1,6 +1,6 @@
 # Power Platform Super Console (PPSC): User Guide
 
-PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.29.2**. PPSC puts the tools you normally reach through several portals, the Web API and scripts in a rail and a side panel next to your form, and in one full workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
+PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.30.1**. PPSC puts the tools you normally reach through several portals, the Web API and scripts in a rail and a side panel next to your form, and in one full workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
 
 > **How to read this guide**
 > Part 1 gets you running in five minutes. Part 2 explains how the screens and safety features work. Part 3 is a tool-by-tool reference. Part 4 covers deployment tools (Site Transfer, Data Migrator) and connection strings. Part 5 is troubleshooting and FAQ.
@@ -210,7 +210,18 @@ This applies to SQL Query and FetchXML Builder results. Audit History uses the s
 
 ## 2.9 Dates, calendars and editors
 
-- Date and date-time fields use a calendar picker with month and year selection, **Today / Now**, and a **Clear** button. Date-time fields have hour and minute selectors.
+- **Choosing a table** works the same in every tool and dialog, also where only some tables are possible (for example a plug-in step or a lookup target): click the box and type part of the display name or the logical name; the closest match is first and the matching letters are marked. Before you type, the table open in your CRM tab and the tables you used last are on top. **All / Custom / Standard** shortens the list. Use the arrow keys and `Enter`, or click; `Esc` keeps the table you had, and **×** clears it. The recent tables are forgotten when PPSC is closed.
+- Date and date-time fields use a calendar picker with month and year selection, **Yesterday**, **Today / Now**, **Tomorrow** and a **Clear** button. Date-time fields have hour and minute selectors.
+- **Filtering by date** works the same in Audit History, Audit Administration (Analysis), Plugin Trace Logs and Power Pages Site Transfer. Choose a condition; only the boxes it needs appear, and the resulting range is shown next to it:
+
+  | Condition | You fill in |
+  |---|---|
+  | Any time, Today, Yesterday, This / Last week, This / Last month | Nothing |
+  | Last X days | The number of days, counting today |
+  | On, Greater than (after), Greater than or equal, Less than (before), Less than or equal | One date |
+  | Between | Start and end, both included |
+
+  A date without a time stands for the whole day: *greater than 30 Dec* starts on 31 Dec, and *less than or equal 30 Dec* includes all of 30 Dec. In the audit and trace tools you can choose a time in the calendar instead of *Whole day*. Weeks start on Monday, and "today" follows the clock and time zone of your computer.
 - Code editors (Monaco) support `Ctrl+S` to save, `Ctrl+Space` for suggestions, `Ctrl+F` to search.
 
 ---
@@ -385,7 +396,7 @@ Create a record in any table, or update the current record (or any table + GUID)
 Select the columns to copy (system, read-only and file/image columns are excluded with the reason shown), optionally override values and include child records (1:N relationships you tick), review the payload and create the copy. The result gives the new ID and a link to the record.
 
 1. Open the source record or give its table and GUID.
-2. Untick columns you do not want (**All**, **None**; **Show excluded** explains what cannot be copied) and type any override values.
+2. Untick columns you do not want (**All**, **None**; **Show excluded** explains what cannot be copied) and enter any override values (date columns have a calendar).
 3. Optionally tick child relationships under **Clone related child records** (up to 50 records each).
 4. Check the payload preview, **Create clone**, then **Open cloned record**.
 
@@ -473,6 +484,27 @@ All choice columns of a table (and global choices) as tidy Label / Value tables.
 2. Set the **Label language** (your own by default, or any provisioned language).
 3. **Copy table** or **Copy all**, or **Export CSV** (label, value, table, column, then one column per language).
 
+**Editing options.** Select **Edit options** on a global choice or on a column's own (local) choice. The editor reads the choice again and shows one label box per enabled language, the base language first.
+
+- **Add option:** enter the labels. Leave the value empty to use the suggested one, which follows the publisher of the chosen solution, or type your own. A new status reason also needs its status.
+- **Change:** labels, descriptions (open them with the arrow at the start of the row) and the colour.
+- **Auto-translate** (with two or more enabled languages) works as in [Translation Manager](#translation-manager): choose untranslated labels only, all, or the options you ticked; the source and target languages; and the translator, Chrome's on-device translator or, with your consent, the MyMemory web service. Descriptions that have a text are translated too, and opened for you. Results are **only added to your unsaved edits**, marked *auto* until you change them. Check them, then use **Review and save**.
+- **Change a value:** type another number over it. Dataverse cannot do this itself, so PPSC adds an option with the new value and the same texts, publishes it, updates every record that has the old value, and removes the old option once no record has it. This works for multi-select columns and for all columns of a global choice. The review shows the number of records. Plug-ins, workflows and flows run for these updates unless you tick **Bypass custom business logic** or **Suppress Power Automate flows**. If a record cannot be changed, or you cancel, both options stay. Move the remaining records with **Bulk Update from FetchXML**, then remove the old option.
+- **Shift or exchange values:** change several values in one save, for example 0 → 1 and 1 → 2. PPSC first moves the option that has the value you need. When options exchange values, the records of one are updated twice, through a temporary value.
+- **Order:** the up and down arrows.
+- **Remove:** the bin; select it again to keep the option.
+- **Solution** (optional): the changed choice or column is added to it.
+- **Review and save** lists every change, the languages without a label and, for removed options, how many records still use them. After you confirm, PPSC saves the changes one by one, publishes, and reads the choice again to check. What fails is listed and stays in the editor.
+
+| Kind | What you can do |
+|---|---|
+| Global choice, choice, multi-select | Everything. A change to a global choice applies to every column that uses it; the editor lists them |
+| Status Reason | Everything; each status keeps at least one status reason |
+| Yes/No | Labels, descriptions and colours |
+| Status | Labels and descriptions |
+
+**Edit options** is off for choices locked by their publisher and in read-only mode; point at the button to see why.
+
 ### Polymorphic Lookup Manager
 Lists a table's Lookup, Customer and Owner columns with the tables each one references. For custom, unmanaged lookups you can:
 
@@ -509,7 +541,7 @@ Edit and compare labels across the languages provisioned in the environment.
 
 1. Choose the table, tick **Include choices** and the forms, then **Load labels**.
 2. Set *Language A* (base) and *Language B* (target) and switch on **Only missing translations**.
-3. **Export CSV**, have it translated, **Import CSV**. Unknown rows, non-editable items and unprovisioned languages are reported.
+3. **Export CSV**, have it translated, **Import CSV** and drop the file in the window (or click to choose it). You see the changes before anything is saved. Unknown rows, non-editable items and unprovisioned languages are reported.
 4. **Preview & save**.
 
 The free MyMemory service allows about 5,000 characters a day without an account, and labels up to 500 bytes. Grid column headings are not editable labels of their own; translate the column instead.
@@ -545,7 +577,7 @@ Gives custom tables their own icon in model-driven apps.
 
 1. Optionally choose a **Solution**; the changed tables are added to it.
 2. Tick one or more tables (**Only without an icon** helps) and select **Choose icon**.
-3. Take an icon from the **gallery**, **upload an SVG**, read one **from a URL**, or pick an **existing web resource**. For a new icon, select the **solution** in the same window. The web resource name is fixed: `<prefix>_/images/entity/<table name without its prefix>.svg`, for example `moj_/images/entity/penalty.svg` for `moj_penalty`. Several tables get one web resource each. You can add a **suffix**: type one, or select **Random** for six letters and digits, for example `penalty-A7P992.svg`. Use it when the table already has an icon under the plain name; existing web resources are never changed.
+3. Take an icon from the **gallery**, **upload an SVG** (drop the file or click to choose it), read one **from a URL**, or pick an **existing web resource**. For a new icon, select the **solution** in the same window. The web resource name is fixed: `<prefix>_/images/entity/<table name without its prefix>.svg`, for example `moj_/images/entity/penalty.svg` for `moj_penalty`. Several tables get one web resource each. You can add a **suffix**: type one, or select **Random** for six letters and digits, for example `penalty-A7P992.svg`. Use it when the table already has an icon under the plain name; existing web resources are never changed.
    - **From URL**: enter the public `https://` address of the SVG file itself, not of a page that shows it. If the site does not let other sites read its files, choose **Allow and get icon**; the browser asks for access to that one site, and PPSC gives it back after the download.
 4. **Assign**, then confirm. PPSC changes the tables one by one, checks each, and publishes them. Reload the app to see the icon.
 
@@ -619,7 +651,7 @@ Definitions, default values, current values and the effective value side by side
 - **Related solutions** shows where the variable belongs.
 
 ### Plugin Trace Logs ⚡
-Search plug-in trace logs by plug-in type, message, table, correlation ID, exception text, date range, or *exceptions only*. Expand a row for the exception, stack and trace text. Export loaded rows to CSV or up to 5,000 to JSON.
+Search plug-in trace logs by plug-in type, message, table, correlation ID, exception text, [date condition](#29-dates-calendars-and-editors) (for example *Today*, *Last X days* or *Between*), or *exceptions only*, then press **Apply**. Expand a row for the exception, stack and trace text. Export loaded rows to CSV or up to 5,000 to JSON.
 
 **Trace logging setting.** Above the grid, **Trace logging for this organization** shows the current level and lets you set it:
 
@@ -641,7 +673,7 @@ Changing it affects the **whole organization**, asks for confirmation (and, for 
 Nothing appears if logging is *Off*, and Dataverse removes old trace logs on its own schedule.
 
 ### Audit History
-Before and after values for the current (or a chosen) record, or for a whole table with paging. Filter by date, user, attribute and operation, search, expand entries (with transaction IDs) and export CSV/JSON.
+Before and after values for the current (or a chosen) record, or for a whole table with paging. Filter by [date condition](#29-dates-calendars-and-editors), user, attribute and operation, search, expand entries (with transaction IDs) and export CSV/JSON.
 
 **Restore old values:** in *Record history*, expand an update and choose **Restore old values…**. You see each column as it is now and as it would become, with a note when it was *changed again since*. Tick the columns you want and select **Restore**. If someone changes the record in the meantime, nothing is written. A restore is a normal update: plug-ins run and it is audited under your name. Files, calculated columns and texts the audit log cut off cannot be restored.
 
@@ -650,7 +682,7 @@ Choose **Record history** or **Table history**. History exists only where auditi
 ### Audit Administration
 - **Configuration:** organization, table and column audit flags and retention (change them in **Auditing Manager**).
 - **Bulk review** and navigation across many records.
-- **Analysis** by user, operation, attribute, table and day.
+- **Analysis** by user, operation, attribute, table and day, for a date condition you choose (the last 30 days to start with).
 - **Delete audit history** the supported way (`DeleteRecordChangeHistory`), with a typed confirmation. Audit values cannot be rewritten; the tool explains why and what to do instead.
 
 To delete history, open **Bulk review & deletion**, load record GUIDs (one per line, or separated by commas or spaces), check them, then **Delete history of selected**. This needs the privilege to delete audit history (usually System Administrator) and cannot be undone, so export first.
@@ -669,8 +701,8 @@ Turning auditing off stops new entries; it does not delete existing history. Ret
 Manages Word and Excel **document templates** and copies them between environments. (Solutions do not carry these templates.) **Organization** and **personal** templates have their own tab.
 
 - **Download** one file, or tick several and **Download ZIP** (with a `templates.json` overview).
-- **Upload** a .docx or .xlsx. For a Word file the table is read from the file and adapted to this environment, so a file from another environment works. A new template is activated; if that fails, PPSC tells you.
-- **Edit** the name and description or replace the file. **Activate**, **Deactivate** or **Delete** the ticked templates.
+- **Upload New** adds a .docx or .xlsx as a new template: drop the file in the green area or click to choose it, check the name and table, and press **Upload**. For a Word file the table is read from the file and adapted to this environment, so a file from another environment works. A new template is activated; if that fails, PPSC tells you.
+- **Edit** (the blue button in each row, or click the template's name) changes the name and description or replaces the file: drop the new file in the blue area or click to choose it. It must be of the same type, and is stored when you press **Save**. **Activate**, **Deactivate** or **Delete** the ticked templates.
 
 **Copy to another environment**
 
@@ -754,7 +786,7 @@ Paste a Web API JSON body (one record, an array, or an OData response) and send 
 Under execution options you can return the saved record, stop an array at the first error, and (with the *Bypass Custom Business Logic* privilege) bypass plug-ins or not trigger flows. **Copy id** copies the new record's ID.
 
 ### Data Migrator
-Move records between two environments directly, or through a versioned JSON file (**Export to JSON**, then **Import from JSON**). It opens as a step-by-step wizard, and the plan (configuration only, no records or tokens) is saved as a draft.
+Move records between two environments directly, or through a versioned JSON file (**Export to JSON**, then **Import from JSON**). It opens as a step-by-step wizard, and the plan (configuration only, no records or tokens) is saved as a draft. To load a data file or a saved plan template, open the **Migration mode** step and drop the JSON file there, or click to choose it.
 
 1. **Connections.** The *source* is the active environment, or any environment you connect with a **connection string**. The *target* is a saved environment, a URL, or a connection string.
 2. **Tables.** Add tables; PPSC suggests an order that respects lookups.
@@ -810,7 +842,7 @@ If a site exists in several models, components come from the model that offers t
 - **Editable and replaceable:** `.css`, `.js`, `.txt`.
 - **Shown, not editable, replaceable and downloadable:** images (png, jpg, gif, webp, svg, ico and favicons), video, audio, fonts (a sample is drawn), and PDFs.
 - Anything else is listed with its name, type and size.
-- **Upload** creates a new web file; **Replace file** and **Download** work on the open one.
+- **Upload** creates a new web file: drop the file in the green area or click to choose it. **Replace file** and **Download** work on the open one. You can also drop a file on the open web file to replace it; PPSC asks first, because the stored file is overwritten at once. A web file without content shows a drop area.
 
 **IntelliSense** (press `Ctrl+Space` or just type)
 
@@ -869,7 +901,7 @@ Build a query visually (columns, filter groups and conditions, ordering, linked 
 
 - **Results:** search, open a record's data, copy IDs, page with **Prev / Next** or **Retrieve all** (with a maximum and **Stop**), and export CSV or JSON.
 - **Bulk change…** opens [Bulk Update from FetchXML](#bulk-update-from-fetchxml) with this query.
-- **Saved queries:** name them, put them in folders, rename, duplicate, delete, import and export.
+- **Saved queries:** name them, put them in folders, rename, duplicate, delete, import and export. To import, press **Import** or drop a `.xml` or `.txt` file on the query; it takes the place of the query on the screen.
 
 Aggregate queries are not paged (Dataverse's 50,000 limit applies).
 
@@ -906,7 +938,7 @@ Browse, edit, diff, preview and publish web resources (JS, HTML, CSS, XML, RESX�
 ### Modern Theme Designer
 Creates a **modern theme** (colours, font, logo, app header) for model-driven apps and applies it. A theme is an XML web resource that an app setting points to; PPSC handles both.
 
-1. Start with **New**, open a theme by name, open the one **in use now**, or load an XML file.
+1. Start with **New**, open a theme by name, open the one **in use now**, or drop an XML file on the green line (or click it to choose one).
 2. **Theme**: base colour, font, logo and tooltip. Dataverse builds an accessible palette around the base colour; tick **Use exactly this colour** to force it.
 3. **App header**: follow the theme or set your own colours; the contrast is checked against 4.5:1. **Palette**: override single shades. **XML**: copy or download.
 4. For a new theme, select a **Solution**. The web resource name starts with its publisher prefix, which cannot be edited; the rest can, for example `/themes/custom-theme.xml`. **Save** creates or updates the web resource and publishes it. **Save and apply** also makes it the theme of the **whole environment** or of **one app**.
@@ -921,8 +953,8 @@ Creates a **modern theme** (colours, font, logo, app header) for model-driven ap
 ### Plugin Registration Manager
 Registers and maintains plug-ins without the desktop Plug-in Registration Tool. Pick an assembly on the left to see its classes, steps and images. Microsoft's assemblies are hidden until you tick **Show Microsoft assemblies**.
 
-- **Register assembly**: choose the DLL. PPSC reads its name, version, key and plug-in classes in the browser (the code is not run), you tick the classes to register, and can add everything to a solution. It is registered in the sandbox and stored in the database.
-- **Update**: replaces the DLL and keeps the steps. PPSC first checks that it is the same assembly with the same key, lists new classes, and stops if a class that still has steps is missing. By default the current DLL is downloaded first.
+- **Register assembly**: drop the DLL in the green area or click to choose it. PPSC reads its name, version, key and plug-in classes in the browser (the code is not run), you tick the classes to register, and can add everything to a solution. It is registered in the sandbox and stored in the database.
+- **Update**: replaces the DLL (drop the new one in the blue area) and keeps the steps. PPSC first checks that it is the same assembly with the same key, lists new classes, and stops if a class that still has steps is missing. By default the current DLL is downloaded first.
 - **Steps**: add, edit, copy, enable, disable or unregister. Set the message, table, stage, mode, order, filtering columns, the user it runs as, and both configurations. To change the message or table of a step, copy it and unregister the old one.
 - **What you see per step**: message and table, stage, mode and order, the columns that trigger it (**Runs when changed**), and each image with its alias and columns. A disabled step has a red **Disabled** label.
 - **Images**: add, edit or unregister pre- and post-images; only valid combinations can be saved. A new image is named *PreImage* or *PostImage* to match its type; change the name or alias if your code expects another one.
@@ -953,7 +985,7 @@ Select the environments and what to clear: cookies, cache storage, IndexedDB, se
 One tool to try out any **custom API** or **custom process action** in the environment.
 
 1. Pick an operation from the list (search by name or table; filter *APIs only* or *actions only*). Each entry shows whether it is a function (GET) or an action (POST), whether it is global or bound to a table, and its inputs and outputs.
-2. Fill in the parameters. Fields are typed: true/false, whole numbers, decimals, dates, GUIDs, comma-separated string arrays, **table:guid** for record references, and JSON for whole records or collections. A parameter marked **\*** is required; leave an optional one empty to omit it.
+2. Fill in the parameters. Fields are typed: true/false, whole numbers, decimals, dates (with a calendar), GUIDs, comma-separated string arrays, **table:guid** for record references, and JSON for whole records or collections. A parameter marked **\*** is required; leave an optional one empty to omit it.
 3. For an operation **bound to a table**, enter the record id it runs on.
 4. The **Request preview** shows the exact URL and body as you type, and lists anything that is still invalid. **Copy** puts it on the clipboard.
 5. **Run**. Actions that change data, and anything on a PROD environment, ask for confirmation first (typing the environment name for PROD actions). The result shows the HTTP status, time and the response as a tree, or the full error text if the call fails.
@@ -965,10 +997,10 @@ Notes: custom API parameters come from the API's definition. For custom actions 
 A request builder for the Dataverse Web API.
 
 - **Request:** GET, POST, PATCH, PUT, DELETE; URL relative to the Web API root; query parameters (always the same in the URL box and on **Params**), an OData builder (`$select`, `$filter`, `$expand`, `$orderby`, `$top`, `$count`), headers and a JSON, raw or file body. You can send one request as yourself while impersonating.
-- **Upload a document:** choose **PATCH**, enter the record and the logical name of the file or image column, for example `accounts(<record id>)/new_document`, set the body type to **file (upload)** and choose the file. PPSC adds the headers and sends large files, and files with Arabic names, in parts. The file is not saved with the request. *Upload document* in the examples is a starting point.
+- **Upload a document:** choose **PATCH**, enter the record and the logical name of the file or image column, for example `accounts(<record id>)/new_document`, set the body type to **file (upload)** and drop the file or click to choose it. PPSC adds the headers and sends large files, and files with Arabic names, in parts. The file is not saved with the request. *Upload document* in the examples is a starting point.
 - **Response:** status, time, size, identity and how the request travelled; tree, raw text, headers and error details; **Next page** for paged results. A `$metadata` explorer and an example library are included.
 - **Collections:** **Save to collection** asks for a name, a collection (or a new one) and a folder; **Save as** stores a copy. **New request** is in the ⋯ menu of a collection or folder. Each request is listed with its URL. There are also folders, request history, and variables such as `{{baseUrl}}` or `{{webapiurl}}`; secret variables are kept in memory only.
-- **Postman:** import v2.0 / v2.1 (imported requests never run by themselves) and export v2.1.
+- **Postman:** import v2.0 / v2.1 with the upload icon above the collections, then drop the file or choose it (imported requests never run by themselves) and export v2.1.
 
 DELETE always asks for confirmation; other writes do on Production.
 
@@ -1001,13 +1033,13 @@ Choose the **Source** (the current environment, a saved environment, or a connec
 ### Step 2: Choose what to move
 The screen has three parts:
 
-1. **Top bar.** Pick the **website**, optionally a **date filter** (*Created on* or *Modified on*, from and to, both inclusive), and press **Fetch records**. A progress bar shows each table as it loads.
+1. **Top bar.** Pick the **website**, optionally a **date filter** (*Created on* or *Modified on* with a [date condition](#29-dates-calendars-and-editors), such as *Yesterday*, *Greater than* or *Between*), and press **Fetch records**. A progress bar shows each table as it loads.
 2. **Left: tables.** Grouped as Site, Content, Forms and lists, Security. Tick the tables to move. Each shows a count (or `kept/total` after fetching). Click a table to see its records.
-3. **Right: records.** The records of the selected table with created and modified dates. Basic form metadata also shows its **basic form**; advanced form metadata its **step** and **advanced form**; steps their form; web links their link set. Every column has a text filter, and the search box looks in all columns. Untick any record you do not want, or use **Keep all / Keep none**; while a filter is on these become **Keep shown / Untick shown** and change only the rows shown.
+3. **Right: records.** The records of the selected table with created and modified dates. Basic form metadata also shows its **basic form**; advanced form metadata its **step** and **advanced form**; steps their form; web links their link set. Every column has a filter (text, or a date condition for *Created* and *Modified*), and the search box looks in all columns. Untick any record you do not want, or use **Keep all / Keep none**; while a filter is on these become **Keep shown / Untick shown** and change only the rows shown.
 
 Notes:
 
-- Fetch always lists records, even with no date set.
+- Fetch always lists records, even with no date set. While a date is missing, **Fetch records** and **Move** wait for it.
 - The date filter uses each table's own date columns (for `mspp_`: `mspp_createdon` / `mspp_modifiedon`). If a table lacks the chosen one, the other is used and a warning says so.
 - The website record itself is never date-filtered.
 - A footer shows *N tables, about M records* and the **Options** menu:
@@ -1169,7 +1201,7 @@ All console shortcuts can be changed in **Settings**.
 | Bypass plug-ins / suppress flows (Record Workbench, SQL Query, JSON, Data Migrator) | Bypass Custom Business Logic |
 | Trace logging setting | System Administrator |
 | Publishing web resources and metadata | System Customizer or System Administrator |
-| Plugin Registration Manager, Solution Component Mover, Table Icon Manager, File & Image Size Manager, Modern Theme Designer | System Customizer or System Administrator |
+| Plugin Registration Manager, Solution Component Mover, Table Icon Manager, File & Image Size Manager, Modern Theme Designer, editing options in Option Set Explorer | System Customizer or System Administrator. To change the value of an option, also read and write on every record that has it |
 | Document Template Manager | Create, write and delete on Document Template (or Personal Document Template), in the target too |
 | Security role assignment | Assign role privileges in the target business unit |
 | SQL Query data changes, Bulk Update from FetchXML, Audit restore | The normal create, write or delete privilege on the table |

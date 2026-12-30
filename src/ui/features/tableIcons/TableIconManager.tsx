@@ -10,6 +10,7 @@ import { Badge, Button, Checkbox, Field, Input, Select, Tabs } from '../../compo
 import { EmptyState, ErrorState, LoadingState, Notice, PanelHeader, SearchInput } from '../../components/common';
 import { DataTable, type Column } from '../../components/DataTable';
 import { Dialog, useConfirm } from '../../components/Dialog';
+import { FileDrop } from '../../components/FileDrop';
 import { useAction, useActiveEnv, useAsync, useClient } from '../../hooks/useEnv';
 import { cn } from '../../lib/cn';
 import { GALLERY } from './iconGallery';
@@ -153,7 +154,7 @@ function IconPicker({ client, solution, solutions, solutionsError, onSolution, t
   const use = (raw: string, label: string) => {
     setSvg(cleanSvg(raw)); setPicked(label);
   };
-  const file = useAction(async (f?: File) => { setSvg(''); setPicked(''); if (f) use(await readFileAsText(f), f.name.replace(/\.svg$/i, '')); }, 'The file cannot be used');
+  const file = useAction(async (f: File) => { setSvg(''); setPicked(''); use(await readFileAsText(f), f.name.replace(/\.svg$/i, '')); }, 'The file cannot be used');
   const download = useAction(async (site?: string) => {
     setSvg(''); setPicked(''); setBlocked(null);
     // Asked for this one site, from the click, and given back as soon as the file is read.
@@ -178,7 +179,7 @@ function IconPicker({ client, solution, solutions, solutionsError, onSolution, t
     <Dialog open wide onOpenChange={(v) => { if (!v && !busy) onClose(); }} title="Choose an icon" footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={!ready || busy} onClick={() => (source === 'existing' ? onPick(existing!) : onPick({ svg, prefix, suffix }))}>Assign</Button></>}>
       <div className="space-y-3">
         <Tabs value={source} onChange={change} items={[{ value: 'gallery', label: 'Icon gallery' }, { value: 'file', label: 'Upload SVG' }, { value: 'url', label: 'From URL' }, { value: 'existing', label: 'Existing web resource' }]} />
-        {source === 'file' ? <Field label="SVG file"><Input type="file" accept=".svg,image/svg+xml" aria-label="SVG file" onChange={(e) => void file.run(e.target.files?.[0])} /></Field> : source === 'url' ? (
+        {source === 'file' ? <FileDrop tone="success" label="SVG file" accept={['.svg']} title="Drop an SVG icon here, or click to choose it" hint="SVG file (.svg)" fileName={svg ? `${picked}.svg` : undefined} fileHint="Click to choose another file" busy={file.busy} disabled={busy} onFile={(f) => void file.run(f)} /> : source === 'url' ? (
           <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); void download.run(); }}>
             <div className="flex items-end gap-2">
               <Field className="flex-1" label="Public address of the SVG file"><Input value={address} aria-label="SVG address" placeholder="https://example.com/icons/case.svg" onChange={(e) => { setAddress(e.target.value); setSvg(''); setPicked(''); setBlocked(null); }} /></Field>

@@ -12,6 +12,8 @@ import { Badge, Button, Card, Checkbox, Input } from '../../components/ui/primit
 import { EmptyState, ErrorState, GuidText, LoadingState, Notice, PanelHeader, SearchInput } from '../../components/common';
 import { RecordTargetPicker } from '../../components/EnvironmentWidgets';
 import { JsonViewer } from '../../components/JsonViewer';
+import { DatePicker } from '../../components/DatePicker';
+import { isoToLocalInput, isoToWallClockInput, localInputToIso, wallClockInputToIso } from '../recordInspector/editors/AttributeEditorFactory';
 import { useConfirm } from '../../components/Dialog';
 import { cn } from '../../lib/cn';
 
@@ -121,7 +123,11 @@ export default function RecordCloner({ compact, params }: FeatureProps) {
                     <div className="truncate text-xs text-muted-foreground">{f.locked ? f.locked : f.lookup ? `→ ${f.lookup.entity} ${f.formatted ?? f.lookup.id} (via ${f.lookup.navigationProperty})` : f.formatted ?? (f.value === null ? 'null' : String(f.value))}</div>
                   </div>
                   {!f.locked && !f.lookup && f.include && !compact && typeof f.value === 'string' && (
-                    <Input className="h-7 w-48" placeholder="override value" value={overrides[f.logicalName] ?? ''} onChange={(e) => setOverrides({ ...overrides, [f.logicalName]: e.target.value })} />
+                    f.date
+                      ? <DatePicker className="w-52" placeholder="override value" ariaLabel={`Override ${f.logicalName}`} withTime={f.date !== 'day'}
+                          value={f.date === 'local' ? isoToLocalInput(overrides[f.logicalName] || null) : f.date === 'wall-clock' ? isoToWallClockInput(overrides[f.logicalName] || null) : overrides[f.logicalName] ?? ''}
+                          onChange={(v) => setOverrides({ ...overrides, [f.logicalName]: (f.date === 'local' ? localInputToIso(v) : f.date === 'wall-clock' ? wallClockInputToIso(v) : v) ?? '' })} />
+                      : <Input className="h-7 w-48" placeholder="override value" value={overrides[f.logicalName] ?? ''} onChange={(e) => setOverrides({ ...overrides, [f.logicalName]: e.target.value })} />
                   )}
                 </div>
               ))}

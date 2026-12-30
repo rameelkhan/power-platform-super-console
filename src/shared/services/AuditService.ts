@@ -99,8 +99,10 @@ function mapAuditRecord(r: Record<string, any>): Omit<AuditEntry, 'changes'> {
 export interface AuditQuery {
   entity?: string;
   recordId?: string;
+  /** ISO, included. */
   from?: string;
-  to?: string;
+  /** ISO, not included. */
+  before?: string;
   userId?: string;
   operation?: number;
   pageSize?: number;
@@ -111,7 +113,7 @@ export function buildAuditFilter(q: AuditQuery): string {
   if (q.entity) f.push(`objecttypecode eq ${odataString(q.entity)}`);
   if (q.recordId) f.push(`_objectid_value eq ${normalizeGuid(q.recordId)}`);
   if (q.from) f.push(`createdon ge ${new Date(q.from).toISOString()}`);
-  if (q.to) f.push(`createdon le ${new Date(q.to).toISOString()}`);
+  if (q.before) f.push(`createdon lt ${new Date(q.before).toISOString()}`);
   if (q.userId) f.push(`_userid_value eq ${normalizeGuid(q.userId)}`);
   if (q.operation) f.push(`operation eq ${q.operation}`);
   return f.join(' and ');

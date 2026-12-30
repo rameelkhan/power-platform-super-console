@@ -6,6 +6,7 @@ import { PAGE_VERBS, PAGE_VERB_LABEL, PortalSecurityService, implicitRoleIds, ve
 import { PortalAccessService, evaluatePage, type PageRule, type PortalPage, type SignInFacts, type TableCheck, type Visitor } from '../../../shared/services/portal/PortalAccessService';
 import { isGuid } from '../../../shared/utils/guid';
 import { Badge, Button, Field, Input, Select, Tabs, tabPanel } from '../../components/ui/primitives';
+import { EntityPicker } from '../../components/TablePicker';
 import { EmptyState, ErrorState, LoadingState, Notice, PanelHeader, SearchInput } from '../../components/common';
 import { ScopeBadge, usePagesSecurity } from './shared';
 
@@ -111,8 +112,7 @@ export default function PortalAccessChecker({ params, openTool }: FeatureProps) 
               {view === 'table' ? (
                 <div className="space-y-3 p-4">
                   <div className="flex flex-wrap items-end gap-2">
-                    <Field label="Table (logical name)"><Input list="pp-access-tables" value={table} onChange={(e) => { setTable(e.target.value); setCheck(null); }} onKeyDown={(e) => { if (e.key === 'Enter') runCheck(); }} placeholder="e.g. incident" className="w-64" aria-label="Table" /></Field>
-                    <datalist id="pp-access-tables">{PortalSecurityService.tablesWithPermissions(sec).map((t) => <option key={t} value={t} />)}</datalist>
+                    <Field label="Table"><EntityPicker value={table} onChange={(v) => { setTable(v); setCheck(null); }} onEnter={runCheck} className="w-64" suggested={{ title: 'With table permissions', names: PortalSecurityService.tablesWithPermissions(sec) }} /></Field>
                     <Field label="Record id (optional)"><Input value={recordId} onChange={(e) => { setRecordId(e.target.value); setCheck(null); }} onKeyDown={(e) => { if (e.key === 'Enter') runCheck(); }} placeholder="Check one record" className="w-80 font-mono" aria-label="Record id" /></Field>
                     <Button onClick={runCheck} disabled={!!work || !table.trim() || badId}>Check access</Button>
                     {badId && <span className="text-xs text-destructive">This is not a record id (GUID).</span>}

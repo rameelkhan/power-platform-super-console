@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { DatePicker } from '../../components/DatePicker';
+import { DateConditionFilter } from '../../components/DateConditionFilter';
 import { Download, History, Loader2, Undo2 } from 'lucide-react';
 import type { FeatureProps } from '../types';
 import { useAsync, useClient } from '../../hooks/useEnv';
@@ -7,8 +7,10 @@ import { AuditService, AUDIT_OPERATIONS, type AuditChange, type AuditEntry, type
 import { ExportService } from '../../../shared/services/ExportService';
 import { Badge, Button, Field, Input, Select, Tabs, tabPanel } from '../../components/ui/primitives';
 import { EmptyState, ErrorState, FilterPanel, GuidText, LoadingState, Notice, PanelHeader, SearchInput } from '../../components/common';
-import { EntityPicker, RecordTargetPicker } from '../../components/EnvironmentWidgets';
+import { RecordTargetPicker } from '../../components/EnvironmentWidgets';
+import { EntityPicker } from '../../components/TablePicker';
 import { DataTable } from '../../components/DataTable';
+import { ANY_DATE, dateProblem, dateRange, inRange, type DateCondition } from '../../../shared/utils/dateCondition';
 import { cn } from '../../lib/cn';
 import { canRestore } from '../../../shared/services/AuditRestoreService';
 import { RestoreDialog } from './RestoreDialog';
@@ -62,8 +64,7 @@ export default function AuditHistory({ params }: FeatureProps) {
   const [attr, setAttr] = React.useState('');
   const [op, setOp] = React.useState('');
   const [user, setUser] = React.useState('');
-  const [from, setFrom] = React.useState('');
-  const [to, setTo] = React.useState('');
+  const [when, setWhen] = React.useState<DateCondition>(ANY_DATE);
   const recordHist = useAsync<AuditEntry[]>(client && target && mode === 'record' ? () => AuditService.recordHistory(client, target.entity, target.id) : null, [client, target, mode]);
 
   const [entQuery, setEntQuery] = React.useState<AuditQuery | null>(null);
@@ -93,12 +94,12 @@ export default function AuditHistory({ params }: FeatureProps) {
 
   const source = mode === 'record' ? recordHist.data ?? [] : entRows;
   const t = q.trim().toLowerCase();
+  const range = dateRange(when);
   const rows = source.filter((e) => {
     if (op && String(e.operation) !== op) return false;
     if (user && !(e.userName ?? '').toLowerCase().includes(user.toLowerCase())) return false;
     if (attr && !e.changes.some((c) => c.attribute.includes(attr))) return false;
-    if (from && e.createdOn < new Date(from).toISOString()) return false;
-    if (to && e.createdOn > new Date(to).toISOString()) return false;
+    if (!inRange(e.createdOn, range)) return false;
     if (t && !JSON.stringify(e).toLowerCase().includes(t)) return false;
     return true;
   });
@@ -142,19 +143,18 @@ export default function AuditHistory({ params }: FeatureProps) {
         ) : (
           <div className="flex items-center gap-2">
             <div className="w-56"><EntityPicker value={entity} onChange={setEntity} /></div>
-            <Button size="sm" disabled={!entity} onClick={() => { const qy: AuditQuery = { entity, from: from || undefined, to: to || undefined, operation: op ? Number(op) : undefined }; setEntQuery(qy); void loadEntity(qy); }}>Query audit</Button>
+            <Button size="sm" disabled={!entity || !!dateProblem(when)} onClick={() => { const qy: AuditQuery = { entity, from: range.from?.toISOString(), before: range.before?.toISOString(), operation: op ? Number(op) : undefined }; setEntQuery(qy); void loadEntity(qy); }}>Query audit</Button>
           </div>
         )}
       </div>
-      <FilterPanel onReset={() => { setQ(''); setAttr(''); setOp(''); setUser(''); setFrom(''); setTo(''); }}>
+      <FilterPanel onReset={() => { setQ(''); setAttr(''); setOp(''); setUser(''); setWhen(ANY_DATE); }}>
         <Field label="Search" className="w-56"><SearchInput value={q} onChange={setQ} /></Field>
         <Field label="Attribute" className="w-40"><Input value={attr} onChange={(e) => setAttr(e.target.value.toLowerCase())} className="font-mono" /></Field>
         <Field label="Changed by" className="w-40"><Input value={user} onChange={(e) => setUser(e.target.value)} /></Field>
         <Field label="Operation" className="w-32">
           <Select value={op} onChange={(e) => setOp(e.target.value)}><option value="">Any</option>{Object.entries(AUDIT_OPERATIONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
         </Field>
-        <Field label="From" className="w-44"><DatePicker withTime value={from} onChange={setFrom} ariaLabel="From" className="w-full" /></Field>
-        <Field label="To" className="w-44"><DatePicker withTime value={to} onChange={setTo} ariaLabel="To" className="w-full" /></Field>
+        <Field label="Changed on"><DateConditionFilter withTime value={when} onChange={setWhen} label="Changed on" /></Field>
       </FilterPanel>
       <div className="contents" {...tabPanel('audit-history', mode)}>
       {error ? <ErrorState error={error} /> : loading && !source.length ? <LoadingState label="Retrieving audit history…" /> : (

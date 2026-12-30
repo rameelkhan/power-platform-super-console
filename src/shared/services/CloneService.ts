@@ -1,4 +1,4 @@
-import type { DataverseClient } from '../dataverse/DataverseClient';
+import { odataString, type DataverseClient } from '../dataverse/DataverseClient';
 import type { AttributeMetadata, RelationshipMetadata } from '../types/dataverse';
 import { normalizeGuid } from '../utils/guid';
 import { MetadataService } from './MetadataService';
@@ -24,6 +24,8 @@ export interface CloneField {
   include: boolean;
   /** Present when the field is excluded by policy (cannot be included). */
   locked?: string;
+  /** Date columns: how the value is entered and stored. */
+  date?: 'day' | 'local' | 'wall-clock';
   lookup?: { entity: string; id: string; navigationProperty?: string; entitySet?: string };
 }
 
@@ -82,20 +84,23 @@ export interface PreparedClone {
 export const CloneService = {
   async prepare(client: DataverseClient, entity: string, id: string): Promise<PreparedClone> {
     const meta = await MetadataService.getEntity(client, entity);
-    const [record, attributes, m1, oneToMany, entities] = await Promise.all([
+    const [record, attributes, m1, oneToMany, entities, dates] = await Promise.all([
       client.get<Record<string, any>>(`${meta.EntitySetName}(${normalizeGuid(id)})`),
       MetadataService.getAttributes(client, entity),
       MetadataService.getManyToOne(client, entity),
       MetadataService.getOneToMany(client, entity),
       MetadataService.listEntities(client),
+      // Without it, override values of dates are typed as text.
+      client.get<{ value: { LogicalName: string; Format?: string; DateTimeBehavior?: { Value: string } }[] }>(`EntityDefinitions(LogicalName=${odataString(entity)})/Attributes/Microsoft.Dynamics.CRM.DateTimeAttributeMetadata?$select=LogicalName,Format,DateTimeBehavior`).then((r) => r.value ?? []).catch(() => []),
     ]);
+    const dateOf = new Map(dates.map((d): [string, CloneField['date']] => [d.LogicalName, d.DateTimeBehavior?.Value === 'DateOnly' || d.Format === 'DateOnly' ? 'day' : d.DateTimeBehavior?.Value === 'TimeZoneIndependent' ? 'wall-clock' : 'local']));
     const setOf = new Map(entities.map((e) => [e.LogicalName, e.EntitySetName]));
     const fields: CloneField[] = attributes
       .filter((a) => a.IsValidForRead !== false && !a.IsLogical)
       .map((a) => {
         const c = classifyField(a, record, meta.PrimaryIdAttribute);
         const { lookupEntity, ...rest } = c;
-        const field: CloneField = { ...rest };
+        const field: CloneField = { ...rest, date: dateOf.get(a.LogicalName) };
         if (LOOKUP_TYPES.has(a.AttributeType) && c.value) {
           field.lookup = {
             entity: lookupEntity ?? a.Targets?.[0] ?? '',

@@ -7,9 +7,11 @@ import { AuditService, type AuditEntry } from '../../../shared/services/AuditSer
 import { NavigationService } from '../../../shared/services/NavigationService';
 import { ExportService } from '../../../shared/services/ExportService';
 import { isGuid, normalizeGuid } from '../../../shared/utils/guid';
-import { Badge, Button, Card, Field, Input, Tabs, Textarea, tabPanel } from '../../components/ui/primitives';
+import { Badge, Button, Card, Field, Tabs, Textarea, tabPanel } from '../../components/ui/primitives';
 import { EmptyState, ErrorState, KeyValueGrid, LoadingState, Notice, PanelHeader, StateBadge } from '../../components/common';
-import { EntityPicker } from '../../components/EnvironmentWidgets';
+import { EntityPicker } from '../../components/TablePicker';
+import { DateConditionFilter } from '../../components/DateConditionFilter';
+import { dateProblem, dateRange, type DateCondition } from '../../../shared/utils/dateCondition';
 import { DataTable } from '../../components/DataTable';
 import { useConfirm } from '../../components/Dialog';
 import { ChangesTable } from './AuditHistory';
@@ -55,7 +57,7 @@ export default function AuditAdmin(_: FeatureProps) {
   const [busy, setBusy] = React.useState(false);
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
   const [analysis, setAnalysis] = React.useState<AuditEntry[] | null>(null);
-  const [days, setDays] = React.useState(30);
+  const [when, setWhen] = React.useState<DateCondition>({ op: 'last-x-days', days: 30 });
   const [analysisError, setAnalysisError] = React.useState<unknown>(null);
   const { confirm, dialog } = useConfirm();
 
@@ -82,11 +84,12 @@ export default function AuditAdmin(_: FeatureProps) {
     setBusy(true);
     setAnalysisError(null);
     try {
-      const from = new Date(Date.now() - days * 86400000).toISOString();
+      const range = dateRange(when);
+      const from = range.from?.toISOString(), before = range.before?.toISOString();
       let all: AuditEntry[] = [];
       let next: string | undefined;
       do {
-        const r = await AuditService.query(client, { entity: entity || undefined, from, pageSize: 500 }, next);
+        const r = await AuditService.query(client, { entity: entity || undefined, from, before, pageSize: 500 }, next);
         all = [...all, ...r.entries];
         next = r.nextLink;
       } while (next && all.length < 10000);
@@ -139,7 +142,7 @@ export default function AuditAdmin(_: FeatureProps) {
         </Notice>
         <div className="flex flex-wrap items-center gap-2">
           <Tabs<Tab> panelId="audit-admin" value={tab} onChange={setTab} className="border-0" items={[{ value: 'config', label: 'Configuration' }, { value: 'review', label: 'Bulk review & deletion' }, { value: 'analysis', label: 'Analysis & reporting' }, { value: 'retention', label: 'Retention' }]} />
-          <div className="w-56"><EntityPicker value={entity} onChange={setEntity} placeholder={tab === 'analysis' ? 'Table (empty = all)' : 'Table'} /></div>
+          <div className="w-56"><EntityPicker value={entity} onChange={setEntity} placeholder={tab === 'analysis' ? 'All tables' : 'Choose a table…'} /></div>
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-auto p-4" {...tabPanel('audit-admin', tab)}>
@@ -209,8 +212,8 @@ export default function AuditAdmin(_: FeatureProps) {
         {tab === 'analysis' && (
           <div className="space-y-3">
             <Card className="flex flex-wrap items-end gap-2 p-3">
-              <Field label="Last N days" className="w-28"><Input type="number" min={1} max={3650} value={days} onChange={(e) => setDays(Number(e.target.value) || 30)} /></Field>
-              <Button size="sm" disabled={busy} onClick={() => void runAnalysis()}>{busy ? <Loader2 className="animate-spin" /> : <BarChart3 />} Analyse (max 10,000 entries)</Button>
+              <Field label="Changed on"><DateConditionFilter withTime anyTime={false} value={when} onChange={setWhen} label="Changed on" /></Field>
+              <Button size="sm" disabled={busy || !!dateProblem(when)} onClick={() => void runAnalysis()}>{busy ? <Loader2 className="animate-spin" /> : <BarChart3 />} Analyse (max 10,000 entries)</Button>
               {analysis && <Button size="sm" variant="outline" onClick={() => ExportService.csv('audit-analysis', analysis.map((e) => ({ createdOn: e.createdOn, operation: e.operationLabel, operation__value: e.operation, user: e.userName, user__id: e.userId, objectName: e.objectName, objectId: e.objectId, objectType: e.objectType, attributes: e.changes.map((c) => c.attribute).join(' ') })))}>Export report</Button>}
             </Card>
             {analysisError ? <ErrorState error={analysisError} /> : analysis && (

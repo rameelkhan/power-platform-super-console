@@ -5,10 +5,12 @@ import type { ApiCollection, ApiFolder, ApiRequestDefinition } from '../../../sh
 import { CollectionService, emptyCollection, emptyRequest, findRequest } from '../../../shared/services/CollectionService';
 import { exportPostmanCollection, importPostmanCollection } from '../../../shared/services/PostmanService';
 import { fullRequestUrl } from '../../../shared/services/WebApiPlaygroundService';
-import { ExportService, ImportService } from '../../../shared/services/ExportService';
+import { ExportService } from '../../../shared/services/ExportService';
 import { useAppStore } from '../../state/appStore';
 import { Badge, Button, Input, Textarea } from '../../components/ui/primitives';
 import { Dialog, useConfirm } from '../../components/Dialog';
+import { FileDropDialog } from '../../components/FileDrop';
+import { readFileAsText } from '../../../shared/utils/browser';
 import { Notice } from '../../components/common';
 import { KeyValueEditor } from './KeyValueEditor';
 import { cn } from '../../lib/cn';
@@ -82,11 +84,10 @@ export function CollectionsPanel({ collections, activeRequestId, onOpen, onChang
   const toggle = (id: string) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const wrap = (fn: () => Promise<unknown>) => async () => { try { await fn(); onChanged(); } catch (e) { notifyError('Collection operation failed', e); } };
 
-  const importPostman = async () => {
-    const f = await ImportService.pickText('.json,application/json');
-    if (!f) return;
+  const [importing, setImporting] = React.useState(false);
+  const importPostman = async (f: File) => {
     try {
-      const { collection, warnings: w } = importPostmanCollection(f.text);
+      const { collection, warnings: w } = importPostmanCollection(await readFileAsText(f));
       await CollectionService.upsert(collection);
       onChanged();
       notify({ tone: w.length ? 'warning' : 'success', title: `Imported "${collection.name}"`, message: w.length ? `${w.length} compatibility warning(s). Imported requests are never executed automatically.` : 'Imported requests are never executed automatically.' });
@@ -153,10 +154,12 @@ export function CollectionsPanel({ collections, activeRequestId, onOpen, onChang
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      <FileDropDialog open={importing} onClose={() => setImporting(false)} heading="Import a Postman collection" description="Imported requests are never executed automatically." tone="success" label="Postman collection file" accept={['.json']}
+        title="Drop a collection here, or click to choose it" hint="Postman collection v2.0 or v2.1 (.json)" onFile={(f) => void importPostman(f)} />
       <div className="flex items-center gap-1 border-b border-border p-1.5">
         <span className="flex-1 px-1 text-[12px] font-medium text-muted-foreground">Collections</span>
         <Button size="iconSm" variant="ghost" title="New collection" onClick={() => setPrompt({ title: 'New collection', value: 'My collection', withDesc: true, onOk: async (v, d) => { await CollectionService.upsert({ ...emptyCollection(v), description: d }); onChanged(); } })}><Plus /></Button>
-        <Button size="iconSm" variant="ghost" title="Import Postman collection (v2.0/v2.1)" onClick={() => void importPostman()}><Upload /></Button>
+        <Button size="iconSm" variant="ghost" title="Import Postman collection (v2.0/v2.1)" onClick={() => setImporting(true)}><Upload /></Button>
       </div>
       <div className="min-h-0 flex-1 overflow-auto p-1">
         {!collections.length && <div className="p-2 text-xs text-muted-foreground">No collections. Create one or import a Postman collection.</div>}

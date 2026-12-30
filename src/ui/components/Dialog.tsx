@@ -20,6 +20,8 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
       <RD.Portal>
         <RD.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[1px]" />
         <RD.Content
+          // Escape closes an open list or calendar in the dialog first, not the dialog.
+          onEscapeKeyDown={(e) => { if (e.target instanceof Element && (e.target.matches('[role=combobox][aria-expanded=true], [aria-haspopup=dialog][aria-expanded=true]') || e.target.closest('[data-calendar]'))) e.preventDefault(); }}
           className={cn(
             'fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[calc(100vw-24px)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-lg border border-border bg-panel shadow-2xl',
             wide ? 'max-w-4xl' : 'max-w-lg',

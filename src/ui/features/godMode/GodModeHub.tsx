@@ -10,7 +10,7 @@ import {
 import { downloadBlob, downloadText } from '../../../shared/utils/browser';
 import { Badge, Button, Card, Checkbox, Input, Tabs, tabPanel } from '../../components/ui/primitives';
 import { EmptyState, Notice, PanelHeader } from '../../components/common';
-import { EntityPicker } from '../../components/EnvironmentWidgets';
+import { EntityPicker } from '../../components/TablePicker';
 import { useConfirm } from '../../components/Dialog';
 import { cn } from '../../lib/cn';
 
@@ -113,7 +113,7 @@ export default function GodModeHub({ unlockPanel }: FeatureProps & { unlockPanel
 
   const target = (
     <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">
-      <div className="w-60"><EntityPicker value={table} onChange={setTable} placeholder="Table (logical name)…" /></div>
+      <div className="w-60"><EntityPicker value={table} onChange={setTable} placeholder="Choose a table…" /></div>
       <Input value={recordId} onChange={(e) => setRecordId(e.target.value.trim())} placeholder="Record id (for record operations)" className="w-80 font-mono" aria-label="Record id" />
       <span className="text-xs text-muted-foreground">Environment: <b>{env.name}</b></span>
     </div>

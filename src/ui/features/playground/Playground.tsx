@@ -14,6 +14,7 @@ import { Badge, Button, Checkbox, Input, Select, Tabs, Textarea, tabPanel } from
 import { CopyButton, EmptyState, Notice } from '../../components/common';
 import { JsonEditor } from '../../components/editors';
 import { useConfirm } from '../../components/Dialog';
+import { FileDrop } from '../../components/FileDrop';
 import { CollectionsPanel, MethodTag } from './CollectionsPanel';
 import { SaveRequestDialog, type SaveTarget } from './SaveRequestDialog';
 import { KeyValueEditor } from './KeyValueEditor';
@@ -228,8 +229,8 @@ export default function Playground({ compact, params }: FeatureProps) {
                 </div>
                 {req.bodyMode === 'file' ? (
                   <div className="space-y-2 text-xs">
-                    <Input type="file" aria-label="File to upload" onChange={(e) => { const f = e.target.files?.[0] ?? null; setFile(f); update({ fileName: f?.name }); }} />
-                    {file ? <div>{file.name} · {formatBytes(file.size)}</div> : <div className="text-warning">{req.fileName ? `Choose the file again (last time: ${req.fileName}). Files are not saved with a request.` : 'No file chosen.'}</div>}
+                    <FileDrop compact tone="success" label="File to upload" title="Drop a file here, or click to choose it" fileName={file?.name} fileHint={file ? `${formatBytes(file.size)} · click to choose another file` : undefined} onFile={(f) => { setFile(f); update({ fileName: f.name }); }} />
+                    {!file && <div className="text-warning">{req.fileName ? `Choose the file again (last time: ${req.fileName}). Files are not saved with a request.` : 'No file chosen.'}</div>}
                     <div className="text-muted-foreground">For a Dataverse file or image column use <b>PATCH</b> and a URL that ends with the column&apos;s logical name: <code>accounts(&lt;record id&gt;)/new_document</code>. Content-Type and x-ms-file-name are added for you. Files over 16 MB, and names with Arabic or other non-English letters, are sent in parts.</div>
                   </div>
                 ) : req.bodyMode === 'json' ? <div className="min-h-0 flex-1 rounded border border-border"><JsonEditor value={req.body} onChange={(v) => update({ body: v })} /></div> : req.bodyMode === 'raw' ? <Textarea className="flex-1 font-mono text-xs" value={req.body} onChange={(e) => update({ body: e.target.value })} /> : <div className="text-xs text-muted-foreground">No body.</div>}

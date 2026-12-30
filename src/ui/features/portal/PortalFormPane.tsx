@@ -4,8 +4,8 @@ import type { DataverseClient } from '../../../shared/dataverse/DataverseClient'
 import type { EditorModel, PortalComponentDef, PortalRecord } from '../../../shared/services/portal/PortalService';
 import type { LookupOption } from '../../../shared/services/portal/PortalAuthoring';
 import { PortalFormService, type FormData, type FormDescription, type FormField, type LinkField } from '../../../shared/services/portal/PortalFormService';
-import { MetadataService } from '../../../shared/services/MetadataService';
 import { Badge, Button, Checkbox, Field, Input, Select, Textarea } from '../../components/ui/primitives';
+import { EntityPicker } from '../../components/TablePicker';
 import { LoadingState, Notice } from '../../components/common';
 import { LookupPicker } from './PortalDialogs';
 
@@ -53,7 +53,6 @@ export function PortalFormPane({ client, model, comp, websiteId, rec, creating, 
   const [values, setValues] = React.useState<Record<string, string>>({});
   const [links, setLinks] = React.useState<Record<string, string[]>>({});
   const [options, setOptions] = React.useState<Record<string, LookupOption[]>>({});
-  const [tables, setTables] = React.useState<string[]>([]);
   const [loading, setLoading] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
@@ -71,7 +70,6 @@ export function PortalFormPane({ client, model, comp, websiteId, rec, creating, 
           Promise.all(targets.map(async (t) => [t, await PortalFormService.options(client, model, t, websiteId || undefined).catch(() => [])] as const)),
           creating ? Promise.resolve<FormData>({ values: {}, links: {} }) : PortalFormService.load(client, model, kind, rec!.id),
         ]);
-        if (d.fields.some((f) => f.kind === 'table')) MetadataService.listEntities(client).then((l) => live && setTables(l.map((e) => e.LogicalName)), () => undefined);
         if (!live) return;
         const init: Record<string, string> = {};
         for (const f of d.fields) init[f.key] = data.values[f.key] ?? (f.kind === 'bool' ? 'false' : f.kind === 'choice' ? f.options?.[0]?.value ?? '' : '');
@@ -115,7 +113,7 @@ export function PortalFormPane({ client, model, comp, websiteId, rec, creating, 
         : f.kind === 'lookup' ? <LookupPicker options={(options[f.target!] ?? []).filter((o) => o.id !== rec?.id)} value={values[f.key] ?? ''} onChange={(v) => set(f.key, v)} required={f.required} />
         : f.kind === 'choice' ? <Select value={values[f.key] ?? ''} onChange={(e) => set(f.key, e.target.value)}>{(f.options ?? []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select>
         : f.kind === 'textarea' ? <Textarea rows={3} value={values[f.key] ?? ''} onChange={(e) => set(f.key, e.target.value)} />
-        : f.kind === 'table' ? <><Input value={values[f.key] ?? ''} list="ppsc-form-tables" onChange={(e) => set(f.key, e.target.value.trim().toLowerCase())} className="font-mono" /><datalist id="ppsc-form-tables">{tables.map((t) => <option key={t} value={t} />)}</datalist></>
+        : f.kind === 'table' ? <EntityPicker label={f.label} value={values[f.key] ?? ''} onChange={(v) => set(f.key, v)} />
         : <Input value={values[f.key] ?? ''} onChange={(e) => set(f.key, e.target.value)} />}
     </Field>
   );

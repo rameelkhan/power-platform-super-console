@@ -112,12 +112,16 @@ describe('Portal User Access Checker screen', () => {
 });
 
 describe('site transfer grid', () => {
-  const rows = [{ id: '1', name: 'Name field', createdon: '2026-01-05T00:00:00Z', parents: ['Step 1', 'Apply'] }, { id: '2', name: 'Other', createdon: '2026-02-05T00:00:00Z', parents: ['Step 2', 'Renew'] }];
-  it('filters every column by text', () => {
+  const rows = [{ id: '1', name: 'Name field', createdon: '2026-01-05T12:00:00Z', parents: ['Step 1', 'Apply'] }, { id: '2', name: 'Other', createdon: '2026-02-05T12:00:00Z', parents: ['Step 2', 'Renew'] }];
+  it('filters every column', () => {
     const ids = (f: Parameters<typeof filterRecords>[1]) => filterRecords(rows, f).map((r) => r.id);
     expect(ids({ any: 'renew' })).toEqual(['2']);
     expect(ids({ parents: ['step', 'app'] })).toEqual(['1']);
-    expect(ids({ createdon: '2026-02' })).toEqual(['2']);
+    expect(ids({ any: '2026-02' })).toEqual(['2']);
+    expect(ids({ createdon: { op: 'gt', date: '2026-01-05' } })).toEqual(['2']);
+    expect(ids({ createdon: { op: 'le', date: '2026-01-05' } })).toEqual(['1']);
+    expect(ids({ createdon: { op: 'on' } })).toEqual(['1', '2']); // nothing chosen yet
+    expect(ids({ modifiedon: { op: 'ge', date: '2026-01-01' } })).toEqual([]); // no such date on these records
     expect(ids({ name: 'name', parents: ['', 'renew'] })).toEqual([]);
     expect(ids({})).toEqual(['1', '2']);
   });

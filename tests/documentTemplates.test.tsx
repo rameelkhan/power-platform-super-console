@@ -164,6 +164,36 @@ describe('managing templates', () => {
 
 describe('Document Template Manager screen', () => {
   afterEach(() => useAppStore.setState({ environments: [], activeEnvId: null }));
+  it('offers Edit before Download, also on the name, and Upload New', async () => {
+    const t = template(); const a = org(DEV, { new_case: 10050 }, [rowOf(t, docx())]);
+    setTransport({ send: (url, req) => a.t.send(url, req), abort: async () => undefined });
+    useAppStore.setState({ environments: [a.env], activeEnvId: a.env.id });
+    render(<DocumentTemplateManager />);
+    const edit = await screen.findByRole('button', { name: 'Edit Letter' });
+    expect(edit.nextElementSibling).toBe(screen.getByRole('button', { name: 'Download Letter' }));
+    expect(screen.getByRole('button', { name: 'Upload New' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Upload New' }));
+    const upload = await screen.findByRole('button', { name: 'Upload' });
+    expect(upload).toBeDisabled();
+    const file = new File([docx() as BlobPart], 'Offer.docx'); file.arrayBuffer ??= async () => docx().slice().buffer as ArrayBuffer;
+    fireEvent.drop(screen.getByText('Drop a template here, or click to choose it'), { dataTransfer: { types: ['Files'], files: [file] } });
+    expect(await screen.findByText('Offer.docx')).toBeInTheDocument();
+    fireEvent.drop(screen.getByText('Offer.docx'), { dataTransfer: { types: ['Files'], files: [new File(['x'], 'photo.png')] } });
+    expect(screen.getByText('Offer.docx')).toBeInTheDocument(); // a wrong file does not replace the chosen one
+    expect([(screen.getByLabelText('Name') as HTMLInputElement).value, upload.hasAttribute('disabled')]).toEqual(['Offer', false]);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Letter' }));
+    expect(await screen.findByRole('dialog', { name: 'Edit Letter' })).toBeInTheDocument();
+    const area = screen.getByText('Drop the new .docx file here, or click to choose it');
+    fireEvent.drop(area, { dataTransfer: { types: ['Files'], files: [new File(['x'], 'Sheet.xlsx')] } });
+    expect(screen.queryByText('Sheet.xlsx')).toBeNull(); // a Word template stays a Word template
+    fireEvent.drop(area, { dataTransfer: { types: ['Files'], files: [file] } });
+    expect(screen.getByText('Offer.docx')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep the current file' }));
+    expect(screen.queryByText('Offer.docx')).toBeNull();
+    expect(fireEvent.drop(document.body, { dataTransfer: { types: ['Files'], files: [file] } })).toBe(false); // the browser does not open it
+    expect(a.t.calls.filter((r) => r.method !== 'GET')).toEqual([]);
+  });
   it('copies the selected template to another environment after confirmation', async () => {
     const t = template(); const a = org(DEV, { new_case: 10050 }, [rowOf(t, docx())]); const b = org(UAT, { new_case: 11234 });
     setTransport({ send: (url, req) => (url === DEV ? a : b).t.send(url, req), abort: async () => undefined });

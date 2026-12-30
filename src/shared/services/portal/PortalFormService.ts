@@ -162,7 +162,7 @@ export const PortalFormService = {
   async describe(client: DataverseClient, model: EditorModel, kind: FormKind): Promise<FormDescription> {
     const spec = FORM_SPECS[kind];
     if (model === 'enhanced') return { spec, fields: spec.fields, links: spec.links };
-    const have = new Set((await MetadataService.getAttributes(client, tableOf(model, kind))).map((a) => a.LogicalName));
+    const have = await MetadataService.attributeNames(client, tableOf(model, kind));
     return { spec, fields: spec.fields.filter((f) => have.has(colOf(model, f))), links: spec.links };
   },
 
@@ -178,7 +178,7 @@ export const PortalFormService = {
     }
     const table = tableOf(model, kind);
     const set = await MetadataService.entitySetName(client, table);
-    const have = new Set((await MetadataService.getAttributes(client, table)).map((a) => a.LogicalName));
+    const have = await MetadataService.attributeNames(client, table);
     const nc = nameCol(model, kind);
     const cols = [`${table}id`, nc, ...(have.has('modifiedon') ? ['modifiedon'] : []), ...spec.fields.filter((f) => f.kind !== 'lookup' && f.key !== spec.nameKey && have.has(colOf(model, f))).map((f) => colOf(model, f))];
     const filters = [
@@ -288,7 +288,7 @@ export const PortalFormService = {
     const p = prefixOf(model);
     const table = prefixed(p, target);
     const set = await MetadataService.entitySetName(client, table);
-    const have = new Set((await MetadataService.getAttributes(client, table)).map((a) => a.LogicalName));
+    const have = await MetadataService.attributeNames(client, table);
     const nc = target === 'entitypermission' ? prefixed(p, 'entityname') : prefixed(p, 'name');
     const conds = [
       ...(websiteId && have.has(prefixed(p, 'websiteid')) ? [`_${prefixed(p, 'websiteid')}_value eq ${normalizeGuid(websiteId)}`] : []),

@@ -10,8 +10,10 @@ import {
 } from '../../../shared/services/plugins/PluginRegistrationService';
 import { downloadBlob } from '../../../shared/utils/browser';
 import { Button, Checkbox, Field, Input, Select, Textarea } from '../../components/ui/primitives';
+import { EntityPicker } from '../../components/TablePicker';
 import { Notice, SearchInput } from '../../components/common';
 import { Dialog } from '../../components/Dialog';
+import { FileDrop } from '../../components/FileDrop';
 import { errorText, useAction, useAsync } from '../../hooks/useEnv';
 
 const Problems = ({ list, tone = 'danger' }: { list: string[]; tone?: 'danger' | 'warning' }) => (list.length ? <Notice tone={tone}>{list.map((p, i) => <div key={i}>{p}</div>)}</Notice> : null);
@@ -31,7 +33,7 @@ export function SolutionSelect({ value, onChange, solutions }: { value: string; 
 export function AssemblyDialog({ client, current, types, solutions, onClose, onDone }: {
   client: DataverseClient; current?: PluginAssembly; types: PluginType[]; solutions: MoverSolution[]; onClose: () => void; onDone: (id: string, failed: string[]) => void;
 }) {
-  const [file, setFile] = React.useState<{ bytes: Uint8Array; info: AssemblyInfo } | null>(null);
+  const [file, setFile] = React.useState<{ name: string; bytes: Uint8Array; info: AssemblyInfo } | null>(null);
   const [problem, setProblem] = React.useState('');
   const [chosen, setChosen] = React.useState<Set<string>>(new Set());
   const [solution, setSolution] = React.useState('');
@@ -39,13 +41,12 @@ export function AssemblyDialog({ client, current, types, solutions, onClose, onD
   const plan = current && file ? planUpdate(current, types, file.info) : null;
   const offered: AssemblyClass[] = plan ? plan.added : file?.info.classes ?? [];
 
-  const pick = async (f: File | undefined) => {
+  const pick = async (f: File) => {
     setFile(null); setProblem('');
-    if (!f) return;
     try {
       const bytes = new Uint8Array(await f.arrayBuffer());
       const info = await readAssembly(bytes);
-      setFile({ bytes, info });
+      setFile({ name: f.name, bytes, info });
       setChosen(new Set(info.classes.filter((c) => c.kind !== 'possible').map((c) => c.typeName)));
     } catch (e) { setProblem(errorText(e)); }
   };
@@ -70,7 +71,8 @@ export function AssemblyDialog({ client, current, types, solutions, onClose, onD
       footer={<><Button variant="outline" disabled={save.busy} onClick={onClose}>Cancel</Button><Button disabled={save.busy || !file || !!plan?.problems.length} onClick={() => void save.run()}>{save.busy ? 'Working…' : current ? 'Update assembly' : 'Register'}</Button></>}
     >
       <div className="space-y-3 text-[13px]">
-        <Field label="Plug-in assembly (.dll)"><Input type="file" accept=".dll" aria-label="Assembly file" onChange={(e) => void pick(e.target.files?.[0])} /></Field>
+        <FileDrop tone={current ? 'primary' : 'success'} label="Assembly file" accept={['.dll']} title={current ? 'Drop the new plug-in assembly here, or click to choose it' : 'Drop a plug-in assembly here, or click to choose it'} hint={current ? 'The .dll that replaces the registered one' : 'Plug-in assembly (.dll)'}
+          fileName={file?.name} fileHint="Click to choose another file" disabled={save.busy} onFile={(f) => void pick(f)} />
         {problem && <Notice tone="danger">{problem}</Notice>}
         {file && (
           <>
@@ -151,8 +153,7 @@ export function StepDialog({ client, type, step, copy, solutions, onClose, onDon
           <datalist id="ppsc-messages">{messages.data?.map((m) => <option key={m.id} value={m.name} />)}</datalist>
         </Field>
         <Field label="Table" hint={editing ? undefined : tables.loading ? 'Reading tables…' : 'Empty: every table the message supports.'}>
-          <Input value={d.table} disabled={editing || !d.messageId} list="ppsc-tables" onChange={(e) => setTable(e.target.value)} placeholder="Logical name" aria-label="Table" />
-          <datalist id="ppsc-tables">{tables.data?.map((t) => <option key={t.filterId} value={t.table} />)}</datalist>
+          <EntityPicker value={d.table} disabled={editing || !d.messageId || tables.loading} onChange={setTable} placeholder={d.messageId || editing ? 'Every table' : 'Choose a message first'} tables={(tables.data ?? []).map((t) => ({ logicalName: t.table }))} />
         </Field>
         <Field label="Stage">
           <Select value={d.stage} onChange={(e) => change({ stage: Number(e.target.value) })} aria-label="Stage">

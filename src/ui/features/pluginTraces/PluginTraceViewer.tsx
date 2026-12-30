@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { DatePicker } from '../../components/DatePicker';
+import { DateConditionFilter } from '../../components/DateConditionFilter';
 import { Bug, Download, Loader2, RefreshCw } from 'lucide-react';
 import type { FeatureProps } from '../types';
 import { useAppStore } from '../../state/appStore';
@@ -9,10 +9,12 @@ import { orderKeys } from '../../../shared/utils/csv';
 import { ExportService } from '../../../shared/services/ExportService';
 import { formatDuration } from '../../../shared/utils/format';
 import { Badge, Button, Checkbox, Field, Input, Select } from '../../components/ui/primitives';
+import { EntityPicker } from '../../components/TablePicker';
 import { CopyButton, EmptyState, ErrorState, FilterPanel, GuidText, KeyValueGrid, LoadingState, Notice, PanelHeader } from '../../components/common';
 import { DataTable } from '../../components/DataTable';
 import { useConfirm } from '../../components/Dialog';
 import { useActiveEnv } from '../../hooks/useEnv';
+import { ANY_DATE, dateProblem, dateRange, type DateCondition } from '../../../shared/utils/dateCondition';
 import { cn } from '../../lib/cn';
 
 function TraceDetails({ t }: { t: PluginTrace }) {
@@ -60,6 +62,7 @@ export default function PluginTraceViewer({ compact }: FeatureProps) {
   const [pendingLevel, setPendingLevel] = React.useState<TraceLevel | null>(null);
   const [savingLevel, setSavingLevel] = React.useState(false);
   const [filter, setFilter] = React.useState<TraceFilter>({});
+  const [when, setWhen] = React.useState<DateCondition>(ANY_DATE);
   const [applied, setApplied] = React.useState<TraceFilter>({});
   const [traces, setTraces] = React.useState<PluginTrace[]>([]);
   const [next, setNext] = React.useState<string | undefined>();
@@ -169,16 +172,15 @@ export default function PluginTraceViewer({ compact }: FeatureProps) {
       {setting.data?.level === 0 && <Notice tone="warning" className="mx-4 mt-2">Plug-in trace logging is <b>Off</b> for this organization, so no new traces are collected. Choose <b>Exception</b> or <b>All</b> above.</Notice>}
       {setting.data?.level === 2 && <Notice tone="info" className="mx-4 mt-2">Trace logging is set to <b>All</b>. Switch it back to <b>Exception</b> when you finish debugging.</Notice>}
       {dialog}
-      <FilterPanel onReset={() => { setFilter({}); setApplied({}); }} className={compact ? 'px-2' : undefined}>
+      <FilterPanel onReset={() => { setFilter({}); setWhen(ANY_DATE); setApplied({}); }} className={compact ? 'px-2' : undefined}>
         <Field label="Plugin type" className="w-56"><Input value={filter.typeName ?? ''} onChange={(e) => set({ typeName: e.target.value || undefined })} placeholder="contains…" /></Field>
         {!compact && <Field label="Message" className="w-28"><Input value={filter.messageName ?? ''} onChange={(e) => set({ messageName: e.target.value || undefined })} placeholder="Update" /></Field>}
-        {!compact && <Field label="Entity" className="w-32"><Input value={filter.entity ?? ''} onChange={(e) => set({ entity: e.target.value || undefined })} placeholder="account" /></Field>}
+        {!compact && <Field label="Table" className="w-52"><EntityPicker value={filter.entity ?? ''} onChange={(v) => set({ entity: v || undefined })} placeholder="All tables" /></Field>}
         {!compact && <Field label="Correlation ID" className="w-72"><Input value={filter.correlationId ?? ''} onChange={(e) => set({ correlationId: e.target.value || undefined })} className="font-mono" /></Field>}
         {!compact && <Field label="Exception contains" className="w-48"><Input value={filter.exceptionText ?? ''} onChange={(e) => set({ exceptionText: e.target.value || undefined })} /></Field>}
-        {!compact && <Field label="From" className="w-44"><DatePicker withTime value={filter.from ?? ''} onChange={(v) => set({ from: v || undefined })} ariaLabel="From" className="w-full" /></Field>}
-        {!compact && <Field label="To" className="w-44"><DatePicker withTime value={filter.to ?? ''} onChange={(v) => set({ to: v || undefined })} ariaLabel="To" className="w-full" /></Field>}
+        {!compact && <Field label="Created on"><DateConditionFilter withTime value={when} onChange={setWhen} label="Created on" /></Field>}
         <div className="pb-1.5"><Checkbox checked={!!filter.onlyExceptions} onChange={(v) => set({ onlyExceptions: v || undefined })} label="Exceptions only" /></div>
-        <Button size="sm" onClick={() => setApplied({ ...filter })}>Apply</Button>
+        <Button size="sm" disabled={!!dateProblem(when)} onClick={() => { const r = dateRange(when); setApplied({ ...filter, from: r.from?.toISOString(), before: r.before?.toISOString() }); }}>Apply</Button>
       </FilterPanel>
       {error ? (
         <ErrorState error={error} onRetry={() => void load(false)} />

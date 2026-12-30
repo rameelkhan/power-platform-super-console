@@ -11,7 +11,7 @@ import { isGuid, newId } from '../../../shared/utils/guid';
 import { recordUrl } from '../../../shared/utils/url';
 import { Badge, Button, Card, Checkbox, Input, Select } from '../../components/ui/primitives';
 import { EmptyState, Notice, PanelHeader } from '../../components/common';
-import { EntityPicker } from '../../components/EnvironmentWidgets';
+import { EntityPicker } from '../../components/TablePicker';
 import { JsonEditor } from '../../components/editors';
 
 const EXAMPLE = `{
@@ -106,7 +106,7 @@ export default function JsonRecordWriter({ params, compact }: FeatureProps) {
       <div className="space-y-3">
         <Card className="space-y-2 p-3">
           <div className="text-xs font-medium text-muted-foreground">Table</div>
-          <EntityPicker value={table} onChange={(v) => { setTable(v); setMeta(null); setPlan(null); }} placeholder="Table (logical name)…" />
+          <EntityPicker value={table} onChange={(v) => { setTable(v); setMeta(null); setPlan(null); }} placeholder="Choose a table…" />
           <div className="flex flex-wrap items-center gap-2 rounded-md border border-border p-2">
             <Button size="sm" variant="outline" disabled={!table.trim() || !!busy} onClick={() => void generateSample()}>{busy.startsWith('Generating') ? <Loader2 className="animate-spin" /> : <Dices />} Generate sample body</Button>
             <label className="flex items-center gap-1 text-xs text-muted-foreground">Records <Input type="number" min={1} max={25} value={sampleCount} onChange={(e) => setSampleCount(Math.max(1, Math.min(25, Number(e.target.value) || 1)))} className="h-7 w-16" aria-label="Number of sample records" /></label>

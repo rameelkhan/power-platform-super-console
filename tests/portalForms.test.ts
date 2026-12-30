@@ -41,7 +41,7 @@ beforeEach(() => {
     { ReferencingAttribute: 'powerpagesiteid', ReferencedEntity: 'powerpagesite', ReferencingEntityNavigationPropertyName: 'powerpagesiteid' },
   ] as any);
   const all = ['entityname', 'entitylogicalname', 'scope', 'create', 'read', 'write', 'delete', 'append', 'appendto', 'contactrelationship', 'accountrelationship', 'parentrelationship', 'parententitypermission', 'websiteid', 'name', 'pageid', 'description', 'authenticatedusersrole', 'anonymoususersrole', 'isroot'];
-  vi.spyOn(MetadataService, 'getAttributes').mockResolvedValue([...all.map((a) => ({ LogicalName: `mspp_${a}` })), { LogicalName: 'modifiedon' }] as any);
+  vi.spyOn(MetadataService, 'attributeNames').mockResolvedValue(new Set([...all.map((a) => `mspp_${a}`), 'modifiedon']));
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -58,7 +58,7 @@ describe('parent page lists only root pages', () => {
       { powerpagecomponentid: 'p1', name: 'Home', content: JSON.stringify({ isroot: true }) },
       { powerpagecomponentid: 'p2', name: 'Home (ar)', content: JSON.stringify({ isroot: false, masterwebpageid: 'p1' }) },
     ] });
-    vi.spyOn(MetadataService, 'getAttributes');
+    vi.spyOn(MetadataService, 'attributeNames');
     expect((await PortalFormService.options(client, 'enhanced', 'webpage', SITE)).map((o) => o.name)).toEqual(['Home']);
   });
   it('tables: the page lookup filters isroot eq true', async () => {
@@ -156,7 +156,7 @@ describe('standard / classic tables: create and update', () => {
 
   it('classic uses the adx_ names', async () => {
     const { client, calls } = fake();
-    vi.spyOn(MetadataService, 'getAttributes').mockResolvedValue([{ LogicalName: 'adx_name' }, { LogicalName: 'adx_authenticatedusersrole' }, { LogicalName: 'adx_anonymoususersrole' }, { LogicalName: 'adx_description' }, { LogicalName: 'adx_websiteid' }] as any);
+    vi.spyOn(MetadataService, 'attributeNames').mockResolvedValue(new Set(['adx_name', 'adx_authenticatedusersrole', 'adx_anonymoususersrole', 'adx_description', 'adx_websiteid']));
     vi.spyOn(MetadataService, 'getManyToOne').mockResolvedValue([{ ReferencingAttribute: 'adx_websiteid', ReferencedEntity: 'adx_website', ReferencingEntityNavigationPropertyName: 'adx_websiteid' }] as any);
     await PortalFormService.save(client, 'adx', 'webrole', SITE, { values: { name: 'Members', authenticatedusersrole: 'true', anonymoususersrole: 'false', description: '' }, links: { permissions: [] } });
     expect(calls.find((c) => c.method === 'POST')!.body).toMatchObject({ adx_name: 'Members', adx_authenticatedusersrole: true, adx_anonymoususersrole: false });

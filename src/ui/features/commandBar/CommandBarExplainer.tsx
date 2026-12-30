@@ -10,7 +10,7 @@ import { RequestTimeoutError } from '../../../shared/dataverse/errors';
 import { matchesQuery } from '../../../shared/utils/search';
 import { Badge, Button, Select, Tabs, tabPanel } from '../../components/ui/primitives';
 import { CopyButton, EmptyState, ErrorState, LoadingState, Notice, PanelHeader, SearchInput } from '../../components/common';
-import { EntityPicker } from '../../components/EnvironmentWidgets';
+import { EntityPicker } from '../../components/TablePicker';
 import { cn } from '../../lib/cn';
 
 type Filter = 'all' | 'missing' | 'shown';
@@ -174,7 +174,7 @@ export default function CommandBarExplainer({ params, compact, openTool }: Featu
       {!compact && <PanelHeader icon={<PanelTop className="size-5" />} title="Command Bar Inspector" subtitle="Which buttons show, and the rules that hide the others." />}
       <div className="space-y-2 border-b border-border px-3 pt-3">
         <div className="flex max-w-3xl gap-2">
-          <div className="min-w-0 flex-1"><EntityPicker value={table} onChange={setTable} placeholder="Table" /></div>
+          <div className="min-w-0 flex-1"><EntityPicker value={table} onChange={setTable} placeholder="Choose a table…" /></div>
           <Select aria-label="Command bar" className="w-32 shrink-0" value={at} onChange={(e) => setAt(e.target.value as BarLocation)}><option value="Form">Form</option><option value="HomepageGrid">Main list</option><option value="SubGrid">Sub-grid</option></Select>
           <Button size="iconSm" variant="ghost" title="Check again" aria-label="Check again" disabled={!valid} onClick={again}><RefreshCw /></Button>
         </div>

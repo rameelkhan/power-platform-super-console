@@ -26,7 +26,7 @@
 - Form labels are edited in `systemform.formxml`. Forms in a managed solution create an unmanaged layer.
 - Tab, section and field labels of all languages come from Dataverse's `ExportTranslation`, which works on an unmanaged solution that contains the table or the form. PPSC uses the smallest such solution and the Default Solution only as a last resort, because a large export can take minutes. Saving imports that same file with your changes (`ImportTranslation`), so a label of that solution that someone else changes during those minutes can be set back.
 - Labels that are not in the export are read and saved by switching `usersettings.uilanguageid` of the signed-in user for about two seconds per language and setting it back; an app opened or reloaded in that moment shows the other language. The switch is not available during impersonation, in read-only mode, or without the right to change your own user settings. Base-language names and cleared labels are always saved this way.
-- Auto-translate is machine translation: always review the results before saving. The on-device engine needs Chrome 138 or later on desktop; each language model downloads once on first use, and some language pairs may not be supported. The MyMemory fallback sends label text to a third party and allows about 5,000 characters a day without an account, with a 500-byte limit per label.
+- Auto-translate is machine translation: always review the results before saving. The on-device engine needs Chrome 138 or later on desktop; each language model downloads once on first use, and some language pairs may not be supported. The MyMemory fallback sends label text to a third party and allows about 5,000 characters a day without an account, with a 500-byte limit per label. This applies to Translation Manager and Option Set Explorer alike.
 
 - Saving form labels now bases the edit on the unpublished working copy, writes the form display name through `SetLocLabels`, and re-reads the published form to confirm each label. A label that is saved but not confirmed is listed as such. Open apps still cache form definitions in the browser, so use Clear Cookies & Cache after publishing.
 
@@ -195,6 +195,20 @@ Polymorphic lookups: creating a lookup or adding a table needs an unmanaged solu
 - *From URL* reads public `https://` files up to 1 MB. Files behind a sign-in cannot be read; download them and use *Upload SVG*.
 - A new icon always needs an unmanaged solution, because its name uses the solution's publisher prefix.
 - An icon set for a table inside an app's site map takes precedence over the table icon.
+
+## Option Set Explorer: editing options
+- Changing a value replaces the option: records are updated one by one (their *Modified on* and *Modified by* change) and this cannot be undone. Records the current user cannot see keep the old number and lose its label, so use an account that can read and write all of them. Views, business rules, flows, workflows, scripts, option dependencies and the default value of a column keep the old number.
+- Values can move up, down or be exchanged between options in one save. Records the current user cannot see, and views, rules, flows and scripts that keep such a number, then mean the other option. The value of an option that is removed can only be used again in a later save.
+- Dataverse can refuse status reason changes, for example because of status transitions. The old option is then kept.
+- Yes/No and Status columns cannot get or lose options, and Dataverse can refuse to remove some options of its own tables.
+- The check before a removal counts records, up to 5,000 per column, and only those the current (or impersonated) user can read. Views, business rules, flows, workflows and scripts are not checked.
+- Status labels cannot be added to a chosen solution; Dataverse's action for them has no solution setting.
+- Clearing a colour depends on Dataverse; PPSC reports it when the old colour stays.
+- Publishing includes other unpublished changes of the same choice or table.
+
+## Date conditions
+- Ranges use the clock and time zone of the computer, and weeks start on Monday, whatever Dataverse is set to. Site Transfer sends whole days when it fetches, and Dataverse places them in the time zone of the user's settings; if that differs from the computer, records close to midnight can fall on the other day.
+- FetchXML Builder and Data Migrator have their own condition lists, where dates are typed.
 
 ## File & Image Size Manager
 - Limits set by Dataverse: file columns 10 GB, image columns 30 MB. Forms and apps handle files up to 128 MB, whatever the column allows; larger files must be sent in parts through the API.

@@ -12,7 +12,7 @@ import { componentLinks, environmentLinks, type ComponentLink, type LinkContext 
 import { downloadText, timestampForFile } from '../../../shared/utils/browser';
 import { Badge, Button, Card, Select } from '../../components/ui/primitives';
 import { EmptyState, ErrorState, LogicalNameBadge, Notice, PanelHeader, SearchInput, NameChips, StateBadge } from '../../components/common';
-import { EntityPicker } from '../../components/EnvironmentWidgets';
+import { EntityPicker } from '../../components/TablePicker';
 import { cn } from '../../lib/cn';
 import { componentRows, OpenToolContext, AllComponentsView, FieldDependenciesView, GraphView, JsonView, KindChip, LinkButtons, ToneChip, refFromNode } from './AutomationViews';
 
@@ -268,7 +268,7 @@ export default function TableAutomationExplorer({ params, compact, openTool }: F
     <OpenToolContext.Provider value={openTool}>
     <div className="flex min-h-0 flex-1 flex-col">
       <div className={cn('flex flex-wrap items-center gap-2 border-b border-border', compact ? 'p-2' : 'px-4 py-2')}>
-        <div className="w-64"><EntityPicker value={entity} onChange={setEntity} placeholder="Table (logical name)…" /></div>
+        <div className="w-64"><EntityPicker value={entity} onChange={setEntity} placeholder="Choose a table…" /></div>
         <Button onClick={() => void explore()} disabled={!entity || !!busy}>{busy ? <Loader2 className="animate-spin" /> : <Play />} Explore</Button>
         {busy && <span className="text-xs text-muted-foreground">{busy}</span>}
         {d && <span className="ml-auto text-xs text-muted-foreground">{d.entityDisplay} · <code className="font-mono">{d.entity}</code> · id <code className="font-mono">{d.primaryId}</code> · name <code className="font-mono">{d.primaryName}</code></span>}

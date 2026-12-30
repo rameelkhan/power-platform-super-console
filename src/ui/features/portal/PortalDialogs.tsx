@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Languages, Loader2, Upload } from 'lucide-react';
+import { Languages, Loader2 } from 'lucide-react';
 import type { DataverseClient } from '../../../shared/dataverse/DataverseClient';
 import type { EditorModel, PortalComponentDef, PortalModel, PortalRecord } from '../../../shared/services/portal/PortalService';
 import {
@@ -10,6 +10,7 @@ import { ENGINES, ENGINE_LABELS, chromeTranslatorSupported, lcidToBcp47, type En
 import { Button, Checkbox, Field, Input, Select, Textarea } from '../../components/ui/primitives';
 import { Notice, LoadingState } from '../../components/common';
 import { Dialog } from '../../components/Dialog';
+import { FileDrop } from '../../components/FileDrop';
 import { prefixed } from '../../../shared/services/portal/PortalService';
 import { MetadataService } from '../../../shared/services/MetadataService';
 
@@ -59,8 +60,7 @@ export function CreateDialog({ open, onOpenChange, client, model, comp, websiteI
     return () => { live = false; };
   }, [open, client, model, comp, websiteId]);
 
-  const pick = async (f: File | undefined) => {
-    if (!f) return;
+  const pick = async (f: File) => {
     const u = await readUploadFile(f);
     setFile(u);
     setValues((v) => {
@@ -100,12 +100,8 @@ export function CreateDialog({ open, onOpenChange, client, model, comp, websiteI
       {!spec && !error ? <LoadingState label="Reading table definition…" /> : (
         <div className="space-y-3">
           {isFile && (
-            <Field label="File" hint="Any file type can be uploaded. Only .css, .js and .txt files are shown in the editor.">
-              <div className="flex items-center gap-2">
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-1.5 text-[13px] hover:bg-secondary"><Upload className="size-4" /> Choose file…<input type="file" className="sr-only" onChange={(e) => void pick(e.target.files?.[0])} /></label>
-                {file && <span className="text-xs text-muted-foreground">{file.name} · {(file.size / 1024).toFixed(1)} KB</span>}
-              </div>
-            </Field>
+            <FileDrop tone="success" label="File" title="Drop a file here, or click to choose it" hint="Any file type can be uploaded. Only .css, .js and .txt files are shown in the editor."
+              fileName={file?.name} fileHint={file ? `${(file.size / 1024).toFixed(1)} KB · click to choose another file` : undefined} disabled={busy} onFile={(f) => void pick(f)} />
           )}
           {spec?.fields.map((f) => (
             <Field key={f.actualCol} label={`${f.label}${f.required ? ' *' : ''}`} hint={f.hint}>

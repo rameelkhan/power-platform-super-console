@@ -9,7 +9,7 @@ import { isGuid, normalizeGuid } from '../../../shared/utils/guid';
 import { describeError } from '../../../shared/dataverse/errors';
 import { Button, Card, Checkbox, Field, Input } from '../../components/ui/primitives';
 import { EmptyState, Notice, PanelHeader } from '../../components/common';
-import { EntityPicker } from '../../components/EnvironmentWidgets';
+import { EntityPicker } from '../../components/TablePicker';
 import { cn } from '../../lib/cn';
 
 export default function OpenRecord({ compact, params }: FeatureProps) {
@@ -52,7 +52,7 @@ export default function OpenRecord({ compact, params }: FeatureProps) {
 
   const form = (
     <Card className={cn('space-y-3 p-3', !compact && 'max-w-2xl')}>
-      <Field label="Table logical name">
+      <Field label="Table">
         <EntityPicker value={entity} onChange={setEntity} autoFocus />
       </Field>
       <Field label="Record GUID" error={id && !guidOk ? 'Invalid GUID format' : undefined}>

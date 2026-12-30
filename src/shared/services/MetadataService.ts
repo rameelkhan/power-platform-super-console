@@ -62,6 +62,14 @@ export const MetadataService = {
     return (await MetadataService.listEntities(client)).find((e) => e.ObjectTypeCode === otc);
   },
 
+  /** Only the names of a table's columns: one small request, where `getAttributes` sends five. */
+  attributeNames(client: DataverseClient, logicalName: string): Promise<Set<string>> {
+    return cached(`${client.env.id}|attrnames|${logicalName}`, async () => {
+      const r = await client.get<ODataCollection<{ LogicalName: string }>>(`EntityDefinitions(LogicalName=${odataString(logicalName)})/Attributes?$select=LogicalName`);
+      return new Set(r.value.map((a) => a.LogicalName));
+    });
+  },
+
   getAttributes(client: DataverseClient, logicalName: string): Promise<AttributeMetadata[]> {
     return cached(`${client.env.id}|attrs|${logicalName}`, async () => {
       const base = `EntityDefinitions(LogicalName=${odataString(logicalName)})/Attributes`;

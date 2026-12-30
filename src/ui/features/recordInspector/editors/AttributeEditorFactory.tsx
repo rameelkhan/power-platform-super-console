@@ -6,6 +6,7 @@ import type { EditorAttribute, EditorValue, FileValue, LookupValue } from '../..
 import { LookupResolverService, type LookupCandidate } from '../../../../shared/services/recordEditor/LookupResolverService';
 import { bytesToBase64 } from '../../../../shared/utils/encoding';
 import { Badge, Button, Checkbox, Input, Select, Switch, Textarea } from '../../../components/ui/primitives';
+import { EntityPicker } from '../../../components/TablePicker';
 import { cn } from '../../../lib/cn';
 
 export interface EditorProps {
@@ -264,9 +265,7 @@ export function LookupAttributeEditor({ attr, value, onChange, client, invalid }
         <div className="absolute z-30 mt-1 w-full min-w-[360px] rounded-md border border-border bg-panel p-2 shadow-xl">
           <div className="flex gap-1.5">
             {targets.length > 1 && (
-              <Select value={target} onChange={(e) => { setTarget(e.target.value); setResults([]); }} className="w-36" aria-label="Target table">
-                {targets.map((t) => <option key={t} value={t}>{t}</option>)}
-              </Select>
+              <EntityPicker label="Target table" value={target} onChange={(t) => { setTarget(t); setResults([]); }} className="w-44 shrink-0" clearable={false} tables={targets.map((t) => ({ logicalName: t }))} />
             )}
             <Input value={term} onChange={(e) => setTerm(e.target.value)} placeholder={`Search ${target} by name or GUID`} autoFocus />
           </div>

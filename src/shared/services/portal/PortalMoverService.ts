@@ -1,3 +1,4 @@
+import { ANY_DATE, dateRange, inRange, localDay, type DateCondition } from '../../utils/dateCondition';
 import type { DataverseClient } from '../../dataverse/DataverseClient';
 import { DataverseError } from '../../dataverse/errors';
 import { normalizeGuid } from '../../utils/guid';
@@ -120,15 +121,18 @@ const PARENT_LABEL: Record<string, string> = { entityform: 'Basic form', webform
 /** Column titles for the parents of a table: advanced form metadata has a step and a form. */
 export const parentLabels = (def: MoverTableDef): string[] => (def.via ?? []).map((v) => PARENT_LABEL[v.table] ?? v.table);
 
-export interface RecordFilter { any?: string; name?: string; parents?: string[]; createdon?: string; modifiedon?: string }
+export interface RecordFilter { any?: string; name?: string; parents?: string[]; createdon?: DateCondition; modifiedon?: DateCondition }
 
-/** Text filter over the columns as shown: `any` looks in every column, the others in their own; all given filters must match. Pure. */
-export function filterRecords(rows: FetchedRecord[], f: RecordFilter): FetchedRecord[] {
+/** The day of a record date as shown: the local day. */
+export const recordDay = (v?: string) => (v && !Number.isNaN(Date.parse(v)) ? localDay(new Date(v)) : '');
+
+/** Filters over the columns as shown: `any` looks in every column, the others in their own; all given filters must match. Pure. */
+export function filterRecords(rows: FetchedRecord[], f: RecordFilter, now = new Date()): FetchedRecord[] {
   const has = (value: string | undefined, want: string | undefined) => !want?.trim() || (value ?? '').toLowerCase().includes(want.trim().toLowerCase());
-  const day = (v?: string) => v?.slice(0, 10) ?? '';
-  return rows.filter((r) => has(r.name, f.name) && has(day(r.createdon), f.createdon) && has(day(r.modifiedon), f.modifiedon)
+  const created = dateRange(f.createdon ?? ANY_DATE, now), modified = dateRange(f.modifiedon ?? ANY_DATE, now);
+  return rows.filter((r) => has(r.name, f.name) && inRange(r.createdon, created) && inRange(r.modifiedon, modified)
     && (f.parents ?? []).every((want, i) => has(r.parents?.[i], want))
-    && (!f.any?.trim() || [r.name, day(r.createdon), day(r.modifiedon), ...(r.parents ?? [])].some((v) => has(v, f.any))));
+    && (!f.any?.trim() || [r.name, recordDay(r.createdon), recordDay(r.modifiedon), ...(r.parents ?? [])].some((v) => has(v, f.any))));
 }
 
 export interface AvailableTable { def: MoverTableDef; logicalName: string; reason?: string }

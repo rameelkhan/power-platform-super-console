@@ -33,7 +33,7 @@ Status legend
 | 12 | Open List | Implemented | URL builder tests | Pending |
 | 13 | Open Record by ID | Implemented | URL builder + GUID tests | Pending |
 | 14 | **All Attributes → Record Inspector & Editor** | Tested (mocked) | recordEditor.test (41), executionOptions.test (18), components.test | Pending |
-| 15 | Option Set Explorer (copyable choice tables) | Tested (mocked) | metadataServices.test (choice mapping), createRecordAndOrdering.test (HTML/TSV copy) | Pending |
+| 15 | Option Set Explorer (copyable choice tables; edit options of global and local choices) | Tested (mocked) | metadataServices.test (choice mapping), createRecordAndOrdering.test (HTML/TSV copy), choiceEditor.test (add, change, order, remove, languages, usage check, auto-translate) | Pending |
 | 16 | Form Data Filler + PDF/TXT | Tested (mocked) | generators.test, pageFunctions.test (set/clear, FLS) | Pending |
 | 17 | Logical Name Display Mode | Tested (mocked) | pageFunctions.test (toggle + restore) | Pending |
 | SQL | **SQL Query** (with bypass / flow suppression) | Tested (mocked) | sqlQuery.test, sqlQueryUi.test | Pending |
@@ -69,6 +69,8 @@ Status legend
 | A11 | Accessibility of shared controls (Field, Tabs, DataTable, Ctrl+K) | Tested (mocked) | railAndPanel.test | Screen reader pending |
 | SG | Tool sections: Power Pages section, collapse / expand one or all, remembered | Tested (mocked) | powerPagesAndSecurityTools.test, newAdminToolsUi.test | Pending |
 | PF | Popup favourites (star, drag & drop order, never-disabled tiles; alphabetical until customised; All tools always alphabetical) | Tested (mocked) | accessAndFavorites.test | Pending |
+| TP | Table picker (search, CRM tab and recent tables, custom / standard, keyboard) | Tested (mocked); checked in headless Chrome or Edge with sample data | tablePicker.test | Pending |
+| DC | Date conditions (audit, trace logs, Site Transfer) and calendar | Tested (mocked); checked in headless Chrome or Edge with sample data | dateCondition.test | Pending |
 | SF | Sidebar favourites (star, own section on top, tool stays in its section, search covers both) | Tested (mocked) | sidebarFavourites.test | Pending |
 | OR | Alphabetical tool order in console sidebar, home page and Ctrl+K | Tested (mocked) | createRecordAndOrdering.test | Pending |
 | 5. | Global search (Ctrl+K) | Implemented | shortcut matcher test | Pending |
