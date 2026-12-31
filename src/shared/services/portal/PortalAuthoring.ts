@@ -5,7 +5,7 @@ import { normalizeGuid } from '../../utils/guid';
 import { MetadataService } from '../MetadataService';
 import { RecordService } from '../RecordService';
 import { resolveNavigation } from '../CloneService';
-import { PortalService, enhancedComponentType, parseComponentContent, prefixed, type EditorModel, type PortalComponentDef, type PortalModel } from './PortalService';
+import { PortalService, enhancedComponentType, parseComponentContent, prefixed, type EditorModel, type PortalComponentDef, type PortalModel, type PortalRecord } from './PortalService';
 
 /**
  * Creating, cloning, uploading and translating Power Pages content.
@@ -372,20 +372,22 @@ export async function readUploadFile(f: File): Promise<UploadFile> {
 
 export interface WebsiteLanguage { id: string; name: string; lcid?: number; code?: string }
 
-/** Languages enabled on a website (website language → portal language). */
+/** Languages enabled on a website. Classic: website language → portal language. mspp_: the website language has the code itself. */
 export async function websiteLanguages(client: DataverseClient, model: PortalModel, websiteId: string): Promise<WebsiteLanguage[]> {
   const wl = prefixed(model, 'websitelanguage');
-  const pl = prefixed(model, 'portallanguage');
   const wlSet = await MetadataService.entitySetName(client, wl);
-  const plSet = await MetadataService.entitySetName(client, pl);
   const wlAttrs = new Set((await MetadataService.getAttributes(client, wl)).map((a) => a.LogicalName));
-  const plAttrs = new Set((await MetadataService.getAttributes(client, pl)).map((a) => a.LogicalName));
   const link = prefixed(model, 'portallanguageid');
   const name = prefixed(model, 'name');
-  const sel = [`${wl}id`, ...(wlAttrs.has(name) ? [name] : []), `_${link}_value`].join(',');
-  const rows = await client.getAll<Record<string, any>>(`${wlSet}?$select=${sel}&$filter=${encodeURIComponent(`_${prefixed(model, 'websiteid')}_value eq ${normalizeGuid(websiteId)}`)}`, { pageSize: 200, maxRecords: 500 });
   const lcidCol = prefixed(model, 'lcid');
   const codeCol = prefixed(model, 'languagecode');
+  const linked = wlAttrs.has(link);
+  const sel = [`${wl}id`, ...[name, ...(linked ? [] : [lcidCol, codeCol])].filter((c) => wlAttrs.has(c)), ...(linked ? [`_${link}_value`] : [])].join(',');
+  const rows = await client.getAll<Record<string, any>>(`${wlSet}?$select=${sel}&$filter=${encodeURIComponent(`_${prefixed(model, 'websiteid')}_value eq ${normalizeGuid(websiteId)}`)}`, { pageSize: 200, maxRecords: 500 });
+  if (!linked) return rows.map((r) => ({ id: String(r[`${wl}id`]).toLowerCase(), name: String(r[name] ?? r[codeCol] ?? '(language)'), lcid: r[lcidCol] ? Number(r[lcidCol]) : undefined, code: r[codeCol] ?? undefined }));
+  const pl = prefixed(model, 'portallanguage');
+  const plSet = await MetadataService.entitySetName(client, pl);
+  const plAttrs = new Set((await MetadataService.getAttributes(client, pl)).map((a) => a.LogicalName));
   const plSel = [`${pl}id`, ...(plAttrs.has(name) ? [name] : []), ...(plAttrs.has(lcidCol) ? [lcidCol] : []), ...(plAttrs.has(codeCol) ? [codeCol] : [])].join(',');
   const pls = await client.getAll<Record<string, any>>(`${plSet}?$select=${plSel}`, { pageSize: 500, maxRecords: 1000 });
   const byId = new Map(pls.map((p) => [String(p[`${pl}id`]).toLowerCase(), p]));
@@ -393,6 +395,19 @@ export async function websiteLanguages(client: DataverseClient, model: PortalMod
     const p = byId.get(String(r[`_${link}_value`] ?? '').toLowerCase());
     const lcid = p?.[lcidCol] !== undefined ? Number(p[lcidCol]) : undefined;
     return { id: String(r[`${wl}id`]).toLowerCase(), name: String(p?.[name] ?? r[name] ?? p?.[codeCol] ?? '(language)'), lcid, code: p?.[codeCol] };
+  });
+}
+
+/** Name and code, so that two variants of one language can be told apart: "English (en-US)". */
+export const languageLabel = (l: WebsiteLanguage) => (l.code && !l.name.toLowerCase().includes(l.code.toLowerCase()) ? `${l.name} (${l.code})` : l.name);
+
+/** Records with the full label of their language. The names from Dataverse stay when the languages cannot be read. */
+export async function labelLanguages(client: DataverseClient, model: PortalModel, websiteId: string, rows: PortalRecord[]): Promise<PortalRecord[]> {
+  if (!rows.some((r) => r.languageId)) return rows;
+  const known = new Map((await websiteLanguages(client, model, websiteId).catch(() => [])).map((l) => [l.id, l]));
+  return rows.map((r) => {
+    const l = r.languageId ? known.get(r.languageId) : undefined;
+    return l ? { ...r, language: languageLabel(l), languageCode: l.code } : r;
   });
 }
 

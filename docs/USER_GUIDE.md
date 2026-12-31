@@ -1,6 +1,6 @@
 # Power Platform Super Console (PPSC): User Guide
 
-PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.31.1**. PPSC puts the tools you normally reach through several portals, the Web API and scripts in a rail and a side panel next to your form, and in one full workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
+PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.31.2**. PPSC puts the tools you normally reach through several portals, the Web API and scripts in a rail and a side panel next to your form, and in one full workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
 
 > **How to read this guide**
 > Part 1 gets you running in five minutes. Part 2 explains how the screens and safety features work. Part 3 is a tool-by-tool reference. Part 4 covers deployment tools (Site Transfer, Data Migrator) and connection strings. Part 5 is troubleshooting and FAQ.
@@ -846,10 +846,13 @@ If a site exists in several models, components come from the model that offers t
 
 **Components:** web templates, web pages (copy, CSS, JavaScript), web files, content snippets, basic-form, list and advanced-form-step startup scripts, and site settings.
 
+**Languages.** A content snippet or web page has the same name in every language of the site. Each one is a row of its own with a label for its language, for example *English (en-US)* or *Arabic (ar-SA)*. *No language* marks a snippet without a language, *Root page* the page that the language pages belong to. Every language has its own fixed look on all sites: Arabic is always blue, English always green, and every other language has its own colour and style (soft, solid, outlined or both). Grey labels are not languages. The open record shows the same label. This works for `adx_` and `mspp_` sites.
+
 **Everyday actions**
 
 | Action | Where | Notes |
 |---|---|---|
+| Search | Box above the left list | Filters while you type: every record whose name, language or other shown detail contains the text |
 | Open and edit | Click a record in the left list | `Ctrl+S` saves; conflicts are detected and you choose *Overwrite* or keep editing |
 | **New** | Header of the list | Available for web templates, pages, files, snippets and site settings (not for basic-form, list or advanced-form-step startup scripts) |
 | **Clone** | Editor toolbar | Web templates, content snippets and site settings: asks for a new name and keeps everything else |
@@ -1181,7 +1184,7 @@ Yes, with care. Writes ask for confirmation and the heaviest ask for the environ
 It is a managed component, Microsoft-generated code, or marked not customizable. These are locked by design. Make an unmanaged copy under your own prefix if you need to change behaviour.
 
 **Why does the same file or site appear only once in Code Studio?**
-Sites and web files that exist in more than one Power Pages data model are merged by name. The enhanced-model copy is preferred.
+Sites and web files that exist in more than one Power Pages data model are merged by name. The enhanced-model copy is preferred. Snippets and web pages are never merged: they are listed once per language.
 
 **Can Site Transfer move the enhanced (`powerpagecomponent`) model?**
 Not yet. It moves `adx_` and `mspp_` sites. Code Studio can edit all three models' web files.

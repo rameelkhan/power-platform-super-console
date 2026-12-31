@@ -331,6 +331,43 @@ describe('Power Pages Code Studio', () => {
     expect(sent.some((c) => c.url.includes('mspp_powerpagecomponent'))).toBe(false);
   });
 
+  it.each(['adx', 'mspp'])('%s: lists a snippet once per language, labels it and filters while typing', async (m) => {
+    const id = (n: number) => `00000000-0000-0000-0000-0000000000${n}`;
+    const ent = (t: string) => ({ MetadataId: t, LogicalName: `${m}_${t}`, EntitySetName: `${m}_${t}s`, PrimaryIdAttribute: `${m}_${t}id`, PrimaryNameAttribute: `${m}_name`, ObjectTypeCode: 20100, IsCustomEntity: true });
+    const cols = (t: string, ...c: string[]) => { ATTRS[`${m}_${t}`] = attrs(...[`${t}id`, 'name', ...c].map((x) => `${m}_${x}`)); };
+    cols('contentsnippet', 'value', 'type', 'websiteid', 'contentsnippetlanguageid');
+    // Classic: the code is on the portal language. mspp_: it is on the website language, and there is no portal language.
+    if (m === 'adx') { cols('websitelanguage', 'websiteid', 'portallanguageid'); cols('portallanguage', 'lcid', 'languagecode'); } else cols('websitelanguage', 'websiteid', 'lcid', 'languagecode');
+    const lang = (n: number, name: string, code: string) => ({ [`${m}_websitelanguageid`]: id(n), [`${m}_name`]: name, ...(m === 'adx' ? { _adx_portallanguageid_value: id(n + 10) } : { mspp_languagecode: code, mspp_lcid: 1 }) });
+    const snippet = (n: number, name: string, l?: number) => ({ [`${m}_contentsnippetid`]: id(n), [`${m}_name`]: name, [`_${m}_contentsnippetlanguageid_value`]: l ? id(l) : null });
+    await setup([
+      (u) => (/EntityDefinitions\?/.test(u) ? { value: ['website', 'contentsnippet', 'websitelanguage', ...(m === 'adx' ? ['portallanguage'] : [])].map(ent) } : undefined),
+      (u) => (u.includes(`${m}_websites?`) ? { value: [{ [`${m}_websiteid`]: id(10), [`${m}_name`]: 'Portal' }] } : undefined),
+      (u) => (u.includes(`${m}_websitelanguages?`) ? { value: [lang(21, 'English', 'en-US'), lang(22, 'Arabic', 'ar-SA')] } : undefined),
+      (u) => (u.includes('adx_portallanguages?') ? { value: [{ adx_portallanguageid: id(31), adx_name: 'English', adx_languagecode: 'en-US' }, { adx_portallanguageid: id(32), adx_name: 'Arabic', adx_languagecode: 'ar-SA' }] } : undefined),
+      (u) => (u.includes(`${m}_contentsnippets?`) ? { value: [snippet(41, 'Footer/Text', 21), snippet(42, 'Footer/Text', 22), snippet(43, 'Footer/Text'), snippet(44, 'Browser Title', 21)] } : undefined),
+    ]);
+    render(<PortalCodeEditor />);
+    expect(await screen.findAllByText('Footer/Text')).toHaveLength(3);
+    expect(screen.getAllByText('English (en-US)')).toHaveLength(2);
+    expect(screen.getByText('Arabic (ar-SA)')).toBeInTheDocument();
+    expect(screen.getByText('No language')).toBeInTheDocument();
+    expect(screen.getByText('Arabic (ar-SA)').style.getPropertyValue('--lang-hue')).toBe('212'); // blue
+    expect(screen.getAllByText('English (en-US)')[0].style.getPropertyValue('--lang-hue')).toBe('142'); // green
+    expect(screen.queryByRole('button', { name: 'Go' })).toBeNull();
+    const before = sent.length;
+    const box = screen.getByPlaceholderText('Search content snippets');
+    fireEvent.change(box, { target: { value: 'TITLE' } });
+    expect(screen.queryByText('Footer/Text')).toBeNull();
+    expect(screen.getByText('Browser Title')).toBeInTheDocument();
+    expect(screen.getByTestId('components-title')).toHaveTextContent('(1 of 4)');
+    fireEvent.change(box, { target: { value: 'arab' } });
+    expect(screen.getAllByText('Footer/Text')).toHaveLength(1);
+    fireEvent.change(box, { target: { value: 'zzz' } });
+    expect(screen.getByText('Nothing found.')).toBeInTheDocument();
+    expect(sent).toHaveLength(before); // typing asks Dataverse nothing
+  });
+
   it('works against the classic adx_ tables when only they exist', async () => {
     await setup([
       (u) => (/EntityDefinitions\?/.test(u) ? { value: ENTITIES.filter((e) => e.LogicalName.startsWith('adx_')) } : undefined),

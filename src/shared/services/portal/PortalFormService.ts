@@ -170,7 +170,7 @@ export const PortalFormService = {
     const spec = FORM_SPECS[kind];
     if (model === 'enhanced') {
       const f = [`powerpagecomponenttype eq ${await typeOf(client, kind)}`, ...(websiteId ? [`_powerpagesiteid_value eq ${normalizeGuid(websiteId)}`] : []), ...(search.trim() ? [`contains(name,${odataString(search.trim())})`] : [])];
-      const rows = await client.getAll<Record<string, any>>(`${SET}?$select=${ID},name,content,modifiedon&$filter=${encodeURIComponent(f.join(' and '))}&$orderby=name`, { pageSize: 500, maxRecords: 3000 });
+      const rows = await client.getAll<Record<string, any>>(`${SET}?$select=${ID},name,content,modifiedon&$filter=${encodeURIComponent(f.join(' and '))}&$orderby=name`, { pageSize: 500, maxRecords: 20_000 });
       return rows.map((r) => {
         const c = parseComponentContent(r.content);
         return { id: clean(r[ID]), name: r.name ?? '(unnamed)', values: r, modifiedOn: r.modifiedon, model, extra: summary(kind, valuesFromContent(kind, r.name ?? '', c)) };
@@ -185,7 +185,7 @@ export const PortalFormService = {
       ...(websiteId && have.has(prefixed(prefixOf(model), 'websiteid')) ? [`_${prefixed(prefixOf(model), 'websiteid')}_value eq ${normalizeGuid(websiteId)}`] : []),
       ...(search.trim() ? [`contains(${nc},${odataString(search.trim())})`] : []),
     ];
-    const rows = await client.getAll<Record<string, any>>(`${set}?$select=${cols.join(',')}${filters.length ? `&$filter=${encodeURIComponent(filters.join(' and '))}` : ''}&$orderby=${nc}`, { pageSize: 500, maxRecords: 3000 });
+    const rows = await client.getAll<Record<string, any>>(`${set}?$select=${cols.join(',')}${filters.length ? `&$filter=${encodeURIComponent(filters.join(' and '))}` : ''}&$orderby=${nc}`, { pageSize: 500, maxRecords: 20_000 });
     return rows.map((r) => {
       const vals: Record<string, string> = {};
       for (const f of spec.fields) if (f.kind !== 'lookup') vals[f.key] = f.kind === 'bool' ? String(BOOL(r[colOf(model, f)])) : f.kind === 'choice' ? String(r[`${colOf(model, f)}@OData.Community.Display.V1.FormattedValue`] ?? r[colOf(model, f)] ?? '') : String(r[colOf(model, f)] ?? '');

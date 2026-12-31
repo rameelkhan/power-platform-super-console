@@ -9,7 +9,7 @@ import {
 } from '../../../shared/services/portal/PortalService';
 import type { PortalModel } from '../../../shared/services/portal/PortalService';
 import { describeSources, groupSites, mergeComponents, type ComponentEntry, type SiteGroup } from '../../../shared/services/portal/PortalSites';
-import { CLONEABLE, WebFileService, isCreatable, readUploadFile, bytesFromBase64, type WebFileItem, type WebFileStorage } from '../../../shared/services/portal/PortalAuthoring';
+import { CLONEABLE, WebFileService, isCreatable, labelLanguages, readUploadFile, bytesFromBase64, type WebFileItem, type WebFileStorage } from '../../../shared/services/portal/PortalAuthoring';
 import { FilePreview } from './FilePreview';
 import { PortalFormPane } from './PortalFormPane';
 import { PortalFormService } from '../../../shared/services/portal/PortalFormService';
@@ -21,6 +21,7 @@ import { Badge, Button, Checkbox, Input, Select, Tabs } from '../../components/u
 import { Capped, EmptyState, ErrorState, LoadingState, Notice, PanelHeader, SearchInput } from '../../components/common';
 import { CodeEditor } from '../../components/editors';
 import { FileDrop, FileDropZone } from '../../components/FileDrop';
+import { LanguageBadge } from '../../components/LanguageBadge';
 import { cn } from '../../lib/cn';
 
 /** Ask the browser for access to the portal's origin (must run inside the click handler). */
@@ -159,28 +160,39 @@ export default function PortalCodeEditor({ compact }: FeatureProps) {
   }, [groupKey, sitesList]);
 
   /** Records of the current component; web files are read from every data model that holds them. */
-  const fetchRows = React.useCallback(async (q: string): Promise<PortalRecord[]> => {
+  const fetchRows = React.useCallback(async (): Promise<PortalRecord[]> => {
     if (!client || !comp || !entry) return [];
-    if (comp.form) return PortalFormService.list(client, entry.model, comp.form, entry.websiteId || undefined, q);
+    if (comp.form) return PortalFormService.list(client, entry.model, comp.form, entry.websiteId || undefined, '');
     // Each data model lists with its own component definition (the enhanced web file is a different table from mspp_webfile).
     const parts = [{ model: entry.model, websiteId: entry.websiteId, def: comp }, ...(entry.also ? [entry.also] : [])];
-    const lists = await Promise.all(parts.map(async (p) => (await PortalService.list(client, p.model, p.def, p.websiteId || undefined, q)).map((r) => ({ ...r, model: p.model }))));
+    const lists = await Promise.all(parts.map(async (p) => (await PortalService.list(client, p.model, p.def, p.websiteId || undefined, '')).map((r) => ({ ...r, model: p.model }))));
     // The same file often exists in both data models (the standard rows mirror the enhanced ones): list it once, from the
     // first model in priority order, and keep standard rows only when the enhanced model has no file of that name.
+    // Records of one data model are never merged: a snippet or page has the same name in every language.
     const seen = new Set<string>();
     const key = (r: PortalRecord) => (r.extra.find((e) => e.label === 'partialurl')?.value || r.name).trim().toLowerCase();
-    const merged = lists.flat().filter((r) => { const k = key(r); if (seen.has(k)) return false; seen.add(k); return true; });
-    return merged.sort((a, b) => a.name.localeCompare(b.name));
+    let merged: PortalRecord[] = lists.flatMap((rows) => { const fresh = rows.filter((r) => !seen.has(key(r))); rows.forEach((r) => seen.add(key(r))); return fresh; });
+    if (comp.languageCol && entry.websiteId) merged = await labelLanguages(client, entry.model as PortalModel, entry.websiteId, merged);
+    return merged.sort((a, b) => a.name.localeCompare(b.name) || (a.language ?? '').localeCompare(b.language ?? ''));
   }, [client, comp, entry]);
 
-  const loadList = React.useCallback(async () => {
-    if (!client || !comp) return;
+  const listRun = React.useRef(0);
+  const loadList = React.useCallback(async (): Promise<PortalRecord[]> => {
+    if (!client || !comp) return [];
+    const run = ++listRun.current; // an answer for a component that was left meanwhile is ignored
     setListBusy(true); setError(null);
-    try { setList(await fetchRows(search)); } catch (e) { setError(e); } finally { setListBusy(false); }
-  }, [client, comp, fetchRows, search]);
+    try {
+      const rows = await fetchRows();
+      if (run === listRun.current) setList(rows);
+      return rows;
+    } catch (e) { if (run === listRun.current) setError(e); return []; } finally { if (run === listRun.current) setListBusy(false); }
+  }, [client, comp, fetchRows]);
+
+  const keyword = search.trim().toLowerCase();
+  const shown = React.useMemo(() => (!list || !keyword ? list : list.filter((r) => [r.name, r.language ?? '', ...r.extra.map((e) => e.value)].some((v) => v.toLowerCase().includes(keyword)))), [list, keyword]);
 
   React.useEffect(() => {
-    if (comp && (websiteId || !comp.hasWebsite)) void loadList();
+    if (comp && (websiteId || !comp.hasWebsite)) { setList(null); void loadList(); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [comp?.key, websiteId, model, entries]);
 
@@ -207,7 +219,7 @@ export default function PortalCodeEditor({ compact }: FeatureProps) {
         else { setOrig({}); setDraft({}); setFileId(items[0]?.id ?? ''); }
       } else {
         const loaded = await PortalService.load(client, rm as PortalModel, comp, r.id);
-        setRec(loaded);
+        setRec({ ...loaded, languageId: r.languageId, languageCode: r.languageCode, language: r.language });
         const vals: Record<string, string> = {};
         for (const f of comp.fields) vals[f.col] = String(loaded.values[`${rm}_${f.col}`] ?? '');
         setOrig(vals); setDraft(vals); setField(comp.fields[0]?.col ?? '');
@@ -259,7 +271,7 @@ export default function PortalCodeEditor({ compact }: FeatureProps) {
         const changes: Record<string, string> = {};
         for (const f of comp.fields) if ((draft[f.col] ?? '') !== (orig[f.col] ?? '')) changes[f.col] = draft[f.col] ?? '';
         const next = await PortalService.save(client, opModel as PortalModel, comp, rec, changes, force);
-        setRec(next);
+        setRec({ ...next, languageId: rec.languageId, languageCode: rec.languageCode, language: rec.language });
         const vals: Record<string, string> = {};
         for (const f of comp.fields) vals[f.col] = String(next.values[`${opModel}_${f.col}`] ?? '');
         setOrig(vals); setDraft(vals);
@@ -282,8 +294,7 @@ export default function PortalCodeEditor({ compact }: FeatureProps) {
 
   const afterCreate = async (id: string) => {
     notify({ tone: 'success', title: `${isFile ? 'Uploaded' : 'Created'} successfully` });
-    await loadList();
-    const created = (await fetchRows('')).find((r) => r.id === id);
+    const created = (await loadList()).find((r) => r.id === id);
     if (created) await open(created, true);
   };
 
@@ -359,30 +370,29 @@ export default function PortalCodeEditor({ compact }: FeatureProps) {
       <div className="grid min-h-0 flex-1 gap-0 lg:grid-cols-[minmax(240px,320px)_1fr]">
         <div className="flex min-h-0 flex-col border-r border-border">
           <div className="flex items-center gap-2 border-b border-border bg-panel px-3 py-1.5" data-testid="components-title">
-            <h3 className="min-w-0 flex-1 truncate text-[13px] font-semibold">{comp?.label ?? 'Components'}{list ? <span className="ml-1.5 font-normal text-muted-foreground">({list.length})</span> : null}</h3>
+            <h3 className="min-w-0 flex-1 truncate text-[13px] font-semibold">{comp?.label ?? 'Components'}{list ? <span className="ml-1.5 font-normal text-muted-foreground">({keyword && shown ? `${shown.length} of ${list.length}` : list.length})</span> : null}</h3>
             {creatable && comp && (websiteId || !comp.hasWebsite) && (
               <Button size="xs" variant="outline" onClick={() => { if (isForm) { if (confirmDiscard()) { setError(null); setFormDirty(false); setRec(null); setRecModel(null); setCreatingForm(true); } } else setCreateOpen(true); }} title={isFile ? 'Upload a new web file' : `Add a new ${comp.label.toLowerCase()}`}>{isFile ? <Upload /> : <FilePlus2 />} {isFile ? 'Upload' : 'New'}</Button>
             )}
           </div>
           <div className="flex items-center gap-1 border-b border-border p-2">
-            <SearchInput value={search} onChange={setSearch} onEnter={() => void loadList()} placeholder={`Search ${comp?.label.toLowerCase() ?? ''}`} className="flex-1" />
-            <Button size="sm" variant="outline" onClick={() => void loadList()} disabled={listBusy}>{listBusy ? <Loader2 className="animate-spin" /> : 'Go'}</Button>
+            <SearchInput value={search} onChange={setSearch} placeholder={`Search ${comp?.label.toLowerCase() ?? ''}`} className="flex-1" />
           </div>
           <div className="min-h-0 flex-1 overflow-auto">
-            {listBusy && !list ? <LoadingState /> : <Capped items={list ?? []}>{(r) => (
+            {listBusy && !list ? <LoadingState /> : <Capped items={shown ?? []}>{(r) => (
               <button key={r.id} onClick={() => void open(r)} className={cn('block w-full border-b border-border/50 px-3 py-1.5 text-left text-[13px] hover:bg-secondary', rec?.id === r.id && 'bg-secondary')}>
-                <div className="truncate font-medium">{r.name}</div>
+                <div className="flex items-center gap-2"><span className="min-w-0 flex-1 truncate font-medium" title={r.name}>{r.name}</span>{r.language && (r.languageId ? <LanguageBadge code={r.languageCode} name={r.language} className="shrink-0" /> : <Badge variant="secondary" className="shrink-0">{r.language}</Badge>)}</div>
                 {r.extra.length > 0 && <div className="truncate text-[12px] text-muted-foreground">{r.extra.map((e) => `${e.label}: ${e.value}`).join(' · ')}</div>}
               </button>
             )}</Capped>}
-            {list && !list.length && <div className="p-4 text-center text-xs text-muted-foreground">Nothing found.</div>}
+            {shown && !shown.length && <div className="p-4 text-center text-xs text-muted-foreground">Nothing found.</div>}
           </div>
           {comp && <div className="border-t border-border p-2 text-[12px] text-muted-foreground">{comp.description}</div>}
         </div>
 
         <div className="flex min-h-0 min-w-0 flex-col">
           <div className="flex items-center gap-2 border-b border-border bg-panel px-3 py-1.5" data-testid="editor-title">
-            <h3 className="min-w-0 flex-1 truncate text-[13px] font-semibold">Editor preview{rec ? <span className="ml-1.5 font-normal text-muted-foreground">· {comp?.label} › {rec.name}</span> : null}</h3>
+            <h3 className="min-w-0 flex-1 truncate text-[13px] font-semibold">Editor preview{rec ? <span className="ml-1.5 font-normal text-muted-foreground">· {comp?.label} › {rec.name}{rec.language ? ` · ${rec.language}` : ''}</span> : null}</h3>
           </div>
           {error ? <div className="p-3"><ErrorState error={error} /></div> : null}
           {isForm && comp && (rec || creatingForm) && (
@@ -395,6 +405,7 @@ export default function PortalCodeEditor({ compact }: FeatureProps) {
             <FileDropZone tone="primary" title={`Drop the file to replace ${selectedFile?.filename ?? ''}`} disabled={!isFile || !selectedFile || uploading || opening} className="flex min-h-0 flex-1 flex-col" onFile={(f) => void replaceFile(f, true)}>
               <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-1.5">
                 <span className="text-[13px] font-semibold">{rec.name}</span>
+                {rec.language && (rec.languageId ? <LanguageBadge code={rec.languageCode} name={rec.language} /> : <Badge variant="secondary">{rec.language}</Badge>)}
                 {dirty && <Badge variant="warning">unsaved</Badge>}
                 {!isFile && comp && comp.fields.length > 1 && <Tabs value={field} onChange={setField} className="border-0" items={comp.fields.map((f) => ({ value: f.col, label: f.label }))} />}
                 {isFile && files.length > 1 && (

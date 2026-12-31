@@ -177,3 +177,12 @@ All 72 test files, 871 tests passed (same 24 known Monaco "Errors"); lint withou
 
 ## Update 2026-12-31 (release 2026.12.31.1)
 All 72 test files, 871 tests passed (same 24 known Monaco "Errors"); lint without errors; `npm run package` built `release/ppsc-2026.12.31.1.zip` (267 files; archive and manifest version checked). **Not yet run against a live environment.**
+
+## Update 2026-12-31 (Power Pages Code Studio: languages, search while typing)
+All 72 test files, 873 tests passed (36 known Monaco "Errors": 12 more than before, from two new tests that open the Code Studio); lint without errors; `npm run build` completed. The new test runs for `adx_` and `mspp_`: a snippet with the same name is listed once per language with its label, the list is filtered by name and language while typing without a request to Dataverse, and the *Go* button is gone. **Not yet run against a live environment.**
+
+## Update 2026-12-31 (Power Pages Code Studio: language colours)
+All 73 test files, 876 tests passed (same 36 known Monaco "Errors"); lint without errors; `npm run build` completed. New `languageBadge.test` (3 tests): Arabic always blue and English always green by code or name, a look of its own for each of 45 other languages without blue or green, and regional variants. The labels were viewed in a browser in the dark and the light theme. **Not yet run against a live environment.**
+
+## Update 2026-12-31 (release 2026.12.31.2)
+All 73 test files, 876 tests passed (same 36 known Monaco "Errors"); lint without errors; `npm run package` built `release/ppsc-2026.12.31.2.zip` (267 files; archive and manifest version checked). **Not yet run against a live environment.**

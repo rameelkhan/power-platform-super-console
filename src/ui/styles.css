@@ -149,3 +149,17 @@ svg.lucide {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(300%); }
 }
+
+/* Language labels (LanguageBadge): the hue comes from the language, the lightness from the theme. */
+.lang-badge {
+  --lang-text: hsl(var(--lang-hue) 80% 77%);
+  color: var(--lang-text);
+  border-color: transparent;
+}
+.light .lang-badge { --lang-text: hsl(var(--lang-hue) 85% 23%); }
+.lang-badge[data-style='soft'] { background: hsl(var(--lang-hue) 80% 50% / 0.2); }
+.lang-badge[data-style='solid'] { background: var(--lang-text); color: hsl(var(--lang-hue) 60% 9%); }
+.light .lang-badge[data-style='solid'] { color: #fff; }
+.lang-badge[data-style='framed'] { background: hsl(var(--lang-hue) 80% 50% / 0.2); border-color: var(--lang-text); }
+.lang-badge[data-style='outline'] { border-color: var(--lang-text); }
+.lang-badge[data-style='dashed'] { border-color: var(--lang-text); border-style: dashed; }

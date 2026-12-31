@@ -83,6 +83,7 @@
 - File column uploads use a single request, so a file larger than the column's maximum size fails and is reported.
 
 ## Power Pages Code Studio
+- The list is read when you choose a component (up to 20,000 records) and then searched on the screen. The search covers what the list shows, not the content of the records. To see records that somebody else added meanwhile, choose another component and come back.
 - Content lives in Dataverse; the portal caches it. Changes appear after the portal refreshes its cache, which *Purge cache* triggers. Purge needs a portal administrator signed in to the same browser profile and the browser's permission to contact the portal site (requested on first use). If the portal's about page differs from the supported layout, PPSC says so and offers to open it.
 - Only `.css`, `.js` and `.txt` web files are shown in the editor; every other file type is listed (with replace / download) but never rendered. Web page content is edited per language record (each language page is its own row).
 

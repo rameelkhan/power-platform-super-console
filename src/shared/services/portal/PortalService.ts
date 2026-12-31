@@ -46,6 +46,8 @@ export interface PortalComponentDef {
   fields: PortalField[];
   /** Column suffixes shown next to the name in the list. */
   extra?: string[];
+  /** Lookup to the website language: the same name exists once per language. */
+  languageCol?: string;
   /** Web files keep their content in a note (annotation) attachment instead of a column. */
   attachment?: boolean;
   /** Set for components edited with a form. */
@@ -55,9 +57,9 @@ export interface PortalComponentDef {
 
 export const COMPONENTS: PortalComponentDef[] = [
   { key: 'webtemplate', label: 'Web templates', table: 'webtemplate', hasWebsite: true, fields: [{ col: 'source', label: 'Source (Liquid / HTML)', language: 'html' }], extra: ['mimetype'], description: 'Liquid templates that render pages, headers, footers and layouts.' },
-  { key: 'webpage', label: 'Web pages', table: 'webpage', hasWebsite: true, fields: [{ col: 'copy', label: 'Copy (HTML)', language: 'html' }, { col: 'customcss', label: 'Custom CSS', language: 'css' }, { col: 'customjavascript', label: 'Custom JavaScript', language: 'javascript' }], extra: ['partialurl'], description: 'Page content with page-level CSS and JavaScript.' },
+  { key: 'webpage', label: 'Web pages', table: 'webpage', hasWebsite: true, fields: [{ col: 'copy', label: 'Copy (HTML)', language: 'html' }, { col: 'customcss', label: 'Custom CSS', language: 'css' }, { col: 'customjavascript', label: 'Custom JavaScript', language: 'javascript' }], extra: ['partialurl'], languageCol: 'webpagelanguageid', description: 'Page content with page-level CSS and JavaScript.' },
   { key: 'webfile', label: 'Web files (CSS / JS)', table: 'webfile', hasWebsite: true, fields: [], attachment: true, extra: ['partialurl'], description: 'Web file content: an attachment on the record (classic) or its file column (enhanced). CSS, JS and text files open in the editor; other types are listed only.' },
-  { key: 'contentsnippet', label: 'Content snippets', table: 'contentsnippet', hasWebsite: true, fields: [{ col: 'value', label: 'Value', language: 'html' }], extra: ['type'], description: 'Reusable text / HTML fragments.' },
+  { key: 'contentsnippet', label: 'Content snippets', table: 'contentsnippet', hasWebsite: true, fields: [{ col: 'value', label: 'Value', language: 'html' }], extra: ['type'], languageCol: 'contentsnippetlanguageid', description: 'Reusable text / HTML fragments.' },
   { key: 'entityform', label: 'Basic forms (startup script)', table: 'entityform', hasWebsite: true, fields: [{ col: 'registerstartupscript', label: 'Custom JavaScript', language: 'javascript' }], description: 'JavaScript that runs when a basic form loads.' },
   { key: 'webformstep', label: 'Advanced form steps (startup script)', table: 'webformstep', hasWebsite: false, fields: [{ col: 'registerstartupscript', label: 'Custom JavaScript', language: 'javascript' }], description: 'JavaScript that runs on an advanced form step.' },
   { key: 'entitylist', label: 'Lists (startup script)', table: 'entitylist', hasWebsite: true, fields: [{ col: 'registerstartupscript', label: 'Custom JavaScript', language: 'javascript' }], description: 'JavaScript that runs when a list loads.' },
@@ -82,6 +84,11 @@ export interface PortalRecord {
   etag?: string;
   modifiedOn?: string;
   extra: { label: string; value: string }[];
+  languageId?: string;
+  /** For example "en-US"; decides the colour of the label. */
+  languageCode?: string;
+  /** What tells records with the same name apart: the language, or that there is none. */
+  language?: string;
   /** Which data model this record was read from (a site can have records in more than one). */
   model?: EditorModel;
 }
@@ -109,6 +116,9 @@ async function optionalCols(client: DataverseClient, table: string, cols: string
   const have = await MetadataService.attributeNames(client, table);
   return cols.filter((c) => have.has(c));
 }
+
+/** The whole list is read once and searched on the screen, so it must not stop early on a large site. */
+export const LIST_LIMIT = 20_000;
 
 export const PortalService = {
   /** Which data models exist in this environment. Both can exist side by side. */
@@ -160,11 +170,22 @@ export const PortalService = {
     const filters: string[] = [];
     if (c.hasWebsite && websiteId) filters.push(`_${prefixed(model, 'websiteid')}_value eq ${normalizeGuid(websiteId)}`);
     if (search.trim()) filters.push(`contains(${name},${odataString(search.trim())})`);
-    const select = [id, name, ...(await optionalCols(client, table, ['modifiedon'])), ...extra].join(',');
-    const rows = await client.getAll<Record<string, any>>(`${set}?$select=${select}${filters.length ? `&$filter=${encodeURIComponent(filters.join(' and '))}` : ''}&$orderby=${name}`, { pageSize: 500, maxRecords: 3000 });
+    const lang = c.languageCol && prefixed(model, c.languageCol);
+    const root = prefixed(model, 'isroot');
+    const optional = await optionalCols(client, table, ['modifiedon', ...(lang ? [lang, root] : [])]);
+    const hasLang = !!lang && optional.includes(lang);
+    const select = [id, name, ...optional.map((x) => (x === lang ? `_${x}_value` : x)), ...extra].join(',');
+    const rows = await client.getAll<Record<string, any>>(`${set}?$select=${select}${filters.length ? `&$filter=${encodeURIComponent(filters.join(' and '))}` : ''}&$orderby=${name}`, { pageSize: 500, maxRecords: LIST_LIMIT });
+    const languageOf = (r: Record<string, any>): Pick<PortalRecord, 'languageId' | 'language'> => {
+      if (!hasLang) return {};
+      const v = r[`_${lang}_value`];
+      if (v) return { languageId: String(v).toLowerCase(), language: r[`_${lang}_value@OData.Community.Display.V1.FormattedValue`] ?? 'Unknown language' };
+      return { language: c.key !== 'webpage' ? 'No language' : r[root] ? 'Root page' : undefined };
+    };
     return rows.map((r) => ({
+      ...languageOf(r),
       id: String(r[id]).toLowerCase(), name: r[name] ?? '(unnamed)', values: r, modifiedOn: r.modifiedon,
-      extra: extra.map((e) => ({ label: e.replace(`${model}_`, ''), value: String(r[e] ?? '') })).filter((e) => e.value),
+      extra: extra.map((e) => ({ label: e.replace(`${model}_`, ''), value: String(r[`${e}@OData.Community.Display.V1.FormattedValue`] ?? r[e] ?? '') })).filter((e) => e.value),
     }));
   },
 
@@ -337,7 +358,7 @@ async function listEnhancedWebFiles(client: DataverseClient, siteId: string | un
   const filters = [`powerpagecomponenttype eq ${type}`];
   if (siteId) filters.push(`_powerpagesiteid_value eq ${normalizeGuid(siteId)}`);
   if (search.trim()) filters.push(`contains(name,${odataString(search.trim())})`);
-  const rows = await client.getAll<Record<string, any>>(`powerpagecomponents?$select=powerpagecomponentid,name,content,filecontent_name,modifiedon&$filter=${encodeURIComponent(filters.join(' and '))}&$orderby=name`, { pageSize: 500, maxRecords: 3000 });
+  const rows = await client.getAll<Record<string, any>>(`powerpagecomponents?$select=powerpagecomponentid,name,content,filecontent_name,modifiedon&$filter=${encodeURIComponent(filters.join(' and '))}&$orderby=name`, { pageSize: 500, maxRecords: LIST_LIMIT });
   return rows.map((r) => {
     const partial = parseComponentContent(r.content).partialurl;
     return { id: String(r.powerpagecomponentid).toLowerCase(), name: r.name ?? '(unnamed)', values: r, modifiedOn: r.modifiedon, model: 'enhanced' as const, extra: partial ? [{ label: 'partialurl', value: String(partial) }] : [] };
