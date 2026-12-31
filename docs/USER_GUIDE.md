@@ -1,6 +1,6 @@
 # Power Platform Super Console (PPSC): User Guide
 
-PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.30.2**. PPSC puts the tools you normally reach through several portals, the Web API and scripts in a rail and a side panel next to your form, and in one full workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
+PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.31.1**. PPSC puts the tools you normally reach through several portals, the Web API and scripts in a rail and a side panel next to your form, and in one full workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
 
 > **How to read this guide**
 > Part 1 gets you running in five minutes. Part 2 explains how the screens and safety features work. Part 3 is a tool-by-tool reference. Part 4 covers deployment tools (Site Transfer, Data Migrator) and connection strings. Part 5 is troubleshooting and FAQ.
@@ -717,7 +717,11 @@ Manages Word and Excel **document templates** and copies them between environmen
 
 - **Download** one file, or tick several and **Download ZIP** (with a `templates.json` overview).
 - **Upload New** adds a .docx or .xlsx as a new template: drop the file in the green area or click to choose it, check the name and table, and press **Upload**. For a Word file the table is read from the file and adapted to this environment, so a file from another environment works. A new template is activated; if that fails, PPSC tells you.
-- **Edit** (the blue button in each row, or click the template's name) changes the name and description or replaces the file: drop the new file in the blue area or click to choose it. It must be of the same type, and is stored when you press **Save**. **Activate**, **Deactivate** or **Delete** the ticked templates.
+- **Several files at once**: choose or drop them together in **Upload New**. PPSC first shows what happens to each file: a template with the same name and type gets the new file, any other file becomes a new template, and unusable files are left out with the reason. Choose the table for new Excel templates, then press **Upload**.
+- **Edit** (the blue button in each row, or click the template's name) changes the name and description or replaces the file: drop the new file in the blue area or click to choose it. It must be of the same type, and is stored when you press **Save**. The other settings of the template, such as the data range of an Excel template and who may see it, stay as they are. **Activate**, **Deactivate** or **Delete** the ticked templates.
+
+- **Word fields**: a Word template keeps its own list of columns, so columns added to the table later do not appear in Word. Tick one Word template and press **Word fields** to refresh the list and to choose which related tables it offers. Save it in the template or download the updated file. With nothing ticked, you can do the same for a .docx from your computer. Fields that the document already uses always stay.
+- PPSC checks every file for damage when it is downloaded, uploaded and copied, and reads a stored file back afterwards.
 
 **Copy to another environment**
 

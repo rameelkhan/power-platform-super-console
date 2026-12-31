@@ -51,6 +51,9 @@
 | Plugin Assembly Backup: "Dataverse returned no content" | Dataverse does not give out the DLL of some managed assemblies. Get it from the vendor or the solution file |
 | Solution Component Mover: "Copied, still in the source" | The target has the component but it was not removed from the source; the reason is in Details. Nothing is lost |
 | Document Template Manager: "uses a table that does not exist in the environment" | Import the solution with that table into the target first, then copy again |
+| Document Template Manager: an Excel template gives a broken or empty file after its file was replaced | Version 2026.12.30.2 and earlier removed the template's data range when replacing the file. Copy the template again from an environment where it works (with *Replace*), or create it again in Dynamics |
+| Document Template Manager: "was already damaged" / "is not usable" | The file stored in Dataverse is damaged; the download did not cause it. Replace it with a good file under *Edit* |
+| A new column is missing in Word's XML Mapping pane | Tick the template and use *Word fields* |
 | Document Template Manager: "several templates with this name" | The target has duplicates, so PPSC does not guess. Rename or delete the extra ones |
 | A copied template is not offered in the app | Check that it is *Activated*, that it belongs to the right table, and that your role may use document templates |
 | Table Icon Manager: icon not visible in the app | Reload the app without cache (**Clear Cookies & Cache**). An icon set in the app's site map wins over the table icon |

@@ -11,7 +11,8 @@ export function downloadBlob(filename: string, blob: Blob): void {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  // Late enough for a large file, or a browser that first asks where to save it.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 export async function copyToClipboard(text: string): Promise<boolean> {

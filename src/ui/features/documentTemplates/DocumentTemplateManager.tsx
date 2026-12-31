@@ -1,15 +1,15 @@
 import * as React from 'react';
-import { ArrowRightLeft, Download, FileText, Loader2, Pencil, RefreshCw, Trash2, Upload } from 'lucide-react';
+import { ArrowRightLeft, Download, FileText, ListTree, Loader2, Pencil, RefreshCw, Trash2, Upload } from 'lucide-react';
 import type { FeatureProps } from '../types';
 import type { DataverseClient } from '../../../shared/dataverse/DataverseClient';
 import type { DataverseEnvironment } from '../../../shared/types/environment';
-import { DocumentTemplateService, WORD, extension, templateFileName, type CopyResult, type CopyStatus, type DocumentTemplate, type TemplateScope } from '../../../shared/services/documents/DocumentTemplateService';
+import { DocumentTemplateService, WORD, extension, templateBlob, templateFileName, type CopyResult, type CopyStatus, type DocumentTemplate, type TemplateRelationship, type TemplateScope, type UploadPlan } from '../../../shared/services/documents/DocumentTemplateService';
 import { createClient } from '../../../shared/services/clientFactory';
 import { TempConnectionClient } from '../../../shared/services/connection/TempConnectionClient';
 import { ExportService } from '../../../shared/services/ExportService';
 import { createZip } from '../../../shared/services/codegen/zip';
 import { downloadBlob, timestampForFile } from '../../../shared/utils/browser';
-import { RequestAbortedError } from '../../../shared/dataverse/errors';
+import { RequestAbortedError, describeError } from '../../../shared/dataverse/errors';
 import { Badge, Button, Checkbox, Field, Input, Select, Tabs, tabPanel } from '../../components/ui/primitives';
 import { FileDrop } from '../../components/FileDrop';
 import { EntityPicker } from '../../components/TablePicker';
@@ -42,6 +42,7 @@ function Manager({ env, client }: { env: DataverseEnvironment; client: Dataverse
   const [progress, setProgress] = React.useState('');
   const [edit, setEdit] = React.useState<DocumentTemplate | null>(null);
   const [uploading, setUploading] = React.useState(false);
+  const [fields, setFields] = React.useState<{ template?: DocumentTemplate } | null>(null);
   const [copying, setCopying] = React.useState(false);
   const [problems, setProblems] = React.useState<{ name: string; message: string }[]>([]);
   const abort = React.useRef<AbortController | null>(null);
@@ -56,7 +57,11 @@ function Manager({ env, client }: { env: DataverseEnvironment; client: Dataverse
   const select = (next: Set<string>) => { const visible = new Set(rows.map((t) => t.id)); setSelected(new Set([...[...selected].filter((id) => !visible.has(id)), ...next])); };
   const tables = Array.from(new Set((all ?? []).map((t) => t.table).filter(Boolean))).sort();
 
-  const one = useAction(async (t: DocumentTemplate) => { downloadBlob(templateFileName(t), new Blob([(await DocumentTemplateService.file(client, t)).bytes as BlobPart])); }, 'The template could not be downloaded');
+  const one = useAction(async (t: DocumentTemplate) => {
+    const f = await DocumentTemplateService.file(client, t);
+    downloadBlob(templateFileName(t), templateBlob(f.bytes, t.type));
+    if (f.damaged) notify({ tone: 'warning', title: `${t.name} was already damaged`, message: f.damaged });
+  }, 'The template could not be downloaded');
   const zip = useAction(async () => {
     const mine = new AbortController();
     abort.current = mine;
@@ -101,7 +106,7 @@ function Manager({ env, client }: { env: DataverseEnvironment; client: Dataverse
       <PanelHeader title="Document Template Manager" icon={<FileText className="size-4" />} subtitle={`${env.name} · manage Word and Excel templates and copy them to another environment`}
         actions={<>
           <Button size="sm" variant="outline" disabled={loaded.loading || busy} onClick={loaded.reload}><RefreshCw /> Refresh</Button>
-          <Button size="sm" variant="outline" disabled={busy} title="Add a Word or Excel template from your computer" onClick={() => setUploading(true)}><Upload /> Upload New</Button>
+          <Button size="sm" variant="outline" disabled={busy} title="Add one or more Word or Excel templates from your computer" onClick={() => setUploading(true)}><Upload /> Upload New</Button>
           {zip.busy ? <Button size="sm" variant="outline" onClick={() => abort.current?.abort()}>Cancel</Button> : <Button size="sm" variant="outline" disabled={!chosen.length || busy} onClick={() => void zip.run()}><Download /> Download ZIP</Button>}
           <Button size="sm" disabled={!chosen.length || busy} onClick={() => setCopying(true)}><ArrowRightLeft /> Copy to environment ({chosen.length})</Button>
         </>} />
@@ -112,15 +117,17 @@ function Manager({ env, client }: { env: DataverseEnvironment; client: Dataverse
         <div className="w-56"><EntityPicker value={table} onChange={setTable} placeholder="All tables" tables={tables.map((t) => ({ logicalName: t }))} /></div>
         <span className="text-muted-foreground" role="status">{progress}</span>
         <div className="ml-auto flex gap-1.5">
+          <Button size="xs" variant="outline" disabled={busy} title="Refresh the columns and choose the related tables of the ticked Word template, or of a Word file from your computer" onClick={() => setFields({ template: chosen.length === 1 && chosen[0].type === WORD ? chosen[0] : undefined })}><ListTree /> Word fields</Button>
           <Button size="xs" variant="outline" disabled={busy || !chosen.some((t) => t.draft)} onClick={() => void state.run(false)}>Activate</Button>
           <Button size="xs" variant="outline" disabled={busy || !chosen.some((t) => !t.draft)} onClick={() => void state.run(true)}>Deactivate</Button>
           <Button size="xs" variant="outline" disabled={busy || !chosen.length} onClick={() => void remove.run()}><Trash2 /> Delete</Button>
         </div>
       </div>
-      {!!problems.length && <Notice tone="warning" className="mx-4 mt-2" title={`${problems.length} template(s) are not in the ZIP`}>{problems.map((p, i) => <div key={i}>{p.name}: {p.message}</div>)}</Notice>}
+      {!!problems.length && <Notice tone="warning" className="mx-4 mt-2" title={`${problems.length} template(s) are missing from the ZIP or damaged`}>{problems.map((p, i) => <div key={i}>{p.name}: {p.message}</div>)}</Notice>}
       <div className="min-h-0 flex-1 overflow-auto" {...tabPanel('doc-templates', scope)}>
         {loaded.error ? <ErrorState error={loaded.error} onRetry={loaded.reload} /> : !all ? <LoadingState label="Reading templates…" /> : <DataTable rows={rows} columns={columns} rowKey={(t) => t.id} selectable selected={selected} onSelectedChange={select} className="h-full" empty={<EmptyState title="No templates" message={all.length ? 'Nothing matches the search and filters.' : 'There are no templates here that you can read.'} />} />}
       </div>
+      {fields && <FieldsDialog client={client} template={fields.template} onClose={(done) => { setFields(null); if (done) loaded.reload(); }} />}
       {uploading && <UploadDialog client={client} scope={scope} onClose={(done) => { setUploading(false); if (done) loaded.reload(); }} />}
       {edit && <EditDialog client={client} template={edit} onClose={(done) => { setEdit(null); if (done) loaded.reload(); }} />}
       {copying && <CopyDialog env={env} client={client} templates={chosen} onClose={() => setCopying(false)} />}
@@ -137,6 +144,7 @@ function UploadDialog({ client, scope, onClose }: { client: DataverseClient; sco
   const [name, setName] = React.useState('');
   const [description, setDescription] = React.useState('');
   const [table, setTable] = React.useState('');
+  const [several, setSeveral] = React.useState<File[] | null>(null);
   const pick = useAction(async (f: File) => {
     setFile(null);
     const bytes = await readBytes(f);
@@ -149,14 +157,116 @@ function UploadDialog({ client, scope, onClose }: { client: DataverseClient; sco
     notify({ tone: r.warning ? 'warning' : 'success', title: 'Template uploaded', message: r.warning });
     onClose(true);
   }, 'The template was not uploaded');
+  if (several) return <UploadSeveralDialog client={client} scope={scope} files={several} onClose={onClose} />;
   return (
     <Dialog open onOpenChange={(v) => { if (!v && !save.busy) onClose(false); }} title={`Upload new ${scope === 'personal' ? 'personal' : 'organization'} template`} footer={<><Button variant="outline" disabled={save.busy} onClick={() => onClose(false)}>Cancel</Button><Button disabled={!file || !name.trim() || !table.trim() || pick.busy || save.busy} onClick={() => void save.run()}>{save.busy ? <Loader2 className="animate-spin" /> : <Upload />} {save.busy ? 'Uploading…' : 'Upload'}</Button></>}>
       <div className="space-y-3">
-        <FileDrop tone="success" label="Template file" accept={['.docx', '.xlsx']} title="Drop a template here, or click to choose it" hint="Word (.docx) or Excel (.xlsx)" fileName={file?.fileName} fileHint={`${file?.type === WORD ? 'Word' : 'Excel'} template · click to choose another file`}
-          busy={pick.busy} disabled={save.busy} onFile={(f) => void pick.run(f)} />
+        <FileDrop tone="success" label="Template file" accept={['.docx', '.xlsx']} title="Drop a template here, or click to choose it" hint="Word (.docx) or Excel (.xlsx), one or several" fileName={file?.fileName} fileHint={`${file?.type === WORD ? 'Word' : 'Excel'} template · click to choose another file`}
+          busy={pick.busy} disabled={save.busy} onFile={(f) => void pick.run(f)} onFiles={setSeveral} />
         <Field label="Name"><Input value={name} maxLength={256} aria-label="Name" onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="Description"><Input value={description} maxLength={100} aria-label="Description" onChange={(e) => setDescription(e.target.value)} /></Field>
         <Field label="Table" hint={file?.table ? 'Read from the Word file.' : file ? 'The file does not say which table it belongs to.' : undefined}><EntityPicker label="Table name" value={table} disabled={!!file?.table} onChange={setTable} /></Field>
+      </div>
+    </Dialog>
+  );
+}
+
+type UploadRow = UploadPlan & { key: string; done?: 'ok' | 'failed'; message?: string };
+const ACTION: Record<UploadPlan['action'], string> = { create: 'New template', replace: 'Replace file', ignore: 'Not uploaded' };
+
+/** Several files: shows what happens to each one before anything is written. */
+function UploadSeveralDialog({ client, scope, files, onClose }: { client: DataverseClient; scope: TemplateScope; files: File[]; onClose: (done: boolean) => void }) {
+  const [rows, setRows] = React.useState<UploadRow[] | null>(null);
+  const [progress, setProgress] = React.useState('');
+  const [finished, setFinished] = React.useState(false);
+  const plan = useAsync(async () => DocumentTemplateService.planUpload(files.map((f) => ({ name: f.name, bytes: () => readBytes(f) })), await DocumentTemplateService.list(client, scope)), [client, scope, files]);
+  React.useEffect(() => { if (plan.data) setRows(plan.data.map((p, i) => ({ ...p, key: String(i) }))); }, [plan.data]);
+  const change = (key: string, patch: Partial<UploadRow>) => setRows((now) => now?.map((r) => (r.key === key ? { ...r, ...patch } : r)) ?? null);
+  const todo = (rows ?? []).filter((r) => r.action !== 'ignore');
+  const run = useAction(async () => {
+    const language = await DocumentTemplateService.baseLanguage(client);
+    setFinished(true);
+    for (const [n, r] of todo.entries()) {
+      setProgress(`${n + 1} of ${todo.length}: ${r.name}`);
+      try {
+        const { warning } = r.existing ? await DocumentTemplateService.replaceFile(client, r.existing, r.bytes)
+          : await DocumentTemplateService.upload(client, { name: r.name, description: '', table: r.table.trim().toLowerCase(), bytes: r.bytes, scope, language });
+        change(r.key, { done: 'ok', message: warning });
+      } catch (e) { change(r.key, { done: 'failed', message: describeError(e).message }); }
+    }
+    setProgress('');
+  }, 'The templates were not uploaded');
+  return (
+    <Dialog open wide onOpenChange={(v) => { if (!v && !run.busy) onClose(finished); }} title={`Upload ${files.length} files`} description="A template with the same name and type gets the new file; its settings stay. Other files become new templates."
+      footer={<>
+        <span className="mr-auto self-center text-xs text-muted-foreground" role="status">{progress}</span>
+        <Button variant="outline" disabled={run.busy} onClick={() => onClose(finished)}>{finished ? 'Close' : 'Cancel'}</Button>
+        {!finished && <Button disabled={run.busy || !todo.length || todo.some((r) => !r.table.trim())} onClick={() => void run.run()}><Upload /> Upload ({todo.length})</Button>}
+      </>}>
+      {plan.error ? <ErrorState error={plan.error} onRetry={plan.reload} /> : !rows ? <LoadingState label="Reading the files…" /> : (
+        <DataTable rows={rows} rowKey={(r) => r.key} columns={[
+          { key: 'file', header: 'File', value: (r) => r.fileName },
+          { key: 'table', header: 'Table', value: (r) => r.table, render: (r) => (r.action === 'create' && r.type !== WORD && !finished ? <EntityPicker label={`Table of ${r.fileName}`} value={r.table} onChange={(table) => change(r.key, { table })} /> : r.table || '—') },
+          { key: 'action', header: 'Action', value: (r) => ACTION[r.action], render: (r) => <Badge variant={r.done === 'failed' ? 'destructive' : r.done ? 'success' : r.action === 'ignore' ? 'secondary' : r.action === 'replace' ? 'warning' : 'success'}>{r.done === 'failed' ? 'Failed' : r.done ? 'Uploaded' : ACTION[r.action]}</Badge> },
+          { key: 'message', header: 'Details', value: (r) => r.message ?? r.reason ?? '' },
+        ]} />
+      )}
+    </Dialog>
+  );
+}
+
+/** Refreshes the fields a Word template offers, for a stored template or a file from the computer. */
+function FieldsDialog({ client, template, onClose }: { client: DataverseClient; template?: DocumentTemplate; onClose: (done: boolean) => void }) {
+  const notify = useAppStore((s) => s.notify);
+  const [local, setLocal] = React.useState<File | null>(null);
+  const [selected, setSelected] = React.useState<Set<string>>(new Set());
+  const [search, setSearch] = React.useState('');
+  const source = useAsync(template || local ? async () => {
+    let bytes: Uint8Array;
+    if (template) {
+      const f = await DocumentTemplateService.file(client, template);
+      if (f.damaged) throw new Error(f.damaged);
+      bytes = f.bytes;
+    } else bytes = await readBytes(local!);
+    return { bytes, ...(await DocumentTemplateService.fieldOptions(client, bytes)) };
+  } : null, [client, template, local]);
+  const data = source.data;
+  const used = React.useMemo(() => new Set((data?.fields.used ?? []).map((u) => u.relationship).filter((r): r is string => !!r)), [data]);
+  React.useEffect(() => { setSelected(new Set(data?.fields.relationships.map((r) => r.name) ?? [])); }, [data]);
+  const text = search.trim().toLowerCase();
+  const rows = (data?.relationships ?? []).filter((r) => !text || r.name.toLowerCase().includes(text) || r.table.includes(text));
+  const choose = (next: Set<string>) => {
+    const visible = new Set(rows.map((r) => r.name));
+    // A relationship that the document uses cannot be left out.
+    setSelected(new Set([...[...selected].filter((n) => !visible.has(n)), ...next, ...used]));
+  };
+  const run = useAction(async (store: boolean) => {
+    if (!data) return;
+    const r = await DocumentTemplateService.refreshFields(client, data.bytes, data.relationships.filter((x) => selected.has(x.name)));
+    let warning = r.warning;
+    if (store && template) warning = [warning, (await DocumentTemplateService.replaceFile(client, template, r.bytes)).warning].filter(Boolean).join(' ') || undefined;
+    else downloadBlob(template ? templateFileName(template) : local!.name, templateBlob(r.bytes, WORD));
+    notify({ tone: warning ? 'warning' : 'success', title: store ? 'Fields updated in the template' : 'File with the new fields downloaded', message: warning });
+    if (store) onClose(true);
+  }, 'The fields were not updated');
+  return (
+    <Dialog open wide onOpenChange={(v) => { if (!v && !run.busy) onClose(false); }} title={template ? `Word fields of ${template.name}` : 'Word fields of a file'} description="Adds new columns to the list in Word's XML Mapping pane and removes deleted ones. The text of the document does not change."
+      footer={<>
+        <Button variant="outline" disabled={run.busy} onClick={() => onClose(false)}>Close</Button>
+        <Button variant="outline" disabled={!data || source.loading || run.busy} onClick={() => void run.run(false)}><Download /> Download updated file</Button>
+        {template && <Button disabled={!data || source.loading || run.busy} onClick={() => void run.run(true)}>{run.busy ? <Loader2 className="animate-spin" /> : <Upload />} Save in the template</Button>}
+      </>}>
+      <div className="space-y-3">
+        {!template && <FileDrop tone="primary" label="Word file" accept={['.docx']} title="Drop a Word template here, or click to choose it" hint="Or close this window and tick one Word template first" fileName={local?.name} fileHint="Click to choose another file" disabled={run.busy} onFile={setLocal} />}
+        {source.error ? <ErrorState error={source.error} onRetry={source.reload} /> : source.loading ? <LoadingState label="Reading the fields…" /> : data && <>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground"><SearchInput value={search} onChange={setSearch} placeholder="Search relationships…" className="w-64" /><span>Table <code>{data.fields.table}</code> · {selected.size} relationship(s) included</span></div>
+          <DataTable<TemplateRelationship> rows={rows} rowKey={(r) => r.name} selectable selected={selected} onSelectedChange={choose} rowLabel={(r) => r.name} columns={[
+            { key: 'name', header: 'Relationship', value: (r) => r.name },
+            { key: 'kind', header: 'Type', value: (r) => r.kind },
+            { key: 'table', header: 'Related table', value: (r) => r.table },
+            { key: 'used', header: '', value: (r) => (used.has(r.name) ? 'Used in the document' : '') },
+          ]} empty={<EmptyState title="No relationships" message="Nothing matches the search." />} />
+        </>}
       </div>
     </Dialog>
   );

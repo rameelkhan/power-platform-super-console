@@ -53,7 +53,7 @@ Status legend
 | PR | Plugin Registration Manager (DLL reader, assemblies, classes, steps, images) | Tested (mocked); DLL reader compared with .NET | pluginTools.test | Pending |
 | PB | Plugin Assembly Backup (DLL / ZIP with steps) | Tested (mocked) | pluginTools.test | Pending |
 | SM | Solution Component Mover (copy / move, verified) | Tested (mocked) | solutionMover.test | Pending |
-| DT | Document Template Manager (manage, back up, copy with type code repair) | Tested (mocked) | documentTemplates.test | Pending |
+| DT | Document Template Manager (manage, back up, upload several, refresh Word fields, copy with type code repair) | Tested (mocked) | documentTemplates.test | Pending |
 | TI | Table Icon Manager (gallery, SVG file, URL, web resource) | Tested (mocked) | tableIcons.test | Pending |
 | FS | File & Image Size Manager (maximum size of existing file and image columns) | Tested (mocked) | columnSizes.test | Pending |
 | MT | Modern Theme Designer (create, edit, apply to environment or app) | Tested (mocked) | modernTheme.test | Pending |

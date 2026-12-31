@@ -185,7 +185,9 @@ Polymorphic lookups: creating a lookup or adding a table needs an unmanaged solu
 ## Document Template Manager
 - Only Word files are adapted to the target. Excel templates are copied unchanged; if one was built on a view or column that the target does not have, create it again there.
 - PPSC checks that the tables exist in the target, not every column or relationship the Word file uses.
-- Personal templates become the property of the user connected in the target; owner and sharing are not copied. Role-based access to templates is not copied either.
+- Personal templates become the property of the user connected in the target; owner and sharing are not copied. Which security roles may see a template is copied as it is stored, with the role IDs of the source; check it when the roles in the target have other IDs.
+- Templates whose file was replaced with *Edit* in version 2026.12.30.2 or earlier lost their extra data (`clientdata`: data range and columns of Excel templates, and visibility). PPSC cannot restore it; copy the template again from an environment where it still works, with *Replace*, or create it again in Dynamics.
+- The damage check reads the parts of the file; it does not check that Word or Excel can show the content.
 - A template with a language that is not installed in the target can be refused by Dataverse.
 
 ## Table Icon Manager

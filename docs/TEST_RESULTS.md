@@ -171,3 +171,9 @@ All 72 test files, 866 tests passed (same 24 known Monaco "Errors"); lint withou
 
 ## Update 2026-12-30 (release 2026.12.30.2)
 All 72 test files, 866 tests passed (same 24 known Monaco "Errors"); lint without errors; `npm run package` built `release/ppsc-2026.12.30.2.zip` (267 files; archive and manifest version checked). **Not yet run against a live environment.**
+
+## Update 2026-12-31 (Document Template Manager: damaged templates, Word fields, several files)
+All 72 test files, 871 tests passed (same 24 known Monaco "Errors"); lint without errors; `npm run build` completed. New tests in `documentTemplates.test`: replacing or copying a file keeps `clientdata` (data range, columns, visibility), damaged files are refused or reported, several files are matched by name and type, and *Word fields* refreshes columns and relationships without touching the document. Three real Word templates were given another type code and a refreshed field list with the PPSC code and opened in Microsoft Word (automated, with its messages switched off): they opened without an error, and every content control was still mapped. **Not yet run against a live environment**, in particular generating a document from a replaced Excel template.
+
+## Update 2026-12-31 (release 2026.12.31.1)
+All 72 test files, 871 tests passed (same 24 known Monaco "Errors"); lint without errors; `npm run package` built `release/ppsc-2026.12.31.1.zip` (267 files; archive and manifest version checked). **Not yet run against a live environment.**

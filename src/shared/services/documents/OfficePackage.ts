@@ -47,6 +47,7 @@ function readParts(bytes: Uint8Array): Part[] {
     const local = v.getUint32(p + 42, true);
     if (packed === 0xffffffff || size === 0xffffffff || local === 0xffffffff) throw new Error('The file is too large to process.');
     const nameLength = v.getUint16(p + 28, true);
+    if (local + 30 > bytes.length || v.getUint32(local, true) !== 0x04034b50) throw new Error('The file is damaged: one of its parts cannot be found.');
     const start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
     if (start + packed > bytes.length) throw new Error('The file is damaged or incomplete.');
     const nameBytes = bytes.slice(p + 46, p + 46 + nameLength);
@@ -112,6 +113,37 @@ function patchText(bytes: Uint8Array, edit: (text: string) => string): Uint8Arra
 const BINDING = /(urn:microsoft-crm\/document-template\/)([A-Za-z0-9_]+)\/(\d+)/g;
 export interface WordBinding { table: string; typeCode: number }
 
+/** The fields a Word template offers: columns of its table, and columns of related tables below the relationship name. */
+export interface WordFieldGroup { name: string; columns: string[] }
+export interface WordFields { table: string; columns: string[]; relationships: WordFieldGroup[]; used: { column: string; relationship?: string }[] }
+
+const NAME = /^[A-Za-z_][A-Za-z0-9_.-]*$/;
+const NAMESPACE = 'urn:microsoft-crm/document-template/';
+
+/** The part that lists the fields, parsed. */
+async function fieldPart(parts: Part[]): Promise<{ part: Part; root: Element; table: Element }> {
+  for (const part of parts.filter((p) => /^customXml\/[^/]+\.xml$/i.test(p.name))) {
+    const bytes = await content(part);
+    const utf16 = bytes[0] === 0xff && bytes[1] === 0xfe;
+    const root = new DOMParser().parseFromString(new TextDecoder(utf16 ? 'utf-16le' : 'utf-8').decode(bytes), 'application/xml').documentElement;
+    if (root.localName === 'DocumentTemplate' && root.namespaceURI?.startsWith(NAMESPACE) && root.firstElementChild) return { part, root, table: root.firstElementChild };
+  }
+  throw new Error('This Word file has no list of Dataverse fields, so it is not a Word template.');
+}
+
+/** Fields that content controls in the text, headers and footers point to. */
+async function usedFields(parts: Part[]): Promise<WordFields['used']> {
+  const found = new Map<string, WordFields['used'][number]>();
+  for (const p of parts.filter((x) => /^word\/.*\.xml$/i.test(x.name))) {
+    for (const m of toBinary(await content(p)).matchAll(/xpath=["']([^"']*DocumentTemplate[^"']*)["']/g)) {
+      const steps = m[1].split('/').filter(Boolean).map((x) => x.replace(/^\w+:/, '').replace(/\[.*$/, '')).slice(2);
+      if (steps.length === 1) found.set(steps[0], { column: steps[0] });
+      else if (steps.length > 1) found.set(steps.join('/'), { relationship: steps[0], column: steps[1] });
+    }
+  }
+  return [...found.values()];
+}
+
 const isXml = (p: Part) => /\.(xml|rels)$/i.test(p.name);
 
 export type OfficeKind = 'word' | 'excel';
@@ -139,6 +171,46 @@ export const OfficePackage = {
     if (names.some((n) => n.startsWith('word/'))) return 'word';
     if (names.some((n) => n.startsWith('xl/'))) return 'excel';
     throw new Error('This is not a Word or Excel file (.docx, .xlsx).');
+  },
+
+  /** Reads every part and compares it with its checksum. Throws when the file is damaged. */
+  async check(bytes: Uint8Array): Promise<void> {
+    const parts = readParts(bytes);
+    if (!parts.some((p) => p.name === '[Content_Types].xml')) throw new Error('The file is damaged: a part that every Office file has is missing.');
+    for (const p of parts) {
+      let data: Uint8Array;
+      try { data = await content(p); } catch { throw new Error(`The file is damaged: ${p.name} cannot be read.`); }
+      if (data.length !== p.size || crc32(data) !== p.crc) throw new Error(`The file is damaged: ${p.name} is not complete.`);
+    }
+  },
+
+  async fields(bytes: Uint8Array): Promise<WordFields> {
+    const parts = readParts(bytes);
+    const { table } = await fieldPart(parts);
+    const children = Array.from(table.children);
+    const used = await usedFields(parts);
+    // A relationship used as a repeating row is a single step, like a column.
+    const groups = new Set(children.filter((c) => c.children.length).map((c) => c.localName));
+    return {
+      table: table.localName,
+      columns: children.filter((c) => !c.children.length).map((c) => c.localName),
+      relationships: children.filter((c) => c.children.length).map((c) => ({ name: c.localName, columns: Array.from(c.children, (x) => x.localName) })),
+      used: used.map((u) => (!u.relationship && groups.has(u.column) ? { relationship: u.column, column: '' } : u)),
+    };
+  },
+
+  /** Replace the list of fields; the text of the document and its content controls are not touched. */
+  async setFields(bytes: Uint8Array, columns: string[], relationships: WordFieldGroup[]): Promise<Uint8Array> {
+    const parts = readParts(bytes);
+    const { part, root, table } = await fieldPart(parts);
+    const line = (n: string, indent: string) => `${indent}<${n}>${n}</${n}>\r\n`;
+    const bad = [...columns, ...relationships.flatMap((r) => [r.name, ...r.columns])].find((n) => !NAME.test(n));
+    if (bad) throw new Error(`"${bad}" cannot be used as a field name.`);
+    // Content controls look for the table without a namespace (xmlns=""); in any other namespace they find nothing.
+    const xml = `<DocumentTemplate xmlns="${root.namespaceURI}">\r\n  <${table.localName} xmlns="${table.namespaceURI ?? ''}">\r\n${columns.map((c) => line(c, '    ')).join('')}${relationships.map((r) => `    <${r.name}>\r\n${r.columns.map((c) => line(c, '      ')).join('')}    </${r.name}>\r\n`).join('')}  </${table.localName}>\r\n</DocumentTemplate>`;
+    const data = new TextEncoder().encode(xml);
+    Object.assign(part, { method: 8, raw: await deflate(data), size: data.length, crc: crc32(data) });
+    return writeParts(parts);
   },
 
   async bindings(bytes: Uint8Array): Promise<WordBinding[]> {

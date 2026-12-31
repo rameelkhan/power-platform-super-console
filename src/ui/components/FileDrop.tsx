@@ -50,13 +50,16 @@ interface FileDropProps {
   /** One line, for places with little room. */
   compact?: boolean;
   onFile: (f: File) => void;
+  /** Accept several files at once; gets them all when more than one is chosen. */
+  onFiles?: (files: File[]) => void;
 }
 
 /** Area to drop a file on, or to click and choose one. */
-export function FileDrop({ tone, label, accept, title, hint, fileName, fileHint, busy = false, disabled = false, compact = false, onFile }: FileDropProps) {
+export function FileDrop({ tone, label, accept, title, hint, fileName, fileHint, busy = false, disabled = false, compact = false, onFile, onFiles }: FileDropProps) {
   const [over, setOver] = React.useState(false);
   const take = useTake(accept, onFile);
   useNoStrayDrop();
+  const takeAll = (files: File[]) => { if (onFiles && files.length > 1) onFiles(files); else take(files[0]); };
   const color = TONES[tone];
   const off = busy || disabled;
   const Icon = busy ? Loader2 : fileName ? FileText : Upload;
@@ -65,13 +68,13 @@ export function FileDrop({ tone, label, accept, title, hint, fileName, fileHint,
     <label
       onDragOver={(e) => { e.preventDefault(); if (!off) setOver(true); }}
       onDragLeave={() => setOver(false)}
-      onDrop={(e) => { e.preventDefault(); setOver(false); if (!off) take(e.dataTransfer.files[0]); }}
+      onDrop={(e) => { e.preventDefault(); setOver(false); if (!off) takeAll(Array.from(e.dataTransfer.files)); }}
       className={cn('flex items-center rounded-lg border-2 border-dashed text-[13px] transition-colors focus-within:ring-1 focus-within:ring-ring', compact ? 'flex-wrap gap-x-2 px-3 py-2' : 'flex-col gap-1 px-4 py-5 text-center', color.box, over && color.over, off ? 'cursor-not-allowed opacity-60' : 'cursor-pointer')}
     >
       <Icon className={cn(compact ? 'size-4' : 'size-6', color.text, busy && 'animate-spin')} />
       <span className={cn('min-w-0 max-w-full break-words font-medium', color.text)}>{busy ? 'Reading the file…' : fileName ?? title}</span>
       {second && <span className="text-xs text-muted-foreground">{second}</span>}
-      <input type="file" accept={accept?.join(',')} className="sr-only" aria-label={label} disabled={off} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; take(f); }} />
+      <input type="file" accept={accept?.join(',')} className="sr-only" aria-label={label} disabled={off} multiple={!!onFiles} onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ''; takeAll(files); }} />
     </label>
   );
 }

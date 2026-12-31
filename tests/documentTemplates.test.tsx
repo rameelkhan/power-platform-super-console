@@ -50,10 +50,21 @@ const docx = (table = 'new_case', code = 10050) => word({
   '[Content_Types].xml': '<Types/>', 'word/document.xml': `<w:p>قضية é<w:dataBinding w:prefixMappings="xmlns:ns0='${urn(table, code)}'"/></w:p>`, 'word/header1.xml': `<h x="${urn(table, code)}"/>`,
   'customXml/item1.xml': utf16(`<DocumentTemplate xmlns="${urn(table, code)}"/>`), 'word/media/image1.png': PICTURE,
 });
-const xlsx = createZip([{ path: 'xl/workbook.xml', content: '<workbook/>' }]);
+const xlsx = createZip([{ path: '[Content_Types].xml', content: '<Types/>' }, { path: 'xl/workbook.xml', content: '<workbook/>' }]);
 
 const template = (o: Partial<DocumentTemplate> = {}): DocumentTemplate => ({ id: guid(1), scope: 'organization', name: 'Letter', description: '', type: 2, table: 'new_case', draft: false, language: 1033, ...o });
 type Row = Record<string, any>;
+/** Columns and relationships for the Word fields tests. */
+const META: Record<string, Row> = {
+  new_case: { Attributes: [{ LogicalName: 'new_name' }, { LogicalName: 'new_added' }], ManyToOneRelationships: [{ SchemaName: 'new_case_Owner_contact', ReferencedEntity: 'contact' }], OneToManyRelationships: [{ SchemaName: 'new_case_Tasks', ReferencingEntity: 'task' }] },
+  contact: { Attributes: [{ LogicalName: 'fullname' }] }, task: { Attributes: [{ LogicalName: 'subject' }] },
+};
+const NS = "xmlns:ns0='urn:microsoft-crm/document-template/new_case/10050/'";
+const bind = (path: string) => `<w:dataBinding w:prefixMappings="${NS}" w:xpath="/ns0:DocumentTemplate[1]/new_case[1]/${path}"/>`;
+const fieldsDocx = () => word({
+  '[Content_Types].xml': '<Types/>', 'word/document.xml': `<w:p>${bind('new_name[1]')}${bind('new_gone[1]')}</w:p>`, 'word/header1.xml': bind('new_case_Owner_contact[1]/fullname[1]'),
+  'customXml/item1.xml': `<DocumentTemplate xmlns="${urn('new_case', 10050)}"><new_case xmlns=""><new_name>new_name</new_name><new_gone>new_gone</new_gone><new_unused>new_unused</new_unused><new_case_Owner_contact><fullname>fullname</fullname></new_case_Owner_contact></new_case></DocumentTemplate>`,
+});
 const rowOf = (t: DocumentTemplate, content: Uint8Array): Row => ({ documenttemplateid: t.id, name: t.name, description: t.description, documenttype: t.type, associatedentitytypecode: t.table, status: t.draft, languagecode: 1033, content: bytesToBase64(content) });
 
 /** Dataverse with document templates; `draftOnCreate` stores new ones as drafts, `refuse` fails a create by name. */
@@ -61,6 +72,8 @@ function org(url: string, codes: Record<string, number>, rows: Row[] = [], opts:
   const t = new MockTransport((r) => {
     const p = decodeURIComponent(r.url).split('/api/data/v9.2/')[1]; const body = r.bodyText ? JSON.parse(r.bodyText) : {};
     if (p === 'WhoAmI') return json({ UserId: guid(9), OrganizationId: guid(8) });
+    const meta = p.match(/^EntityDefinitions\(LogicalName='(\w+)'\)\/(\w+)/);
+    if (meta) return json({ value: (META[meta[1]] ?? {})[meta[2]] ?? [] });
     if (p.startsWith('EntityDefinitions?')) return json({ value: Object.entries(codes).map(([LogicalName, ObjectTypeCode]) => ({ LogicalName, ObjectTypeCode })) });
     const id = p.match(/^documenttemplates\(([^)]+)\)/)?.[1]; const row = rows.find((x) => x.documenttemplateid === id);
     if (id && r.method === 'GET') return row ? json(row) : dvError(404, 'gone');
@@ -162,6 +175,59 @@ describe('managing templates', () => {
   });
 });
 
+describe('file safety', () => {
+  const data = '{"Range":"A1:C9","Columns":["name"],"DisplayConditions":"<DisplayConditions><Everyone /></DisplayConditions>"}';
+  it('keeps the data range, columns and visibility when a file is replaced or copied', async () => {
+    const t = template({ type: 1, name: 'Sheet' });
+    const b = org(UAT, { new_case: 11234 }, [{ ...rowOf(t, xlsx), clientdata: data }]);
+    await DocumentTemplateService.replaceFile(b.client, t, xlsx);
+    expect(b.rows[0].clientdata).toBe(data);
+    const a = org(DEV, { new_case: 10050 }, [rowOf(t, xlsx)]); // the source has none: the target keeps its own
+    await DocumentTemplateService.copy(a.client, b.client, [t], { replace: true });
+    expect(b.rows[0].clientdata).toBe(data);
+    const c = org(UAT, { new_case: 11234 });
+    await DocumentTemplateService.copy(b.client, c.client, [t], { replace: true });
+    expect(c.rows[0].clientdata).toBe(data);
+  });
+  it('refuses to store or copy a damaged file, and still downloads one with a warning', async () => {
+    const bad = docx().slice(); bad[52] ^= 0xff; // inside the first part
+    const header = docx().slice(); header[60] ^= 0xff; // the header of the second part
+    for (const f of [bad, header, docx().slice(0, -400)]) await expect(OfficePackage.check(f)).rejects.toThrow(/damaged/);
+    const t = template(); const b = org(UAT, { new_case: 11234 });
+    await expect(DocumentTemplateService.upload(b.client, { name: 'x', description: '', bytes: bad, table: 'new_case', scope: 'organization', language: 1033 })).rejects.toThrow(/damaged/);
+    const a = org(DEV, { new_case: 10050 }, [rowOf(t, bad)]);
+    expect((await DocumentTemplateService.file(a.client, t)).damaged).toMatch(/not usable/);
+    expect(await DocumentTemplateService.copy(a.client, b.client, [t], { replace: true })).toMatchObject([{ status: 'failed' }]);
+    expect(writes(b)).toBe(0);
+    expect((await DocumentTemplateService.backup(a.client, [t])).errors).toHaveLength(1);
+  });
+  it('plans several files by name and type', async () => {
+    const files = [['Letter.docx', docx()], ['New.xlsx', xlsx], ['letter.docx', docx()], ['bad.docx', enc('x')]].map(([name, b]) => ({ name: name as string, bytes: async () => b as Uint8Array }));
+    const plan = await DocumentTemplateService.planUpload(files, [template()]);
+    expect(plan.map((p) => p.action)).toEqual(['replace', 'create', 'ignore', 'ignore']);
+    expect(plan[0].existing?.id).toBe(guid(1));
+  });
+});
+
+describe('Word fields', () => {
+  it('refreshes columns, adds a relationship and keeps what the document uses', async () => {
+    const b = org(UAT, { new_case: 11234 });
+    const file = fieldsDocx();
+    const { fields, relationships } = await DocumentTemplateService.fieldOptions(b.client, file);
+    expect(fields).toMatchObject({ table: 'new_case', columns: ['new_name', 'new_gone', 'new_unused'], relationships: [{ name: 'new_case_Owner_contact' }] });
+    expect(relationships.map((r) => r.name)).toEqual(['new_case_Owner_contact', 'new_case_Tasks']);
+    const r = await DocumentTemplateService.refreshFields(b.client, file, relationships.filter((x) => x.name === 'new_case_Tasks'));
+    const after = await OfficePackage.fields(r.bytes);
+    expect(after.columns).toEqual(['new_added', 'new_name', 'new_gone']);
+    expect(after.relationships).toEqual([{ name: 'new_case_Tasks', columns: ['subject'] }, { name: 'new_case_Owner_contact', columns: ['fullname'] }]);
+    expect(r.warning).toMatch(/new_gone, new_case_Owner_contact/);
+    const [x, y] = [unzip(file), unzip(r.bytes)];
+    expect(y['word/document.xml']).toEqual(x['word/document.xml']);
+    expect(new TextDecoder().decode(y['customXml/item1.xml'])).toContain('<new_case xmlns="">');
+    await expect(OfficePackage.fields(docx())).rejects.toThrow(/no list of Dataverse fields/);
+  });
+});
+
 describe('Document Template Manager screen', () => {
   afterEach(() => useAppStore.setState({ environments: [], activeEnvId: null }));
   it('offers Edit before Download, also on the name, and Upload New', async () => {
@@ -193,6 +259,29 @@ describe('Document Template Manager screen', () => {
     expect(screen.queryByText('Offer.docx')).toBeNull();
     expect(fireEvent.drop(document.body, { dataTransfer: { types: ['Files'], files: [file] } })).toBe(false); // the browser does not open it
     expect(a.t.calls.filter((r) => r.method !== 'GET')).toEqual([]);
+  });
+  it('updates the Word fields of a template and uploads several files', async () => {
+    const t = template(); const a = org(DEV, { new_case: 10050 }, [{ ...rowOf(t, fieldsDocx()), clientdata: 'keep' }]);
+    setTransport({ send: (url, req) => a.t.send(url, req), abort: async () => undefined });
+    useAppStore.setState({ environments: [a.env], activeEnvId: a.env.id });
+    render(<DocumentTemplateManager />);
+    await screen.findByText('Letter');
+    fireEvent.click(screen.getAllByRole('checkbox').at(-1)!);
+    fireEvent.click(screen.getByRole('button', { name: 'Word fields' }));
+    expect(await screen.findByText('Used in the document')).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('checkbox').at(-1)!); // new_case_Tasks
+    fireEvent.click(screen.getByRole('button', { name: 'Save in the template' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const saved = await OfficePackage.fields(base64ToBytes(a.rows[0].content));
+    expect(saved.relationships.map((r) => r.name)).toEqual(['new_case_Owner_contact', 'new_case_Tasks']);
+    expect(a.rows[0].clientdata).toBe('keep');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Upload New' }));
+    const files = ['Letter.docx', 'Offer.docx'].map((n) => { const f = new File([docx() as BlobPart], n); f.arrayBuffer = async () => docx().slice().buffer as ArrayBuffer; return f; });
+    fireEvent.drop(await screen.findByText('Drop a template here, or click to choose it'), { dataTransfer: { types: ['Files'], files } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Upload (2)' }));
+    await waitFor(() => expect(screen.getAllByText('Uploaded')).toHaveLength(2));
+    expect(a.rows.map((r) => r.name)).toEqual(['Letter', 'Offer']);
   });
   it('copies the selected template to another environment after confirmation', async () => {
     const t = template(); const a = org(DEV, { new_case: 10050 }, [rowOf(t, docx())]); const b = org(UAT, { new_case: 11234 });
