@@ -19,7 +19,7 @@ Power Platform Super Console ("PPSC", "the extension") is a browser extension fo
 |---|---|
 | Dataverse records, metadata, audit history, plug-in traces and code you open | To show, edit, export or move them at your request |
 | Plug-in files (DLL) you choose or download, and the settings of their steps | To register, update or back up plug-ins. A file you choose is read in your browser and sent only to the environment you selected |
-| Definitions of your cloud flows, and the names and owners of flows and connection references (not the credentials of connections) | To list and replace connection references in Flow Connection Switcher at your request. Before a change, a backup file with the flow definitions is saved to your computer; PPSC does not keep or send a copy |
+| Definitions of your cloud flows, and the names and owners of flows and connection references (not the credentials of connections) | To list and replace connection references in Flow Connection Reference Switcher at your request. Before a change, a backup file with the flow definitions is saved to your computer; PPSC does not keep or send a copy |
 | Word and Excel document templates, icons and theme files you choose, download or copy | To manage them at your request. A file you choose is read in your browser and sent only to the environment you selected; a copied template goes only to the target environment you choose |
 | Personal information inside that data, such as user names, email addresses, business units and security roles | To run tools such as Impersonation, Access Checker and Security Role Assignment, and to check whether your roles allow a tool that is limited to administrators and customizers |
 | Details of open Dynamics 365 and Power Platform tabs: address, environment, table, record ID, signed-in user, and the names and labels (not the values) of fields you have not saved yet | To detect the environment and record you are working on and to show the environment banner, the on-page rail and the side panel |
@@ -52,7 +52,7 @@ In your browser's local extension storage:
 
 Collections, queries and drafts contain whatever you type into them.
 
-In memory only, cleared when the browser closes: sign-in tokens, passwords and client secrets from connection strings, secret collection variables, the active impersonation, and the command bar definitions (button names and rules, no records) that Command Bar Inspector or Table Automation Explorer read in the last hour. If you turn off "session only" for impersonation in Settings, the active impersonation is saved on your device until you stop it.
+In memory only, cleared when the browser closes: sign-in tokens, passwords and client secrets from connection strings, secret collection variables, the active impersonation, and the command bar definitions (button names and rules, no records) that Command Bar Inspector or Table Dependency Explorer read in the last hour. If you turn off "session only" for impersonation in Settings, the active impersonation is saved on your device until you stop it.
 
 Passwords and client secrets are never written to disk or to the operation log.
 
@@ -61,7 +61,7 @@ Files you export (CSV, JSON, ZIP, DLL, NUPKG, DOCX, XLSX, XML) are saved where y
 ## Actions that change your browser or environment
 
 - **Clear Cookies & Cache** removes cookies and cached data only for the environments you select, after you confirm. The optional whole-browser HTTP cache choice is clearly labelled.
-- **Impersonation** adds a Dataverse header to requests to the environment you chose, until you stop it. Flow Connection Switcher adds it only to the requests that save a flow as its owner, when you choose that.
+- **Impersonation** adds a Dataverse header to requests to the environment you chose, until you stop it. Flow Connection Reference Switcher adds it only to the requests that save a flow as its owner, when you choose that.
 - **Translation Manager** exports and imports the translations of a solution in your environment to read and save form labels. Where that is not enough, it briefly changes the display language in your own Dataverse user settings and sets it back.
 - **Copy** actions write to the clipboard. PPSC does not read your clipboard with them.
 

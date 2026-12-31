@@ -1,6 +1,6 @@
 # Power Platform Super Console (PPSC): User Guide
 
-PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.31.5**. PPSC puts the tools you normally reach through several portals, the Web API and scripts in a rail and a side panel next to your form, and in one full workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
+PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.31.7**. PPSC puts the tools you normally reach through several portals, the Web API and scripts in a rail and a side panel next to your form, and in one full workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
 
 > **How to read this guide**
 > Part 1 gets you running in five minutes. Part 2 explains how the screens and safety features work. Part 3 is a tool-by-tool reference. Part 4 covers deployment tools (Site Transfer, Data Migrator) and connection strings. Part 5 is troubleshooting and FAQ.
@@ -159,7 +159,7 @@ Whose permissions apply depends on how you connect:
 - **Connection strings.** If the account is a System Administrator, anyone using that connection has administrator rights in that environment. Use an account with only the roles it needs.
 - **GOD Mode** only shows and unlocks fields on your screen. Dataverse still checks your permissions when you save, but rules that exist only on the form, such as hidden or read-only fields, are bypassed.
 - **Bypass custom business logic** is optional and off by default. It skips plug-ins and workflows, not security roles, and Dataverse allows it only for users with the bypass privilege (System Administrators have it by default).
-- **Admin tools** can be opened by anyone, but Dataverse rejects changes from users without the needed role. One tool, [Flow Connection Switcher](#flow-connection-switcher), is also locked in PPSC itself unless you are a System Administrator or System Customizer. See [Privileges that unlock features](#62-privileges-that-unlock-features).
+- **Admin tools** can be opened by anyone, but Dataverse rejects changes from users without the needed role. One tool, [Flow Connection Reference Switcher](#flow-connection-reference-switcher), is also locked in PPSC itself unless you are a System Administrator or System Customizer. See [Privileges that unlock features](#62-privileges-that-unlock-features).
 
 Read-only mode and production confirmations help prevent mistakes; the security roles are the actual protection. To check your own setup, sign in to a DEV environment as a user with a limited role and try to edit a record they cannot change: Dataverse refuses it.
 
@@ -184,7 +184,7 @@ The console's Home page starts with **Environment & Identity**; **Search tools**
 
 Your **Favourites** come next in the side panel. Until you change them, they are (alphabetically):
 
-> Audit History, Create / Update Record, Custom Action & Custom API Tester, FetchXML Builder, Form Data Filler, GOD Mode, JavaScript Manager, Logical Names (Toggle), Option Set Explorer, Plugin Trace Logs, Power Pages Code Studio, Record Cloner, Table Automation Explorer, Translation Manager, User Settings.
+> Audit History, Create / Update Record, Custom Action & Custom API Tester, FetchXML Builder, Form Data Filler, GOD Mode, JavaScript Manager, Logical Names (Toggle), Option Set Explorer, Plugin Trace Logs, Power Pages Code Studio, Record Clone, Table Dependency Explorer, Translation Manager, User Settings.
 
 To change them press **Customize** and click the star on a tile to add or remove it. Favourites are always shown alphabetically. **All tools (including Favourites)** below lists every tool, alphabetically. Your favourites stay in both places; the star in Customize mode shows and changes a tool's favourite status from either list.
 
@@ -242,8 +242,8 @@ Tools marked **⚡** run inside the side panel as well as in the console. Sectio
 |---|---|
 | Environment and identity | Environments, Impersonation Manager |
 | Record and form | Command Bar Inspector, Copy ID, Create / Update Record, Debug Switches, Find on Form, Form Inspector, GOD Mode, Logical Names (Toggle), Open List, Open Record by ID, Quick Toggles, Record Cloner, Record Workbench (Inspector, Editor, Test Data) |
-| Metadata | Column Metadata, Logical Names Explorer, Email Template Properties, File & Image Size Manager, Option Set Explorer, Polymorphic Lookup Manager, Table Automation Explorer, Table Icon Manager, Translation Manager |
-| Administration | Access Checker, Audit Administration, Audit History, Auditing Manager, Document Template Manager, Environment Variables, Flow Connection Switcher, Plugin Trace Logs, Role Tables, Security Role Assignment, Solution Component Mover, Solution Import Status, Table Permissions by Role, User Security Explorer, User Settings, Users with Table Access |
+| Metadata | Column Metadata, Logical Names Explorer, Email Template Properties, File & Image Size Manager, Option Set Explorer, Polymorphic Lookup Manager, Table Dependency Explorer, Table Icon Manager, Translation Manager |
+| Administration | Access Checker, Audit Administration, Audit History, Auditing Manager, Document Template Manager, Environment Variables, Flow Connection Reference Switcher, Plugin Trace Logs, Role Tables, Security Role Assignment, Solution Component Mover, Solution Import Status, Table Permissions by Role, User Security Explorer, User Settings, Users with Table Access |
 | Data | Bulk Update from FetchXML, Compare, Create / Update from JSON, Data Migrator |
 | Development | Clear Cookies & Cache, Dataverse Constant Generator, FetchXML Builder, JavaScript Manager, Modern Theme Designer, Plugin Assembly Backup, Plugin Registration Manager, Query Converter, SQL Query |
 | Power Pages | Portal User Access Checker, Contact Web Roles & Access, Power Pages Code Studio, Power Pages Site Transfer, Table Permissions by Table, Web Role Permissions |
@@ -303,7 +303,7 @@ Switches for what **this browser tab** shows. An active one is marked **ON**, an
 Type a label or column name and **Go to** the field, also on another tab of the form. **Hidden**, **Locked** and **Not on form** list the rest, each with the reason:
 
 - *Form design*: set in the form itself.
-- *Script or rule*: the form design says otherwise, so a script or business rule changed it. **Look for the script or business rule** opens Table Automation Explorer.
+- *Script or rule*: the form design says otherwise, so a script or business rule changed it. **Look for the script or business rule** opens Table Dependency Explorer.
 - *Platform or security*: a read-only record, a calculated or system column, or column security.
 - *Not certain*: PPSC could not read the form definition.
 
@@ -548,7 +548,7 @@ Edit and compare labels across the languages provisioned in the environment.
 
 The free MyMemory service allows about 5,000 characters a day without an account, and labels up to 500 bytes. Grid column headings are not editable labels of their own; translate the column instead.
 
-### Table Automation Explorer
+### Table Dependency Explorer
 Pick a table to see everything that touches it: plug-in steps, workflows and processes, cloud flows, form scripts, Custom APIs, relationships, field dependencies and a dependency graph. Each result is marked **confirmed** (read from metadata) or **inferred** (text match).
 Each component has the right links:
 
@@ -732,21 +732,25 @@ Manages Word and Excel **document templates** and copies them between environmen
 
 A Word template contains the type code of its table, which differs per environment for custom tables; that is why a hand-copied template often fails. PPSC corrects it in the copy; the source is not changed. New copies keep the template ID, so flows that refer to it keep working.
 
-### Flow Connection Switcher
+### Flow Connection Reference Switcher
 Replaces **connection references** in many cloud flows at once, for example to move flows from personal connections to a service account, or to merge the duplicates that solutions leave behind.
 
 **Who can use it:** only users with the security role **System Administrator** or **System Customizer**, assigned directly or through a team. For everybody else the tool is visible but locked: a red box names the roles you need and the roles you have, everything below it is disabled, and no flows are read. Once you have the role, select **Check again**. While you impersonate somebody, that user's roles count. PPSC compares the names of the roles only, so a renamed, translated or copied role is not recognised.
 
-1. **Replace**: tick one or more references. Each shows its connector, its owner and how many flows use it. After the first tick, only references of the same connector stay in the list.
-2. **With this one**: choose the new reference. Only references of the same connector are offered.
-3. **In these flows**: tick the flows to change. Search by flow or owner, or filter by status. A flow's name opens it in Power Automate.
-4. Press **Switch** and confirm. PPSC downloads a backup file, saves the flows one by one, and reads each one back to check it.
+A *connection reference* tells a flow which connection, and so which account, it uses to sign in to a service such as SharePoint or Outlook. The tool asks one question at a time. The steps at the top show your answers; select a step, or **Back**, to change one.
+
+1. **Old reference**: tick what you want to replace, then **Next**. Each entry shows its service, its owner and how many flows use it. After the first tick, only references of the same service stay in the list.
+2. **New reference**: choose what the flows should use instead. Only references of the same service are offered.
+3. **Flows**: tick the flows to change, or use **Select all**. Search by flow or owner, or filter by status. A flow's name opens it in Power Automate.
+4. **Review**: compare *Now* and *After*, read the warnings, choose who saves the flows, then press **Switch** and confirm. PPSC downloads a backup file, saves the flows one by one, and reads each one back to check it.
+
+The result says how many flows were changed and gives the reason for each one that was not. **Undo** puts the earlier references back, **Try again** repeats the flows that failed or were not done, and **Switch other flows** starts from the beginning.
 
 - **Missing** marks a reference that flows still use but that is not in this environment. You can replace it like any other. **No connection** means that no connection is chosen for the reference yet, so flows cannot run with it.
-- **Save as**: whoever saves a flow needs access to the connection behind the new reference. *Owner of each flow* saves every flow as its owner; this needs the privilege *Act on Behalf of Another User*. *Me* saves them as you. Flows owned by a team are always saved as you. While you impersonate somebody, flows are saved as that user.
+- **Who saves the flows?** Whoever saves a flow needs access to the connection behind the new reference. *The owner of each flow* is the usual choice; it needs the privilege *Act on Behalf of Another User*. *Me* saves them as you. Flows owned by a team are always saved as you. While you impersonate somebody, flows are saved as that user.
 - Only the reference is changed. The triggers, actions and everything else in the flow stay exactly as they were.
-- If a flow cannot be saved, the others continue, and the result gives the reason. A flow that somebody edited in the meantime is not overwritten. **Cancel** stops after the flow that is being saved.
-- **Undo** in the result, or **Undo from file** with the backup file later on, puts the earlier references back. Other edits made to the flows since then stay.
+- If a flow cannot be saved, the others continue. A flow that somebody edited in the meantime is not overwritten. **Cancel** stops after the flow that is being saved.
+- **Undo from file** does the same as *Undo* later on, with the backup file. Other edits made to the flows since then stay.
 - **Usage CSV** lists which flow uses which connection reference, for the whole environment.
 
 The backup file contains the complete definitions of the changed flows. Keep it as safe as the flows themselves.
@@ -1167,7 +1171,7 @@ Optional parts: `TenantId=<guid or domain>` (otherwise found automatically), `Ap
 | A translation saved but is not visible | Check the language pack and the user's display language; then **Clear Cookies & Cache** and reload the app |
 | SQL statement rejected | The message gives the reason and position; check the **Compatibility** tab in SQL Query |
 | A solution import is missing or looks old | Press **Refresh** and choose **Full history**. If a note says that Solution History could not be read, queued imports are not shown |
-| Flow Connection Switcher is locked, with a red box | You need the role *System Administrator* or *System Customizer*. Ask your administrator, then select **Check again** |
+| Flow Connection Reference Switcher is locked, with a red box | You need the role *System Administrator* or *System Customizer*. Ask your administrator, then select **Check again** |
 | GOD Mode or Logical Names does nothing | Open a record form in a CRM tab of the selected environment, then try again |
 | A trace log or audit history is empty | Check that trace logging or auditing is switched on, and your filters |
 | A role shows *No match in BU* | Create or import the role in the target's business unit |
@@ -1245,7 +1249,7 @@ All console shortcuts can be changed in **Settings**.
 | Trace logging setting | System Administrator |
 | Publishing web resources and metadata | System Customizer or System Administrator |
 | Plugin Registration Manager, Solution Component Mover, Table Icon Manager, File & Image Size Manager, Modern Theme Designer, editing options in Option Set Explorer | System Customizer or System Administrator. To change the value of an option, also read and write on every record that has it |
-| Flow Connection Switcher | The role System Administrator or System Customizer, checked by name; without it the tool is locked. Also read on Connection Reference, read and write on Process (the flows), and access to the connection behind the new reference. *Save as: Owner of each flow* also needs Act on Behalf of Another User |
+| Flow Connection Reference Switcher | The role System Administrator or System Customizer, checked by name; without it the tool is locked. Also read on Connection Reference, read and write on Process (the flows), and access to the connection behind the new reference. Saving as *The owner of each flow* also needs Act on Behalf of Another User |
 | Document Template Manager | Create, write and delete on Document Template (or Personal Document Template), in the target too |
 | Security role assignment | Assign role privileges in the target business unit |
 | SQL Query data changes, Bulk Update from FetchXML, Audit restore | The normal create, write or delete privilege on the table |

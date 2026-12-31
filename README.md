@@ -7,7 +7,7 @@ PPSC is a Manifest V3 extension for Chromium browsers (Google Chrome, Microsoft 
 | | |
 |---|---|
 | Stack | TypeScript · React 18 · Vite 5 · Tailwind 3 · shadcn-style components (Radix) · Lucide · Zustand · Monaco · Zod · Vitest + RTL |
-| Package | `release/ppsc-2026.12.31.5.zip` · unpacked build in `dist/` |
+| Package | `release/ppsc-2026.12.31.7.zip` · unpacked build in `dist/` |
 | Tests | 640 automated tests (mocked Dataverse) — see [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md) |
 
 ## Tools
@@ -18,7 +18,7 @@ PPSC is a Manifest V3 extension for Chromium browsers (Google Chrome, Microsoft 
 | Record & form | Copy ID, Open Record by ID, Open List, **All Attributes – Record Inspector & Editor** (metadata-driven editors, change set, preview, business-logic suppression), Form Inspector (read-only inspection), GOD Mode (show/unlock all fields, client-side), Logical Name Display Mode, Form Data Filler (+ PDF/TXT), **Create / Update Record**, Record Cloner |
 | Metadata | Logical Name Explorer, Option Set Explorer (copyable choice tables; add, change, reorder and remove options of global and local choices in every enabled language, with free auto-translate), Translation Manager (with free auto-translate), **Polymorphic Lookup Manager** (create multi-table lookups; add/remove/edit referenced tables), **Table Icon Manager** (assign SVG icons to custom tables), **File & Image Size Manager** (change the maximum size of existing file and image columns), **Email Template Properties** (`{!table:column;}` placeholders for one, several or all tables) |
 | Administration | Access Checker, Environment Variables, Plugin Trace Logs, Audit History, Audit Administration, **Auditing Manager** (enable/disable table & column auditing), **Security Role Assignment** (assign / clone roles to users and teams), **Table Permissions by Role**, **Role Tables**, **User Security Explorer** (roles of every user, directly and through teams, and their table permissions), **Users with Table Access** |
-| Cloud flows | **Flow Connection Switcher** (replace connection references in many flows at once, with backup and undo) |
+| Cloud flows | **Flow Connection Reference Switcher** (replace connection references in many flows at once, with backup and undo) |
 | Solutions | **Solution Component Mover** (copy or move components between solutions), **Solution Import Status** (import jobs and Solution History in one list) |
 | Templates & branding | **Document Template Manager** (Word and Excel templates; copy to another environment), **Modern Theme Designer** (create and apply themes for model-driven apps) |
 | Plug-ins | **Plugin Registration Manager** (assemblies, classes, steps, images), **Plugin Assembly Backup** (download DLLs, single or ZIP) |
@@ -36,7 +36,7 @@ Global search: **Ctrl/⌘+K**. Browser shortcuts: Ctrl+Shift+P (console), Alt+Sh
 npm install
 npm run build        # icons + typecheck + vite builds → dist/
 npm test             # 702 tests
-npm run package      # build + release/ppsc-2026.12.31.5.zip
+npm run package      # build + release/ppsc-2026.12.31.7.zip
 npm run screenshots  # store images from the build → docs/store/
 ```
 

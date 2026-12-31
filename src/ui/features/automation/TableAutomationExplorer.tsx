@@ -300,7 +300,7 @@ export default function TableAutomationExplorer({ params, compact, openTool }: F
   if (compact) return body;
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <PanelHeader icon={<Network className="size-5" />} title="Table Automation Explorer" subtitle="Everything that runs against a table, and what depends on it — with confirmed and inferred links kept apart." />
+      <PanelHeader icon={<Network className="size-5" />} title="Table Dependency Explorer" subtitle="Everything that runs against a table, and what depends on it — with confirmed and inferred links kept apart." />
       {body}
     </div>
   );

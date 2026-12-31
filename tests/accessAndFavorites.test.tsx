@@ -143,7 +143,7 @@ describe('Popup favourites', () => {
     render(<PopupApp />);
     const names = () => screen.getAllByRole('button').map((b) => b.getAttribute('aria-label')).filter((l): l is string => !!l && !/^(Add|Remove|Move) /.test(l));
     const all = names();
-    const favs = ['Audit History', 'Create / Update Record', 'Custom Action & Custom API Tester', 'FetchXML Builder', 'Form Data Filler', 'GOD Mode', 'JavaScript Manager', 'Logical Names (Toggle)', 'Option Set Explorer', 'Plugin Trace Logs', 'Power Pages Code Studio', 'Record Clone', 'Table Automation Explorer', 'Translation Manager', 'User Settings'];
+    const favs = ['Audit History', 'Create / Update Record', 'Custom Action & Custom API Tester', 'FetchXML Builder', 'Form Data Filler', 'GOD Mode', 'JavaScript Manager', 'Logical Names (Toggle)', 'Option Set Explorer', 'Plugin Trace Logs', 'Power Pages Code Studio', 'Record Clone', 'Table Dependency Explorer', 'Translation Manager', 'User Settings'];
     const start = all.indexOf('Audit History');
     expect(all.slice(start, start + favs.length)).toEqual(favs);
     // "All tools (including Favourites)" lists every tool, favourites included, alphabetically

@@ -195,3 +195,9 @@ All 74 test files, 888 tests passed (same 36 known Monaco "Errors"); lint withou
 
 ## Update 2026-12-31 (release 2026.12.31.5)
 Flow Connection Switcher is locked without the role System Administrator or System Customizer. All 74 test files, 894 tests passed (same 36 known Monaco "Errors"); lint without errors; `npm run package` built `release/ppsc-2026.12.31.5.zip` (270 files; archive and manifest version checked). Six new tests: locked with another role, with no role and when the roles cannot be read (only *Check again* is usable, no flows or references are read); open with either role, in any case or through a team; *Check again*; the impersonated user's roles count. The locked and open screens were viewed with sample data, the locked one in both themes and in a narrow window. **Not yet run against a live environment.**
+
+## Update 2026-12-31 (Flow Connection Reference Switcher in four steps, two tools renamed)
+*Flow Connection Switcher* is now *Flow Connection Reference Switcher*, and *Table Automation Explorer* is now *Table Dependency Explorer*; earlier entries keep the old names. All 74 test files, 894 tests passed (same 36 known Monaco "Errors"); lint without errors; `npm run build` completed. The screen test now follows the steps: one question at a time, *Next* only after an answer, going back keeps the answers, review, confirmation, result, undo and start again. All steps were viewed with sample data, the review in both themes and in a narrow window. **Not yet run against a live environment.**
+
+## Update 2026-12-31 (release 2026.12.31.7)
+All 74 test files, 894 tests passed (same 36 known Monaco "Errors"); lint without errors; `npm run package` built `release/ppsc-2026.12.31.7.zip` (270 files; archive and manifest version checked). All links inside the user guide were checked. **Not yet run against a live environment.**

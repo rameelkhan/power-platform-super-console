@@ -40,7 +40,7 @@
 - Attributes that are derived (`AttributeOf`) or logical are skipped. Names are split into words using the schema name; custom naming may need a prefix to avoid collisions, which are reported as warnings and renamed with a numeric suffix.
 - The ZIP uses the store method (no compression) so no dependency is needed.
 
-## Table Automation Explorer
+## Table Dependency Explorer
 - Cloud flows come from the Dataverse `workflow` table (solution-aware flows). Flows outside solutions, or other environments, are invisible; this is not a tenant inventory. Trigger and action tables are parsed from `clientdata`; text-only matches are labelled *inferred*.
 - Form events come from the published form XML. JavaScript of the command bar and of views is read by **Field dependencies** only (the command bar on request); the other tabs do not list it.
 - Secure plug-in configuration is never retrieved; only its presence is shown.
@@ -177,7 +177,7 @@ Polymorphic lookups: creating a lookup or adding a table needs an unmanaged solu
 - An update that changes the major or minor version is allowed with a warning; Dataverse may refuse it.
 - A backup cannot be restored automatically. Assemblies stored on disk or in the GAC cannot be downloaded.
 
-## Flow Connection Switcher
+## Flow Connection Reference Switcher
 - The role check compares names only: *System Administrator* and *System Customizer*, in any upper or lower case. A renamed or copied role, or the translated names in an organization whose base language is not English, keeps the tool locked. A custom role with one of these names opens it.
 - The lock is a convenience in PPSC, not a security boundary. Dataverse still decides what a user may change, here and in every other client.
 - If the roles cannot be read, the tool stays locked.
@@ -187,7 +187,7 @@ Polymorphic lookups: creating a lookup or adding a table needs an unmanaged solu
 - Canvas apps, Copilot Studio agents and other components that use the replaced reference are not changed. The replaced reference is not deleted.
 - The new reference is not added to the solution of the flow. Add it there before you export the solution.
 - Changing a managed flow creates an unmanaged layer on it.
-- An owner who is disabled or has no Microsoft Entra object ID cannot be used to save. Choose *Save as: Me*.
+- An owner who is disabled or has no Microsoft Entra object ID cannot be used to save. Choose *Me* under *Who saves the flows?*.
 - Not run against a live environment yet.
 
 ## Solution Component Mover
@@ -248,5 +248,5 @@ Polymorphic lookups: creating a lookup or adding a table needs an unmanaged solu
 - Neither has been run against a live environment yet.
 
 ## Third round
-- **Table Automation Explorer** reads only table metadata on *Explore*; each component type is read when its tab is opened (or from the loaded-sources bar), with Retry on failure, so one slow query no longer blocks the rest. *All components*, *Graph*, *Dependencies* and *Field dependencies* show what has been loaded so far and say which sources are missing.
+- **Table Dependency Explorer** reads only table metadata on *Explore*; each component type is read when its tab is opened (or from the loaded-sources bar), with Retry on failure, so one slow query no longer blocks the rest. *All components*, *Graph*, *Dependencies* and *Field dependencies* show what has been loaded so far and say which sources are missing.
 - **Access Checker** can check one, several or all model-driven apps, with or without a record. "All" uses one request for apps and their roles and falls back to per-app reads.

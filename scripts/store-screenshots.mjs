@@ -461,7 +461,7 @@ const scenes = [
     },
   },
   {
-    file: '04-table-automation-explorer', zoom: 0.8, title: 'See everything that runs on a table',
+    file: '04-table-dependency-explorer', zoom: 0.8, title: 'See everything that runs on a table',
     points: [
       { t: 'Every kind of automation', d: 'Plug-ins, processes, flows, form scripts and Custom APIs.', at: `['All 18', 'Relationship'].map((t) => $vis('button').findLast((b) => b.textContent.trim() === t))` },
       { t: 'All in one list', d: 'Search, open, copy or export what acts on the table.', at: `$row('SendAccountToErp')` },

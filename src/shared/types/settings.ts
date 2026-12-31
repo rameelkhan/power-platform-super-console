@@ -76,7 +76,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
 /**
  * Favourite tools shown until the user changes them (shown alphabetically): Audit History, Create / Update Record,
  * FetchXML Builder, Form Data Filler, GOD Mode, JavaScript Manager, Logical Names (Toggle), Option Set Explorer,
- * Plugin Trace Logs, Power Pages Code Studio, Record Clone, Table Automation Explorer, Translation Manager, User Settings,
+ * Plugin Trace Logs, Power Pages Code Studio, Record Clone, Table Dependency Explorer, Translation Manager, User Settings,
  * and the Custom Action & Custom API Tester (listed first, alphabetically: "Custom…" sorts after "Create…" in the popup).
  */
 export const DEFAULT_POPUP_FAVORITES = [

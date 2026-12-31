@@ -248,7 +248,7 @@ describe('portal editor', () => {
   });
 });
 
-describe('component links (Table Automation Explorer)', () => {
+describe('component links (Table Dependency Explorer)', () => {
   const full = { origin: 'https://contoso.crm.dynamics.com', envId: ENV_ID };
   const id = 'aaaaaaaa-0000-0000-0000-000000000001';
 

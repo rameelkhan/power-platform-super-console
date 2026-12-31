@@ -72,7 +72,7 @@ PPSC helps developers and administrators inspect, test and troubleshoot their ow
 > • Web API Playground with OData builder, collections and Postman import/export
 > • Form Inspector, GOD Mode (client-side), logical names, Form Data Filler, Record Cloner
 > • Environment variables, plug-in trace logs, audit history, translations, option sets, JavaScript web resources
-> • Flow Connection Switcher: replace connection references in many cloud flows at once, with backup and undo
+> • Flow Connection Reference Switcher: replace connection references in many cloud flows at once, with backup and undo
 > • Document Template Manager: copy Word and Excel templates between environments
 > • Table icons for custom tables, and a Modern Theme Designer for model-driven apps
 > • Add, change and remove the options of global and local choices, in every enabled language

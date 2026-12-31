@@ -16,7 +16,7 @@
 - Any request can opt out with "Send as authenticated user" (Playground checkbox / `identity: 'authenticated'`). User discovery always runs as the authenticated user.
 - Session-only by default. It is never auto-activated, history is kept locally, and **Stop Impersonation** is available in both UIs.
 - It does not change who is signed in. With **Also impersonate the CRM page** on (the default), a `declarativeNetRequest` session rule adds the header to every `/api/` request to that environment, including the CRM page's own requests, until you stop. With it off, only PPSC's requests are affected.
-- **Flow Connection Switcher** with *Save as: Owner of each flow* sends the header only with the request that saves a flow and the test requests before it. It needs no activation, installs no rule and does not affect the CRM page. Nothing is saved unless Dataverse ran the test as the owner.
+- **Flow Connection Reference Switcher** with *Who saves the flows? The owner of each flow* sends the header only with the request that saves a flow and the test requests before it. It needs no activation, installs no rule and does not affect the CRM page. Nothing is saved unless Dataverse ran the test as the owner.
 
 ## Business-logic suppression (Record Workbench, SQL Query, Create / Update from JSON, Data Migrator)
 - `MSCRM.BypassBusinessLogicExecution: CustomSync | CustomAsync | CustomSync,CustomAsync` requires **prvBypassCustomBusinessLogic**. This is a different privilege from Delegate. It suppresses custom plug-ins and workflows only; Microsoft system logic still runs.

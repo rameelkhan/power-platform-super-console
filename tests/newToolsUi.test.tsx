@@ -125,7 +125,7 @@ describe('FetchXML Builder UI (mocked)', () => {
 
 import TableAutomationExplorer from '../src/ui/features/automation/TableAutomationExplorer';
 
-describe('Table Automation Explorer UI (mocked)', () => {
+describe('Table Dependency Explorer UI (mocked)', () => {
   it('is registered, explores a table and shows sections with counts, and per-source errors', async () => {
     expect(FEATURE_MAP.get('table-automation')?.category).toBe('Metadata');
     await setup();

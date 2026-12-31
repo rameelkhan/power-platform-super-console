@@ -70,7 +70,7 @@ const holds = (refs: FlowRef[], changes: RefChange[]) => changes.every((c) => re
 /** Dataverse's answer, with what to do about it for the refusals that flows are known for. */
 function explain(e: unknown, state: FlowState): string {
   const d = describeError(e);
-  if (/ConnectionAuthorizationFailed|permission.{0,60}connection|connection.{0,60}permission/i.test(d.message)) return `${d.message} The user who saves the flow needs access to the connection behind the new reference: share that connection, or change “Save as”.`;
+  if (/ConnectionAuthorizationFailed|permission.{0,60}connection|connection.{0,60}permission/i.test(d.message)) return `${d.message} The user who saves the flow needs access to the connection behind the new reference: share that connection, or choose another option under “Who saves the flows?”.`;
   if (e instanceof DataverseError && e.code?.toLowerCase() === '0x80040203' && state !== 'On') return `Dataverse does not accept the change while this flow is ${state === 'Off' ? 'off' : 'suspended'}. Turn it on and try again. (${d.message})`;
   return d.hint ? `${d.message} ${d.hint}` : d.message;
 }
@@ -78,7 +78,7 @@ function explain(e: unknown, state: FlowState): string {
 /** Finds a way to run requests as this user, and proves it. Throws when Dataverse does not run them as the user. */
 async function contextFor(client: DataverseClient, ownerId: string, ownerName: string, me: string): Promise<ImpersonationContext> {
   const u = await client.get<DataverseUser>(`systemusers(${ownerId})?$select=systemuserid,fullname,azureactivedirectoryobjectid,isdisabled`, { operation: 'Read flow owner' });
-  const advice = 'Choose “Save as: Me” or change the owner of the flow.';
+  const advice = 'Choose “Me” under “Who saves the flows?”, or change the owner of the flow.';
   if (u.isdisabled) throw new Error(`The owner ${u.fullname || ownerName} is disabled, so PPSC cannot save as them. ${advice}`);
   if (!isGuid(u.azureactivedirectoryobjectid ?? '')) throw new Error(`The owner ${u.fullname || ownerName} has no Microsoft Entra object ID, so PPSC cannot save as them. ${advice}`);
   const now = new Date().toISOString();
@@ -90,7 +90,7 @@ async function contextFor(client: DataverseClient, ownerId: string, ownerName: s
     const ctx = context(delivery);
     let probe;
     try { probe = await probeCaller(client, ctx); } catch (e) {
-      if (e instanceof DataverseError && e.isForbidden) throw new Error(`Saving as ${ctx.target.fullname} was refused: ${e.message} You need the privilege “Act on Behalf of Another User” (Delegate role). Or choose “Save as: Me”.`);
+      if (e instanceof DataverseError && e.isForbidden) throw new Error(`Saving as ${ctx.target.fullname} was refused: ${e.message} You need the privilege “Act on Behalf of Another User” (Delegate role). Or choose “Me” under “Who saves the flows?”.`);
       throw e;
     }
     if (sameGuid(probe.userId, ownerId)) return ctx;
@@ -214,7 +214,7 @@ export const FlowConnectionService = {
     let b: Partial<FlowBackup> | null;
     try { b = JSON.parse(text) as Partial<FlowBackup>; } catch { throw new Error('This file is not JSON.'); }
     const valid = b?.format === BACKUP_FORMAT && Array.isArray(b.flows) && b.flows.every((f) => isGuid(f?.id ?? '') && Array.isArray(f.changes) && f.changes.every((c) => [c?.key, c?.from, c?.to].every((v) => typeof v === 'string' && v)));
-    if (!valid) throw new Error('This is not a backup file of Flow Connection Switcher.');
+    if (!valid) throw new Error('This is not a backup file of Flow Connection Reference Switcher.');
     if (b!.version !== 1) throw new Error('This backup was made by a newer version of PPSC.');
     if (normalizeOrigin(b!.environment ?? '') !== normalizeOrigin(envUrl)) throw new Error(`This backup belongs to ${b!.environment}. Switch to that environment first.`);
     return b as FlowBackup;

@@ -149,7 +149,7 @@ describe('switching flow connections', () => {
   });
 });
 
-describe('Flow Connection Switcher screen', () => {
+describe('Flow Connection Reference Switcher screen', () => {
   beforeEach(() => { vi.spyOn(ExportService, 'json').mockImplementation(() => undefined); });
   afterEach(() => { vi.restoreAllMocks(); useAppStore.setState({ environments: [], activeEnvId: null, impersonation: {} }); });
   it('guides from the reference to the flows, switches after confirmation and undoes', async () => {
@@ -160,24 +160,44 @@ describe('Flow Connection Switcher screen', () => {
     await StorageService.set(StorageKeys.environments, [env]);
     useAppStore.setState({ environments: [env], activeEnvId: env.id });
     render(<FlowConnectionSwitcher />);
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'SP old' }));
+    const next = () => fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByRole('heading', { name: 'Which connection reference do you want to replace?' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    expect(screen.queryAllByRole('radio')).toEqual([]);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'SP old' }));
     expect(screen.getByText('Missing')).toBeInTheDocument();
+    next();
+    expect(screen.getByRole('heading', { name: 'Which connection reference should the flows use instead?' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
     // Only existing references of the same connector are offered.
     expect(screen.getAllByRole('radio').map((r) => r.getAttribute('aria-label'))).toEqual(['SP second', 'SP main']);
     fireEvent.click(screen.getByRole('radio', { name: 'SP main' }));
+    next();
     fireEvent.change(screen.getByPlaceholderText('Search flow or owner…'), { target: { value: 'sync' } });
     expect(screen.queryByText('Approve order')).toBeNull();
     fireEvent.click(screen.getByRole('checkbox', { name: /Sync files/ }));
+    next();
+    // The review names the old and new connection and the flow; earlier answers can still be changed.
+    expect(screen.getByRole('heading', { name: '1 flow will change' })).toBeInTheDocument();
+    expect(screen.getByText('Sync files')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'The owner of each flow' })).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: /New reference/ }));
+    expect(screen.getByRole('radio', { name: 'SP main' })).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: /Review/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Switch 1 flow' }));
     const dialog = await screen.findByRole('dialog');
     expect(w.saves).toEqual([]);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Switch' }));
     expect(await screen.findByText('Switched: 1')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '1 flow now uses SP main' })).toBeInTheDocument();
     expect(names(w.flows[F.b])).toEqual(['new_sp_main']);
     expect(ExportService.json).toHaveBeenCalledWith('flow-connections-backup', expect.objectContaining({ format: 'ppsc-flow-connections' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Undo 1 flow' }));
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(w.flows[F.b].clientdata).toBe(before));
+    expect(await screen.findByRole('heading', { name: '1 flow put back' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Switch other flows' }));
+    expect(await screen.findByRole('checkbox', { name: 'SP old' })).not.toBeChecked();
   });
   it('refuses a file that is not a backup', async () => {
     const env = makeEnv();
@@ -206,7 +226,7 @@ describe('Flow Connection Switcher screen', () => {
     expect(alert).toHaveTextContent('Only users with the security role System Administrator or System Customizer can use this tool.');
     expect(alert).toHaveTextContent(text);
     expect(alert.className).toMatch(/border-destructive.*text-destructive/);
-    expect(screen.getByRole('heading', { name: '3. In these flows' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Which connection reference do you want to replace?' })).toBeInTheDocument();
     // Only “Check again” can be used, and nothing was read.
     const usable = [...screen.getAllByRole('button'), ...screen.getAllByRole('textbox'), ...screen.getAllByRole('combobox'), ...screen.getAllByRole('checkbox')].filter((e) => !e.matches(':disabled'));
     expect(usable.map((e) => e.textContent?.trim())).toEqual(['Check again']);
