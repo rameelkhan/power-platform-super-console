@@ -178,6 +178,9 @@ Polymorphic lookups: creating a lookup or adding a table needs an unmanaged solu
 - A backup cannot be restored automatically. Assemblies stored on disk or in the GAC cannot be downloaded.
 
 ## Flow Connection Switcher
+- The role check compares names only: *System Administrator* and *System Customizer*, in any upper or lower case. A renamed or copied role, or the translated names in an organization whose base language is not English, keeps the tool locked. A custom role with one of these names opens it.
+- The lock is a convenience in PPSC, not a security boundary. Dataverse still decides what a user may change, here and in every other client.
+- If the roles cannot be read, the tool stays locked.
 - Only cloud flows in a solution are listed; Dataverse does not hold the others. A flow that uses a connection directly, without a connection reference, is not listed under any reference.
 - Dataverse can refuse to change a flow that is off or suspended. Turn it on first.
 - PPSC shows whether a connection is chosen for a reference, not whether that connection still works, and cannot check beforehand who may use it. Dataverse decides that when the flow is saved.

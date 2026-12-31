@@ -1,6 +1,6 @@
 # Power Platform Super Console (PPSC): User Guide
 
-PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.31.4**. PPSC puts the tools you normally reach through several portals, the Web API and scripts in a rail and a side panel next to your form, and in one full workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
+PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.31.5**. PPSC puts the tools you normally reach through several portals, the Web API and scripts in a rail and a side panel next to your form, and in one full workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
 
 > **How to read this guide**
 > Part 1 gets you running in five minutes. Part 2 explains how the screens and safety features work. Part 3 is a tool-by-tool reference. Part 4 covers deployment tools (Site Transfer, Data Migrator) and connection strings. Part 5 is troubleshooting and FAQ.
@@ -159,7 +159,7 @@ Whose permissions apply depends on how you connect:
 - **Connection strings.** If the account is a System Administrator, anyone using that connection has administrator rights in that environment. Use an account with only the roles it needs.
 - **GOD Mode** only shows and unlocks fields on your screen. Dataverse still checks your permissions when you save, but rules that exist only on the form, such as hidden or read-only fields, are bypassed.
 - **Bypass custom business logic** is optional and off by default. It skips plug-ins and workflows, not security roles, and Dataverse allows it only for users with the bypass privilege (System Administrators have it by default).
-- **Admin tools** can be opened by anyone, but Dataverse rejects changes from users without the needed role. See [Privileges that unlock features](#62-privileges-that-unlock-features).
+- **Admin tools** can be opened by anyone, but Dataverse rejects changes from users without the needed role. One tool, [Flow Connection Switcher](#flow-connection-switcher), is also locked in PPSC itself unless you are a System Administrator or System Customizer. See [Privileges that unlock features](#62-privileges-that-unlock-features).
 
 Read-only mode and production confirmations help prevent mistakes; the security roles are the actual protection. To check your own setup, sign in to a DEV environment as a user with a limited role and try to edit a record they cannot change: Dataverse refuses it.
 
@@ -184,7 +184,7 @@ The console's Home page starts with **Environment & Identity**; **Search tools**
 
 Your **Favourites** come next in the side panel. Until you change them, they are (alphabetically):
 
-> Audit History, Create / Update Record, Custom Action & Custom API Tester, FetchXML Builder, Form Data Filler, GOD Mode, JavaScript Manager, Logical Names (Toggle), Option Set Explorer, Plugin Trace Logs, Power Pages Code Studio, Record Clone, Table Automation Explorer, Translation Manager, User Settings.
+> Audit History, Create / Update Record, Custom Action & Custom API Tester, FetchXML Builder, Form Data Filler, GOD Mode, JavaScript Manager, Logical Names (Toggle), Option Set Explorer, Plugin Trace Logs, Power Pages Code Studio, Record Cloner, Table Automation Explorer, Translation Manager, User Settings.
 
 To change them press **Customize** and click the star on a tile to add or remove it. Favourites are always shown alphabetically. **All tools (including Favourites)** below lists every tool, alphabetically. Your favourites stay in both places; the star in Customize mode shows and changes a tool's favourite status from either list.
 
@@ -735,6 +735,8 @@ A Word template contains the type code of its table, which differs per environme
 ### Flow Connection Switcher
 Replaces **connection references** in many cloud flows at once, for example to move flows from personal connections to a service account, or to merge the duplicates that solutions leave behind.
 
+**Who can use it:** only users with the security role **System Administrator** or **System Customizer**, assigned directly or through a team. For everybody else the tool is visible but locked: a red box names the roles you need and the roles you have, everything below it is disabled, and no flows are read. Once you have the role, select **Check again**. While you impersonate somebody, that user's roles count. PPSC compares the names of the roles only, so a renamed, translated or copied role is not recognised.
+
 1. **Replace**: tick one or more references. Each shows its connector, its owner and how many flows use it. After the first tick, only references of the same connector stay in the list.
 2. **With this one**: choose the new reference. Only references of the same connector are offered.
 3. **In these flows**: tick the flows to change. Search by flow or owner, or filter by status. A flow's name opens it in Power Automate.
@@ -1106,7 +1108,7 @@ Pressing **Move** first checks for problems that can be known in advance: names 
 
 ## Connection strings (temporary connections)
 
-Both **Site Transfer** and **Data Migrator** can connect with a connection string instead of your browser session. This is for deploying to an environment where you sign in with a different account, or with an application.
+**Site Transfer**, **Data Migrator** and **Document Template Manager** (*Copy to environment*) can connect with a connection string instead of your browser session. This is for deploying to an environment where you sign in with a different account, or with an application.
 
 ### Formats
 
@@ -1138,7 +1140,7 @@ Optional parts: `TenantId=<guid or domain>` (otherwise found automatically), `Ap
 ### Isolation and lifetime
 
 - It uses its **own token**. It does not read or change your browser's cookies, so the account you are signed in with in the browser is **not affected**, and impersonation is never applied to it.
-- Tokens, passwords and secrets live **in memory only**. They are dropped when you press **Disconnect**, when the move or migration finishes (default, can be switched off), when you close the tool tab, and when the extension reloads or the browser restarts.
+- Tokens, passwords and secrets live **in memory only**. They are dropped when you press **Disconnect**, when the move or migration finishes (default in Site Transfer and Data Migrator, can be switched off), when you close the tool tab, and when the extension reloads or the browser restarts.
 - Secrets are never stored on disk, never written to the Operation Log, and never shown again after you connect.
 
 ---
@@ -1164,7 +1166,8 @@ Optional parts: `TenantId=<guid or domain>` (otherwise found automatically), `Ap
 | "No model-driven form is open" | Open a record form (not a list or dashboard) and press refresh in PPSC |
 | A translation saved but is not visible | Check the language pack and the user's display language; then **Clear Cookies & Cache** and reload the app |
 | SQL statement rejected | The message gives the reason and position; check the **Compatibility** tab in SQL Query |
-| A solution import is missing or looks old | Press **Reload list**; an import with no import job yet is not listed |
+| A solution import is missing or looks old | Press **Refresh** and choose **Full history**. If a note says that Solution History could not be read, queued imports are not shown |
+| Flow Connection Switcher is locked, with a red box | You need the role *System Administrator* or *System Customizer*. Ask your administrator, then select **Check again** |
 | GOD Mode or Logical Names does nothing | Open a record form in a CRM tab of the selected environment, then try again |
 | A trace log or audit history is empty | Check that trace logging or auditing is switched on, and your filters |
 | A role shows *No match in BU* | Create or import the role in the target's business unit |
@@ -1210,7 +1213,7 @@ Not yet. It moves `adx_` and `mspp_` sites. Code Studio can edit all three model
 System → **Operation Log**. It lists every request PPSC sent, locally on your machine.
 
 **How do I reset my favourites to the default?**
-Add and remove favourites in **Customize** until the list matches the default above, or clear PPSC's stored settings in **Settings**.
+Add and remove favourites in **Customize** until the list matches the [default list](#26-tools-for-the-page-you-are-on-recent-tools-and-favourites).
 
 ---
 
@@ -1242,7 +1245,7 @@ All console shortcuts can be changed in **Settings**.
 | Trace logging setting | System Administrator |
 | Publishing web resources and metadata | System Customizer or System Administrator |
 | Plugin Registration Manager, Solution Component Mover, Table Icon Manager, File & Image Size Manager, Modern Theme Designer, editing options in Option Set Explorer | System Customizer or System Administrator. To change the value of an option, also read and write on every record that has it |
-| Flow Connection Switcher | Read on Connection Reference, read and write on Process (the flows), and access to the connection behind the new reference. *Save as: Owner of each flow* also needs Act on Behalf of Another User |
+| Flow Connection Switcher | The role System Administrator or System Customizer, checked by name; without it the tool is locked. Also read on Connection Reference, read and write on Process (the flows), and access to the connection behind the new reference. *Save as: Owner of each flow* also needs Act on Behalf of Another User |
 | Document Template Manager | Create, write and delete on Document Template (or Personal Document Template), in the target too |
 | Security role assignment | Assign role privileges in the target business unit |
 | SQL Query data changes, Bulk Update from FetchXML, Audit restore | The normal create, write or delete privilege on the table |

@@ -12,6 +12,7 @@ import { Badge, Button, Checkbox, Field, Select } from '../../components/ui/prim
 import { EmptyState, ErrorState, LoadingState, Notice, PanelHeader, SearchInput } from '../../components/common';
 import { DataTable, type Column } from '../../components/DataTable';
 import { useConfirm } from '../../components/Dialog';
+import { RoleLockNotice, useRequiredRole } from '../../components/RoleGate';
 import { cn } from '../../lib/cn';
 import { useAppStore } from '../../state/appStore';
 import { useAction, useActiveEnv, useActiveImpersonation, useAsync, useClient } from '../../hooks/useEnv';
@@ -20,6 +21,9 @@ const STATUS: Record<SwitchStatus, [label: string, variant: 'success' | 'seconda
   switched: ['Switched', 'success'], check: ['Switched, please check', 'warning'], unchanged: ['Nothing to change', 'secondary'], failed: ['Failed', 'destructive'], cancelled: ['Not done', 'secondary'],
 };
 const STATE: Record<FlowState, 'success' | 'secondary' | 'warning'> = { On: 'success', Off: 'secondary', Suspended: 'warning' };
+const TITLE = 'Flow Connection Switcher';
+/** Security roles that may use the tool, by name. */
+const ROLES = ['System Administrator', 'System Customizer'] as const;
 /** Rows drawn per list; the search narrows longer ones. */
 const LIST_MAX = 200;
 
@@ -29,14 +33,18 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 export default function FlowConnectionSwitcher(_: FeatureProps) {
   const env = useActiveEnv();
   const client = useClient();
+  const impersonation = useActiveImpersonation();
   if (!env || !client) return <EmptyState title="No environment" message="Select a Dataverse environment first." />;
-  return <Switcher key={env.id} env={env} client={client} />;
+  // Another user starts from the beginning: nothing chosen or read as the one before stays.
+  return <Switcher key={`${env.id} ${impersonation?.target.systemuserid ?? ''}`} env={env} client={client} />;
 }
 
 function Switcher({ env, client }: { env: DataverseEnvironment; client: DataverseClient }) {
   const { confirm, dialog } = useConfirm();
   const notifyError = useAppStore((s) => s.notifyError);
   const impersonation = useActiveImpersonation();
+  const access = useRequiredRole(client, impersonation, ROLES);
+  const locked = access.state !== 'allowed';
   const [sources, setSources] = React.useState<string[]>([]);
   const [targetName, setTargetName] = React.useState('');
   const [connector, setConnector] = React.useState('');
@@ -55,18 +63,19 @@ function Switcher({ env, client }: { env: DataverseEnvironment; client: Datavers
   const loading = React.useRef<AbortController | null>(null);
   React.useEffect(() => () => { abort.current?.abort(); loading.current?.abort(); }, []);
   React.useEffect(() => {
-    if (env.powerPlatformEnvironmentId) return;
+    if (locked || env.powerPlatformEnvironmentId) return;
     let live = true;
     PlatformEnvironmentService.detectId(client).then((id) => { if (live) setEnvId(id); }, () => undefined);
     return () => { live = false; };
-  }, [client, env.powerPlatformEnvironmentId]);
+  }, [client, env.powerPlatformEnvironmentId, locked]);
 
-  const inventory = useAsync(() => {
+  // Without the role nothing is read.
+  const inventory = useAsync(locked ? null : () => {
     loading.current?.abort();
     loading.current = new AbortController();
     setLoadedFlows(0);
     return FlowConnectionService.load(client, { signal: loading.current.signal, onProgress: setLoadedFlows });
-  }, [client]);
+  }, [client, locked]);
   const refs = React.useMemo(() => inventory.data?.refs ?? [], [inventory.data]);
   const byName = React.useMemo(() => new Map(refs.map((r) => [r.name.toLowerCase(), r])), [refs]);
   const label = (name: string) => byName.get(name.toLowerCase())?.displayName ?? name;
@@ -150,7 +159,7 @@ function Switcher({ env, client }: { env: DataverseEnvironment; client: Datavers
     return (using.length ? using : [undefined]).map((f) => ({ ...base, Flow: f?.name ?? '', 'Flow status': f?.state ?? '', 'Flow owner': f?.owner ?? '', 'Flow ID': f?.id ?? '' }));
   }));
 
-  const busy = run.busy || undo.busy;
+  const busy = locked || run.busy || undo.busy;
   const flowLink = (id: string, name: string) => {
     const url = componentLinks({ origin: env.url, envId }, { kind: 'flow', id })[0]?.url;
     return url ? <a href={url} target="_blank" rel="noreferrer noopener" title="Open in Power Automate" className="font-medium hover:text-primary hover:underline">{name}</a> : <span className="font-medium">{name}</span>;
@@ -175,7 +184,7 @@ function Switcher({ env, client }: { env: DataverseEnvironment; client: Datavers
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <PanelHeader title="Flow Connection Switcher" icon={<Cable className="size-4" />} subtitle={`${env.name} · replace connection references in many cloud flows at once`}
+      <PanelHeader title={TITLE} icon={<Cable className="size-4" />} subtitle={`${env.name} · replace connection references in many cloud flows at once`}
         actions={<>
           <Button size="sm" variant="outline" disabled={inventory.loading || busy} onClick={inventory.reload}><RefreshCw /> Refresh</Button>
           <Button size="sm" variant="outline" disabled={!inventory.data || busy} title="Save which flow uses which connection reference as CSV" onClick={usage}><Download /> Usage CSV</Button>
@@ -183,6 +192,8 @@ function Switcher({ env, client }: { env: DataverseEnvironment; client: Datavers
           {progress ? <Button size="sm" variant="outline" title="Stops after the flow that is being saved" onClick={() => abort.current?.abort()}>Cancel</Button>
             : <Button size="sm" disabled={busy || inventory.loading || !!results || !ready} onClick={() => void run.run()}>Switch {chosen.length ? plural(chosen.length, 'flow') : 'flows'}</Button>}
         </>} />
+      {access.state === 'denied' && <RoleLockNotice tool={TITLE} wanted={ROLES} access={access} userName={impersonation?.target.fullname} />}
+      {access.state === 'checking' && <p className="px-4 py-2 text-xs text-muted-foreground" role="status">Checking your security roles…</p>}
       {progress && (
         <div className="border-b border-border px-4 py-2 text-xs" role="status">
           <div className="mb-1 text-muted-foreground">{progress.text} ({Math.min(progress.done + 1, progress.total)} of {progress.total})</div>
@@ -202,11 +213,11 @@ function Switcher({ env, client }: { env: DataverseEnvironment; client: Datavers
           <div className="min-h-0 flex-1 overflow-auto"><DataTable rows={results} columns={resultColumns} rowKey={(r) => r.id} className="h-full" /></div>
         </div>
       ) : inventory.error ? <ErrorState error={inventory.error} onRetry={inventory.reload} />
-        : !inventory.data ? <LoadingState label={loadedFlows ? `Reading flows… ${loadedFlows}` : 'Reading connection references and flows…'} />
-        : !refs.length ? <EmptyState title="No connection references" message="This environment has no connection references, and no cloud flow in a solution uses one." /> : (
+        : !locked && !inventory.data ? <LoadingState label={loadedFlows ? `Reading flows… ${loadedFlows}` : 'Reading connection references and flows…'} />
+        : !locked && !refs.length ? <EmptyState title="No connection references" message="This environment has no connection references, and no cloud flow in a solution uses one." /> : (
           <>
-            {!!inventory.data.unreadable.length && <Notice tone="warning" className="mx-4 mt-2" title={`${plural(inventory.data.unreadable.length, 'flow')} could not be read and will not be changed`}>{inventory.data.unreadable.slice(0, 5).join(', ')}{inventory.data.unreadable.length > 5 ? ` and ${inventory.data.unreadable.length - 5} more` : ''}</Notice>}
-            <div className="flex min-h-0 flex-1 flex-col overflow-auto lg:flex-row lg:overflow-hidden">
+            {!!inventory.data?.unreadable.length && <Notice tone="warning" className="mx-4 mt-2" title={`${plural(inventory.data.unreadable.length, 'flow')} could not be read and will not be changed`}>{inventory.data.unreadable.slice(0, 5).join(', ')}{inventory.data.unreadable.length > 5 ? ` and ${inventory.data.unreadable.length - 5} more` : ''}</Notice>}
+            <div aria-disabled={locked || undefined} className={cn('flex min-h-0 flex-1 flex-col overflow-auto lg:flex-row lg:overflow-hidden', locked && 'pointer-events-none select-none opacity-50')}>
               <fieldset disabled={busy} className="flex min-w-0 shrink-0 flex-col border-b border-border lg:min-h-0 lg:w-96 lg:border-b-0 lg:border-r">
                 <legend className="sr-only">Connection references</legend>
                 <section aria-labelledby="fcs-from" className="flex min-h-0 flex-1 flex-col">
@@ -218,17 +229,17 @@ function Switcher({ env, client }: { env: DataverseEnvironment; client: Datavers
                     </div>
                     <Checkbox checked={unused} onChange={setUnused} label={<span className="text-xs">Show references that no flow uses</span>} />
                   </div>
-                  <RefList rows={sourceRows} multiple checked={isSource} onPick={toggleSource} empty={refs.some((r) => r.flows) ? 'Nothing matches the search and filters.' : 'No flow uses a connection reference.'} />
+                  <RefList rows={sourceRows} multiple checked={isSource} onPick={toggleSource} empty={locked ? 'Not available.' : refs.some((r) => r.flows) ? 'Nothing matches the search and filters.' : 'No flow uses a connection reference.'} />
                 </section>
                 <section aria-labelledby="fcs-to" className="flex min-h-0 flex-1 flex-col border-t border-border">
                   <div className="space-y-2 px-3 pb-2 pt-3">
                     <h2 id="fcs-to" className="text-[13px] font-semibold">2. With this one{chosenConnector && <span className="font-normal text-muted-foreground"> · {connectorName(chosenConnector)}</span>}</h2>
                     {!!sources.length && <SearchInput value={targetSearch} onChange={setTargetSearch} placeholder="Search new reference…" />}
                   </div>
-                  <RefList rows={targetRows} checked={(n) => sameName(n, targetName)} onPick={(n) => setTargetName(n)} empty={!sources.length ? 'First choose what to replace. Only references of the same connector can take its place.' : targetSearch ? 'Nothing matches the search.' : 'There is no other reference for this connector. Create one in a solution in Power Apps, then refresh.'} />
+                  <RefList rows={targetRows} checked={(n) => sameName(n, targetName)} onPick={(n) => setTargetName(n)} empty={locked ? 'Not available.' : !sources.length ? 'First choose what to replace. Only references of the same connector can take its place.' : targetSearch ? 'Nothing matches the search.' : 'There is no other reference for this connector. Create one in a solution in Power Apps, then refresh.'} />
                 </section>
               </fieldset>
-              <section aria-labelledby="fcs-flows" className="flex min-h-80 min-w-0 flex-1 flex-col lg:min-h-0">
+              <fieldset disabled={locked} aria-labelledby="fcs-flows" className="flex min-h-80 min-w-0 flex-1 flex-col lg:min-h-0">
                 <div className="flex flex-wrap items-end gap-2 px-4 pb-2 pt-3 text-xs">
                   <div className="mr-2 self-center"><h2 id="fcs-flows" className="text-[13px] font-semibold">3. In these flows</h2><span className="text-muted-foreground" role="status">{sources.length ? `${flowRows.length} of ${affected.length} shown · ${chosen.length} selected` : ''}</span></div>
                   <SearchInput value={flowSearch} onChange={setFlowSearch} placeholder="Search flow or owner…" className="w-56" />
@@ -237,9 +248,9 @@ function Switcher({ env, client }: { env: DataverseEnvironment; client: Datavers
                 </div>
                 <div className="min-h-0 flex-1 overflow-auto">
                   <DataTable rows={flowRows} columns={columns} rowKey={(f) => f.id} selectable selected={selected} onSelectedChange={busy ? undefined : select} className="h-full"
-                    empty={<EmptyState title={!sources.length ? 'Choose the reference to replace' : 'No flows'} message={!sources.length ? 'The cloud flows that use it are listed here.' : affected.length ? 'Nothing matches the search and filters.' : 'No flow uses the chosen reference.'} />} />
+                    empty={<EmptyState title={locked ? 'Locked' : !sources.length ? 'Choose the reference to replace' : 'No flows'} message={locked ? 'This tool needs another security role.' : !sources.length ? 'The cloud flows that use it are listed here.' : affected.length ? 'Nothing matches the search and filters.' : 'No flow uses the chosen reference.'} />} />
                 </div>
-              </section>
+              </fieldset>
             </div>
           </>
         )}

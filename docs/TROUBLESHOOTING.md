@@ -49,6 +49,7 @@
 | Plugin Registration Manager: "the result is not known" | Dataverse did not answer within about 5 minutes and may still be working on it. Wait a few minutes, refresh the list and check the version and date before you try again. Opening a CRM tab of the environment helps when the tabs are asleep |
 | Plugin Registration Manager: Update is blocked | The dialog says why: another assembly or key, managed, part of a package, or a class with steps is missing from the new DLL |
 | Plugin Assembly Backup: "Dataverse returned no content" | Dataverse does not give out the DLL of some managed assemblies. Get it from the vendor or the solution file |
+| "Flow Connection Switcher is locked" (red box) | The user, or the impersonated user, needs the role *System Administrator* or *System Customizer* by exactly that name, directly or through a team. Assign it, then select *Check again*. If the box says the roles could not be read, the user needs read access to security roles and teams |
 | Flow Connection Switcher: "does not accept the change while this flow is off" | Turn the flow on in Power Automate, then switch it again |
 | Flow Connection Switcher: "needs access to the connection behind the new reference" | Share that connection with the user who saves the flow, or choose the other option under *Save as* |
 | Flow Connection Switcher: "did not run the test request as …" or "Saving as … was refused" | You need *Act on Behalf of Another User* (Delegate role), and the owner must be an enabled user. Otherwise choose *Save as: Me* |

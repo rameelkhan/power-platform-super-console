@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { changeFlowRefs, readFlowRefs } from '../src/shared/services/automation/FlowClientData';
 import { FlowConnectionService as Svc, type FlowBackup, type SaveAs } from '../src/shared/services/automation/FlowConnectionService';
 import { ExportService, ImportService } from '../src/shared/services/ExportService';
@@ -7,7 +7,7 @@ import { setTransport } from '../src/shared/services/clientFactory';
 import { StorageKeys, StorageService } from '../src/shared/storage/StorageService';
 import { useAppStore } from '../src/ui/state/appStore';
 import FlowConnectionSwitcher from '../src/ui/features/flowConnections/FlowConnectionSwitcher';
-import { ADMIN, MockTransport, dvError, header, json, makeClient, makeEnv } from './helpers';
+import { ADMIN, MockTransport, dvError, header, json, makeClient, makeContext, makeEnv } from './helpers';
 import { guid } from './fakeDataverse';
 
 const SP = 'shared_sharepointonline';
@@ -18,7 +18,7 @@ const definition = (refs: Record<string, string>, api = SP) => `{ "properties": 
 const OWNER = guid(50); const OID = guid(51); const TEAM = guid(60);
 const F = { a: guid(1), b: guid(2), c: guid(3), d: guid(4) };
 interface Flow { name: string; statecode: number; owner: string; team?: boolean; clientdata: string }
-type Opts = { refuse?: Record<string, ReturnType<typeof dvError>>; ignoreHeader?: 'always' | 'tab'; onRead?: (id: string, n: number, flows: Record<string, Flow>) => void; onSave?: (f: Flow) => void; timeout?: boolean };
+type Opts = { refuse?: Record<string, ReturnType<typeof dvError>>; ignoreHeader?: 'always' | 'tab'; onRead?: (id: string, n: number, flows: Record<string, Flow>) => void; onSave?: (f: Flow) => void; timeout?: boolean; roles?: string[]; teamRoles?: string[] };
 
 function world(opts: Opts = {}) {
   const flows: Record<string, Flow> = {
@@ -35,6 +35,8 @@ function world(opts: Opts = {}) {
     const heard = opts.ignoreHeader === 'always' || (opts.ignoreHeader === 'tab' && !r.forceDirect) ? undefined : header(r, 'CallerObjectId');
     const as = heard === OID ? OWNER : ADMIN.userId;
     if (p === 'WhoAmI') return json({ UserId: as });
+    if (p.includes('/systemuserroles_association')) return opts.roles?.includes('403') ? dvError(403, 'no read on role') : json({ value: (opts.roles ?? ['System Administrator']).map((name, i) => ({ roleid: guid(70 + i), name })) });
+    if (p.includes('/teammembership_association')) return json({ value: opts.teamRoles ? [{ teamid: TEAM, name: 'Makers', teamroles_association: opts.teamRoles.map((name, i) => ({ roleid: guid(80 + i), name })) }] : [] });
     if (p.startsWith('systemusers?')) return json({ value: [{ systemuserid: as }] });
     if (p.startsWith(`systemusers(${OWNER})`)) return json({ systemuserid: OWNER, fullname: 'Olga Owner', azureactivedirectoryobjectid: OID, isdisabled: false });
     if (p.startsWith('connectionreferences?')) return json({ value: [
@@ -149,7 +151,7 @@ describe('switching flow connections', () => {
 
 describe('Flow Connection Switcher screen', () => {
   beforeEach(() => { vi.spyOn(ExportService, 'json').mockImplementation(() => undefined); });
-  afterEach(() => { vi.restoreAllMocks(); useAppStore.setState({ environments: [], activeEnvId: null }); });
+  afterEach(() => { vi.restoreAllMocks(); useAppStore.setState({ environments: [], activeEnvId: null, impersonation: {} }); });
   it('guides from the reference to the flows, switches after confirmation and undoes', async () => {
     const env = makeEnv();
     const w = world();
@@ -189,5 +191,44 @@ describe('Flow Connection Switcher screen', () => {
     await waitFor(() => expect(notifyError).toHaveBeenCalledWith('The backup cannot be used', expect.objectContaining({ message: expect.stringMatching(/not a backup/) })));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(w.saves).toEqual([]);
+  });
+  const show = (opts: Opts) => {
+    const env = makeEnv();
+    const w = world(opts);
+    setTransport(w.t);
+    useAppStore.setState({ environments: [env], activeEnvId: env.id });
+    render(<FlowConnectionSwitcher />);
+    return { env, w, read: () => w.t.calls.some((c) => /connectionreferences|workflows/.test(c.url)) };
+  };
+  it.each([['another role', { roles: ['Basic User', 'System Administrator (copy)'] }, /You have: Basic User, System Administrator \(copy\)/], ['no role', { roles: [] }, /no security role/], ['roles that cannot be read', { roles: ['403'] }, /could not be read/]])('is visible but locked with %s', async (_name, opts, text) => {
+    const { read } = show(opts);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Only users with the security role System Administrator or System Customizer can use this tool.');
+    expect(alert).toHaveTextContent(text);
+    expect(alert.className).toMatch(/border-destructive.*text-destructive/);
+    expect(screen.getByRole('heading', { name: '3. In these flows' })).toBeInTheDocument();
+    // Only “Check again” can be used, and nothing was read.
+    const usable = [...screen.getAllByRole('button'), ...screen.getAllByRole('textbox'), ...screen.getAllByRole('combobox'), ...screen.getAllByRole('checkbox')].filter((e) => !e.matches(':disabled'));
+    expect(usable.map((e) => e.textContent?.trim())).toEqual(['Check again']);
+    expect(read()).toBe(false);
+  });
+  it.each([['System Customizer', { roles: ['Basic User', 'system customizer'] }], ['a role through a team', { roles: [], teamRoles: ['System Administrator'] }]])('opens with %s', async (_name, opts) => {
+    show(opts);
+    expect(await screen.findByRole('checkbox', { name: 'SP old' })).toBeEnabled();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+  it('opens after the role was given and checked again, and looks at the impersonated user', async () => {
+    const opts: Opts = { roles: [] };
+    const { env, w } = show(opts);
+    await screen.findByRole('alert');
+    opts.roles = ['System Customizer'];
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+    expect(await screen.findByRole('checkbox', { name: 'SP old' })).toBeInTheDocument();
+    opts.roles = ['Salesperson'];
+    const ctx = makeContext(env);
+    act(() => useAppStore.setState({ impersonation: { [env.id]: ctx } }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sarah Developer (impersonated) has: Salesperson');
+    expect(screen.queryByRole('checkbox', { name: 'SP old' })).toBeNull();
+    expect(w.t.calls.some((c) => c.url.includes(`systemusers(${ctx.target.systemuserid})/systemuserroles_association`))).toBe(true);
   });
 });

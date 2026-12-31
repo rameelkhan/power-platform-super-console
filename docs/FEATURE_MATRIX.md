@@ -52,7 +52,7 @@ Status legend
 | PA | Portal User Access Checker (table, record, page) | Tested (mocked) | portalAccess.test | Pending |
 | PR | Plugin Registration Manager (DLL reader, assemblies, classes, steps, images) | Tested (mocked); DLL reader compared with .NET | pluginTools.test | Pending |
 | PB | Plugin Assembly Backup (DLL / ZIP with steps) | Tested (mocked) | pluginTools.test | Pending |
-| FC | Flow Connection Switcher (replace, save as owner, backup, undo) | Tested (mocked) | flowConnections.test | Pending |
+| FC | Flow Connection Switcher (replace, save as owner, backup, undo, role lock) | Tested (mocked) | flowConnections.test | Pending |
 | SM | Solution Component Mover (copy / move, verified) | Tested (mocked) | solutionMover.test | Pending |
 | DT | Document Template Manager (manage, back up, upload several, refresh Word fields, copy with type code repair) | Tested (mocked) | documentTemplates.test | Pending |
 | TI | Table Icon Manager (gallery, SVG file, URL, web resource) | Tested (mocked) | tableIcons.test | Pending |
