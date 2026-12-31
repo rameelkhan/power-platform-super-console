@@ -1,6 +1,6 @@
 # Power Platform Super Console (PPSC): User Guide
 
-PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.31.2**. PPSC puts the tools you normally reach through several portals, the Web API and scripts in a rail and a side panel next to your form, and in one full workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
+PPSC is a browser extension for people who build, support and administer **Dataverse / Dynamics 365 / Power Apps / Power Pages**. This guide covers version **2026.12.31.4**. PPSC puts the tools you normally reach through several portals, the Web API and scripts in a rail and a side panel next to your form, and in one full workspace, and it works with **your own signed-in session**, so you never hand it a password for normal use.
 
 > **How to read this guide**
 > Part 1 gets you running in five minutes. Part 2 explains how the screens and safety features work. Part 3 is a tool-by-tool reference. Part 4 covers deployment tools (Site Transfer, Data Migrator) and connection strings. Part 5 is troubleshooting and FAQ.
@@ -243,7 +243,7 @@ Tools marked **⚡** run inside the side panel as well as in the console. Sectio
 | Environment and identity | Environments, Impersonation Manager |
 | Record and form | Command Bar Inspector, Copy ID, Create / Update Record, Debug Switches, Find on Form, Form Inspector, GOD Mode, Logical Names (Toggle), Open List, Open Record by ID, Quick Toggles, Record Cloner, Record Workbench (Inspector, Editor, Test Data) |
 | Metadata | Column Metadata, Logical Names Explorer, Email Template Properties, File & Image Size Manager, Option Set Explorer, Polymorphic Lookup Manager, Table Automation Explorer, Table Icon Manager, Translation Manager |
-| Administration | Access Checker, Audit Administration, Audit History, Auditing Manager, Document Template Manager, Environment Variables, Plugin Trace Logs, Role Tables, Security Role Assignment, Solution Component Mover, Solution Import Status, Table Permissions by Role, User Security Explorer, User Settings, Users with Table Access |
+| Administration | Access Checker, Audit Administration, Audit History, Auditing Manager, Document Template Manager, Environment Variables, Flow Connection Switcher, Plugin Trace Logs, Role Tables, Security Role Assignment, Solution Component Mover, Solution Import Status, Table Permissions by Role, User Security Explorer, User Settings, Users with Table Access |
 | Data | Bulk Update from FetchXML, Compare, Create / Update from JSON, Data Migrator |
 | Development | Clear Cookies & Cache, Dataverse Constant Generator, FetchXML Builder, JavaScript Manager, Modern Theme Designer, Plugin Assembly Backup, Plugin Registration Manager, Query Converter, SQL Query |
 | Power Pages | Portal User Access Checker, Contact Web Roles & Access, Power Pages Code Studio, Power Pages Site Transfer, Table Permissions by Table, Web Role Permissions |
@@ -731,6 +731,23 @@ Manages Word and Excel **document templates** and copies them between environmen
 4. **Copy** and confirm. The result per template can be saved as CSV.
 
 A Word template contains the type code of its table, which differs per environment for custom tables; that is why a hand-copied template often fails. PPSC corrects it in the copy; the source is not changed. New copies keep the template ID, so flows that refer to it keep working.
+
+### Flow Connection Switcher
+Replaces **connection references** in many cloud flows at once, for example to move flows from personal connections to a service account, or to merge the duplicates that solutions leave behind.
+
+1. **Replace**: tick one or more references. Each shows its connector, its owner and how many flows use it. After the first tick, only references of the same connector stay in the list.
+2. **With this one**: choose the new reference. Only references of the same connector are offered.
+3. **In these flows**: tick the flows to change. Search by flow or owner, or filter by status. A flow's name opens it in Power Automate.
+4. Press **Switch** and confirm. PPSC downloads a backup file, saves the flows one by one, and reads each one back to check it.
+
+- **Missing** marks a reference that flows still use but that is not in this environment. You can replace it like any other. **No connection** means that no connection is chosen for the reference yet, so flows cannot run with it.
+- **Save as**: whoever saves a flow needs access to the connection behind the new reference. *Owner of each flow* saves every flow as its owner; this needs the privilege *Act on Behalf of Another User*. *Me* saves them as you. Flows owned by a team are always saved as you. While you impersonate somebody, flows are saved as that user.
+- Only the reference is changed. The triggers, actions and everything else in the flow stay exactly as they were.
+- If a flow cannot be saved, the others continue, and the result gives the reason. A flow that somebody edited in the meantime is not overwritten. **Cancel** stops after the flow that is being saved.
+- **Undo** in the result, or **Undo from file** with the backup file later on, puts the earlier references back. Other edits made to the flows since then stay.
+- **Usage CSV** lists which flow uses which connection reference, for the whole environment.
+
+The backup file contains the complete definitions of the changed flows. Keep it as safe as the flows themselves.
 
 ### Solution Component Mover
 Copies or moves components from one solution to another **in the same environment**, for example to split a large solution or collect a release. (To take a solution to another environment, export and import it.)
@@ -1225,6 +1242,7 @@ All console shortcuts can be changed in **Settings**.
 | Trace logging setting | System Administrator |
 | Publishing web resources and metadata | System Customizer or System Administrator |
 | Plugin Registration Manager, Solution Component Mover, Table Icon Manager, File & Image Size Manager, Modern Theme Designer, editing options in Option Set Explorer | System Customizer or System Administrator. To change the value of an option, also read and write on every record that has it |
+| Flow Connection Switcher | Read on Connection Reference, read and write on Process (the flows), and access to the connection behind the new reference. *Save as: Owner of each flow* also needs Act on Behalf of Another User |
 | Document Template Manager | Create, write and delete on Document Template (or Personal Document Template), in the target too |
 | Security role assignment | Assign role privileges in the target business unit |
 | SQL Query data changes, Bulk Update from FetchXML, Audit restore | The normal create, write or delete privilege on the table |

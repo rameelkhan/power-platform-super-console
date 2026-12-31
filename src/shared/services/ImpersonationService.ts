@@ -55,6 +55,23 @@ export const DELIVERY_LABEL: Record<ImpersonationDelivery, string> = {
 /** Returns the user a query executes as (honours impersonation for data access). */
 const EQ_USERID_FETCH = '<fetch top="1"><entity name="systemuser"><attribute name="systemuserid"/><filter><condition attribute="systemuserid" operator="eq-userid"/></filter></entity></fetch>';
 
+/**
+ * Which user Dataverse really runs requests as with this context. WhoAmI can report the signed-in user even when data
+ * operations run as the impersonated user; eq-userid resolves to the user the query actually executes as, which is what
+ * impersonation is for.
+ */
+export async function probeCaller(client: DataverseClient, ctx: ImpersonationContext): Promise<{ userId: string; queryUserId?: string; via?: string; check: string }> {
+  const who = await client.request<WhoAmIResponse>({ method: 'GET', path: 'WhoAmI', operation: 'WhoAmI' }, { impersonationOverride: ctx });
+  const userId = who.data?.UserId ?? '';
+  if (sameGuid(userId, ctx.target.systemuserid)) return { userId, via: who.via, check: 'WhoAmI' };
+  const q = await client.request<{ value?: { systemuserid?: string }[] }>(
+    { method: 'GET', path: `systemusers?fetchXml=${encodeURIComponent(EQ_USERID_FETCH)}`, operation: 'Verify impersonation (eq-userid)' },
+    { impersonationOverride: ctx },
+  );
+  const queryUserId = q.data?.value?.[0]?.systemuserid ?? '';
+  return sameGuid(queryUserId, ctx.target.systemuserid) ? { userId: queryUserId, via: q.via, check: 'eq-userid' } : { userId, queryUserId, via: who.via, check: 'WhoAmI' };
+}
+
 function describeAttempt(a: { delivery: ImpersonationDelivery; userId?: string; queryUserId?: string; error?: unknown }): string {
   const what = a.error
     ? `failed: ${(a.error as Error).message ?? String(a.error)}`
@@ -198,20 +215,7 @@ export const ImpersonationService = {
       const c: ImpersonationContext = { ...candidate, delivery };
       let a: Attempt;
       try {
-        const r = await client.request<WhoAmIResponse>({ method: 'GET', path: 'WhoAmI', operation: 'WhoAmI' }, { impersonationOverride: c });
-        a = { delivery, userId: r.data?.UserId ?? '', via: r.via, check: 'WhoAmI' };
-        if (!sameGuid(a.userId ?? '', target.systemuserid)) {
-          // WhoAmI can report the signed-in user even when data operations run
-          // as the impersonated user. eq-userid resolves to the user the query
-          // actually executes as, which is what impersonation is for.
-          const q = await client.request<{ value?: { systemuserid?: string }[] }>(
-            { method: 'GET', path: `systemusers?fetchXml=${encodeURIComponent(EQ_USERID_FETCH)}`, operation: 'Verify impersonation (eq-userid)' },
-            { impersonationOverride: c },
-          );
-          const qid = q.data?.value?.[0]?.systemuserid ?? '';
-          if (sameGuid(qid, target.systemuserid)) a = { delivery, userId: qid, via: q.via, check: 'eq-userid' };
-          else a.queryUserId = qid;
-        }
+        a = { delivery, ...(await probeCaller(client, c)) };
       } catch (e) {
         a = { delivery, error: e };
       }

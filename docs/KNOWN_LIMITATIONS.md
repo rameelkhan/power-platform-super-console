@@ -177,6 +177,16 @@ Polymorphic lookups: creating a lookup or adding a table needs an unmanaged solu
 - An update that changes the major or minor version is allowed with a warning; Dataverse may refuse it.
 - A backup cannot be restored automatically. Assemblies stored on disk or in the GAC cannot be downloaded.
 
+## Flow Connection Switcher
+- Only cloud flows in a solution are listed; Dataverse does not hold the others. A flow that uses a connection directly, without a connection reference, is not listed under any reference.
+- Dataverse can refuse to change a flow that is off or suspended. Turn it on first.
+- PPSC shows whether a connection is chosen for a reference, not whether that connection still works, and cannot check beforehand who may use it. Dataverse decides that when the flow is saved.
+- Canvas apps, Copilot Studio agents and other components that use the replaced reference are not changed. The replaced reference is not deleted.
+- The new reference is not added to the solution of the flow. Add it there before you export the solution.
+- Changing a managed flow creates an unmanaged layer on it.
+- An owner who is disabled or has no Microsoft Entra object ID cannot be used to save. Choose *Save as: Me*.
+- Not run against a live environment yet.
+
 ## Solution Component Mover
 - Works inside one environment and does not create solutions.
 - A table included as *shell only* is added without its subcomponents, because Dataverse offers no way to ask for a shell.

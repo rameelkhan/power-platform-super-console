@@ -186,3 +186,9 @@ All 73 test files, 876 tests passed (same 36 known Monaco "Errors"); lint withou
 
 ## Update 2026-12-31 (release 2026.12.31.2)
 All 73 test files, 876 tests passed (same 36 known Monaco "Errors"); lint without errors; `npm run package` built `release/ppsc-2026.12.31.2.zip` (267 files; archive and manifest version checked). **Not yet run against a live environment.**
+
+## Update 2026-12-31 (new tool: Flow Connection Switcher)
+All 74 test files, 888 tests passed (same 36 known Monaco "Errors"); lint without errors; `npm run build` completed. New `flowConnections.test` (12 tests): only the reference changes and every other character of the flow stays, similar names are not touched, missing references are found, flows are saved as their owner (in the tab or through the background worker) and not at all when Dataverse does not run the test as the owner, a refusal does not stop the others, newer edits are not overwritten, the flow is read back after a timeout, cancel, read-only mode, backup, undo and undo from file. The screen was viewed with sample data in both themes and in a narrow window. **Not yet run against a live environment.**
+
+## Update 2026-12-31 (release 2026.12.31.4)
+All 74 test files, 888 tests passed (same 36 known Monaco "Errors"); lint without errors; `npm run package` built `release/ppsc-2026.12.31.4.zip` (269 files; archive and manifest version checked). **Not yet run against a live environment.**

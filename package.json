@@ -2,7 +2,7 @@
   "name": "power-platform-super-console",
   "displayName": "Power Platform Super Console (PPSC)",
   "description": "PPSC — Everything Power Platform. Built for everyone. Right inside your browser.",
-  "version": "2026.12.31.2",
+  "version": "2026.12.31.4",
   "private": true,
   "type": "module",
   "scripts": {

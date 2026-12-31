@@ -1,6 +1,6 @@
 # Privacy Policy: Power Platform Super Console (PPSC)
 
-_Last updated: 30 December 2026_
+_Last updated: 31 December 2026_
 
 Power Platform Super Console ("PPSC", "the extension") is a browser extension for people who develop and administer Microsoft Dataverse, Dynamics 365 and Power Platform. This policy explains what data the extension handles, where it goes and how you control it.
 
@@ -19,6 +19,7 @@ Power Platform Super Console ("PPSC", "the extension") is a browser extension fo
 |---|---|
 | Dataverse records, metadata, audit history, plug-in traces and code you open | To show, edit, export or move them at your request |
 | Plug-in files (DLL) you choose or download, and the settings of their steps | To register, update or back up plug-ins. A file you choose is read in your browser and sent only to the environment you selected |
+| Definitions of your cloud flows, and the names and owners of flows and connection references (not the credentials of connections) | To list and replace connection references in Flow Connection Switcher at your request. Before a change, a backup file with the flow definitions is saved to your computer; PPSC does not keep or send a copy |
 | Word and Excel document templates, icons and theme files you choose, download or copy | To manage them at your request. A file you choose is read in your browser and sent only to the environment you selected; a copied template goes only to the target environment you choose |
 | Personal information inside that data, such as user names, email addresses, business units and security roles | To run tools such as Impersonation, Access Checker and Security Role Assignment |
 | Details of open Dynamics 365 and Power Platform tabs: address, environment, table, record ID, signed-in user, and the names and labels (not the values) of fields you have not saved yet | To detect the environment and record you are working on and to show the environment banner, the on-page rail and the side panel |
@@ -60,7 +61,7 @@ Files you export (CSV, JSON, ZIP, DLL, NUPKG, DOCX, XLSX, XML) are saved where y
 ## Actions that change your browser or environment
 
 - **Clear Cookies & Cache** removes cookies and cached data only for the environments you select, after you confirm. The optional whole-browser HTTP cache choice is clearly labelled.
-- **Impersonation** adds a Dataverse header to requests to the environment you chose, until you stop it.
+- **Impersonation** adds a Dataverse header to requests to the environment you chose, until you stop it. Flow Connection Switcher adds it only to the requests that save a flow as its owner, when you choose that.
 - **Translation Manager** exports and imports the translations of a solution in your environment to read and save form labels. Where that is not enough, it briefly changes the display language in your own Dataverse user settings and sets it back.
 - **Copy** actions write to the clipboard. PPSC does not read your clipboard with them.
 
